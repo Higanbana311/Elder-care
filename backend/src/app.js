@@ -3,9 +3,12 @@
 const express = require('express');
 const { isDbConnected } = require('./config/db');
 const { notFound, errorHandler } = require('./middlewares/error');
+const { apiLimiter } = require('./middlewares/rateLimit');
 
 const app = express();
 
+// Bản demo chạy sau Tailscale Funnel (1 proxy) → lấy IP thật của người dùng từ X-Forwarded-For cho rate limit
+app.set('trust proxy', 1);
 app.use(express.json());
 
 // Healthcheck cho Docker (HLD §7.3). Không nằm dưới /api/v1.
@@ -14,8 +17,10 @@ app.get('/health', (req, res) => {
   res.status(dbUp ? 200 : 503).json({ data: { status: dbUp ? 'ok' : 'error', db: dbUp ? 'up' : 'down' } });
 });
 
-// Routes nghiệp vụ gắn ở đây, ví dụ:
-//   app.use('/api/v1/auth', require('./routes/auth.routes'));
+// Routes nghiệp vụ — mỗi nhóm một file trong routes/
+app.use('/api/v1', apiLimiter);
+app.use('/api/v1/auth', require('./routes/auth.routes'));
+app.use('/api/v1/me', require('./routes/me.routes'));
 
 app.use(notFound);
 app.use(errorHandler);

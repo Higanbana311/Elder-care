@@ -1,0 +1,23 @@
+// Mã hóa trường nhạy cảm (TOTP secret, RTSP, hồ sơ y tế) bằng AES-256-GCM — LLD §0.
+// Chuỗi lưu DB có dạng: v1:<iv>:<tag>:<ciphertext> (base64).
+const crypto = require('node:crypto');
+const env = require('../config/env');
+
+const key = Buffer.from(env.FIELD_ENC_KEY, 'hex');
+
+function encrypt(text) {
+  const iv = crypto.randomBytes(12); // IV mới cho mỗi lần mã hóa
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return ['v1', iv.toString('base64'), tag.toString('base64'), encrypted.toString('base64')].join(':');
+}
+
+function decrypt(blob) {
+  const [, iv, tag, encrypted] = blob.split(':');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'));
+  decipher.setAuthTag(Buffer.from(tag, 'base64'));
+  return Buffer.concat([decipher.update(Buffer.from(encrypted, 'base64')), decipher.final()]).toString('utf8');
+}
+
+module.exports = { encrypt, decrypt };

@@ -23,12 +23,16 @@ Cần: **Node.js 24** và **Docker Desktop** (để chạy MongoDB).
    cp .env.example .env
    ```
 
+   Mở `.env`, thay `JWT_SECRET` và `FIELD_ENC_KEY` bằng chuỗi ngẫu nhiên (lệnh tạo có ghi trong file).
+
 3. Chạy:
 
    ```
    npm run dev      # tự khởi động lại khi sửa code
    npm start        # chạy bình thường
-   npm test         # chạy test (không cần MongoDB)
+   npm test         # chạy test (cần MongoDB đang chạy, dùng database riêng eldercare_test)
+   npm run seed     # tạo tài khoản mẫu: Admin, NV theo dõi, NV hiện trường (xem scripts/seed.js)
+   npm run reset-totp -- 0900000001   # Admin mất điện thoại xác thực → xóa TOTP
    ```
 
 4. Kiểm tra: mở http://localhost:3000/health → `{"data":{"status":"ok","db":"up"}}`
@@ -40,22 +44,29 @@ src/
   server.js        # điểm khởi động: kết nối MongoDB rồi mở cổng
   app.js           # tạo Express app, gắn routes và middleware lỗi
   config/          # env.js (biến môi trường), db.js (kết nối MongoDB)
-  routes/          # khai báo URL → controller          (chưa có)
-  middlewares/     # error.js: đổi lỗi thành { error: {...} }
-  controllers/     # đọc req, gọi service, trả { data }  (chưa có)
-  services/        # nghiệp vụ, gọi model                (chưa có)
-  models/          # schema Mongoose, mỗi collection 1 file (chưa có)
-  utils/           # errors.js: bảng mã lỗi + AppError
+  config/          # + constants.js (hằng số CFG-xx)
+  routes/          # khai báo URL → middleware → controller
+  middlewares/     # auth.js (kiểm token), validate.js (kiểm dữ liệu), rateLimit.js, error.js
+  controllers/     # đọc req, gọi service, trả { data }
+  services/        # nghiệp vụ, gọi model
+  models/          # schema Mongoose, mỗi collection 1 file
+  utils/           # errors.js (mã lỗi), enums.js, crypto.js (mã hóa AES)
+scripts/           # seed.js, reset-totp.js
 tests/             # test Jest
 ```
 
 Luồng một request: **route → middleware → controller → service → model**. Controller không gọi model trực tiếp.
 
+Ví dụ đọc theo nhóm `auth` (đã làm xong, dùng làm mẫu):
+`routes/auth.routes.js` → `middlewares/validate.js` → `controllers/auth.controller.js` → `services/auth.service.js` → `models/User.model.js`.
+
 ## Quy ước khi viết code
 
 - Trả thành công: `res.json({ data: ... })` (tạo mới dùng `res.status(201)`).
 - Báo lỗi nghiệp vụ: `throw new AppError('NOT_FOUND')`, mã lấy trong `src/utils/errors.js`. Không cần `try/catch` trong controller: Express 5 tự chuyển lỗi tới `middlewares/error.js`.
-- Biến môi trường chỉ đọc qua `src/config/env.js`.
+- Biến môi trường chỉ đọc qua `src/config/env.js`. Hằng số nghiệp vụ để ở `src/config/constants.js`.
+- Kiểm dữ liệu gửi lên: `validate([...])` trên route, luật dùng chung trong `rules` (`middlewares/validate.js`).
+- Bắt đăng nhập: `requireUser()` (mọi vai trò) hoặc `requireUser('FAMILY')` (chỉ vai trò đó). Trong controller dùng `req.user`.
 - Thêm một nhóm API mới (ví dụ `auth`):
   1. `models/User.model.js`
   2. `services/auth.service.js`
