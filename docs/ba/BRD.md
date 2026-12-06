@@ -1,11 +1,15 @@
 # BRD — ElderCare: Theo dõi sức khỏe, cảnh báo & xử lý sự cố cho người cao tuổi
 
-| Phiên bản | v2.0 | Ngày | 2026-12-06 | Người viết | BA | Trạng thái | DONE — chờ duyệt CR-03 |
+| Phiên bản | v2.1 | Ngày | 2026-12-06 | Người viết | BA | Trạng thái | DONE — chờ duyệt CR-03 |
 |-----------|------|------|------------|------------|----|-----------|------------------------|
 
 > BRD trả lời **VÌ SAO & CÁI GÌ** ở mức nghiệp vụ. Luồng chi tiết, validate, công nghệ → SRS / HLD.
 >
 > **Lịch sử:** v0.2–v0.4 (GATE-1, CR-01); v1.0 (CR-02) gói Free/Premium, 3 vai trò CMS — lưu ở `docs/_archive/cr02/`.
+>
+> **v2.1 (2026-12-06 — swimlane "Incident Handling" mới, BP 1.2.2):** người thân nhận thông báo sự cố và chọn **"Tôi tự xử lý được"**
+> (đóng sự cố `FAMILY_HANDLED`, hủy nhiệm vụ nếu có) hoặc **"Cần trung tâm hỗ trợ"**; nhiệm vụ cứu hộ rút còn 3 bước
+> `ASSIGNED → HANDLING → COMPLETED`; gọi xe ngoài chỉ gửi thông báo hoàn tất (`INCIDENT_CLOSED`) — D-53..D-55.
 >
 > **v2.0 (CR-03, 2026-12-06 — đồng bộ với bản RDS Google Docs của nhóm):** phạm vi **đúng bằng 6 sơ đồ use case theo
 > actor + Context Diagram + 2 Business Process + ERD** trong RDS. **12 actor**: thêm **Nhân viên hiện trường (Response
@@ -74,7 +78,8 @@ Giai đoạn 1 làm **đủ toàn bộ BR** (D-08).
 | Gói & thanh toán | Gói **Basic / Advanced** do Admin định nghĩa (thời hạn, giá); mua trong app qua **VNPay / MoMo** (sandbox), đồng ý điều khoản & cho phép trung tâm xem camera |
 | Phát hiện sự cố | AI phát hiện ngã qua camera; nhịp tim bất thường; SOS kèm GPS; nhân viên tự tạo sự cố |
 | Trung tâm theo dõi | Danh sách NCT được giao (realtime), xem camera trực tiếp, nhịp tim, hồ sơ y tế; nhận & xử lý cảnh báo: **đóng (không cần xử lý)**, **điều nhân viên hiện trường**, **ghi nhận gọi xe bên ngoài** |
-| Nhân viên hiện trường | Báo rảnh/bận; nhận nhiệm vụ (push); cập nhật Đang đến → Đã đến → Hoàn tất; lịch sử |
+| Nhân viên hiện trường | Báo rảnh/bận; nhận nhiệm vụ (push); bắt đầu xử lý → hoàn tất; lịch sử |
+| Người thân & sự cố | Nhận thông báo khi có sự cố; trả lời **"Tôi tự xử lý được"** (hủy điều người) hoặc **"Cần trung tâm hỗ trợ"**; nhận thông báo hoàn tất |
 | Thông báo | Push qua **FCM** tới người thân, nhân viên hiện trường, máy NCT; danh sách thông báo trong app |
 | Web CMS Admin | Tài khoản người thân & nhân viên, gói dịch vụ, thiết bị, **phân công NCT cho nhân viên theo dõi**, báo cáo thống kê |
 
@@ -151,13 +156,14 @@ Giai đoạn 1 làm **đủ toàn bộ BR** (D-08).
 | ID | Yêu cầu nghiệp vụ | Ưu tiên | Mục tiêu |
 |----|-------------------|---------|----------|
 | BR-19 | Nhân viên hiện trường **báo rảnh / bận** trên app; chỉ người **rảnh** mới được điều | Cao | BG-03 |
-| BR-20 | Nhận **nhiệm vụ cứu hộ** (push) kèm thông tin NCT, địa chỉ, vị trí; cập nhật **Đang đến → Đã đến → Hoàn tất**; xem lịch sử cứu hộ (D-45) | Cao | BG-03 |
+| BR-20 | Nhận **nhiệm vụ cứu hộ** (push) kèm thông tin NCT, địa chỉ, vị trí; cập nhật **Bắt đầu xử lý → Hoàn tất** (theo swimlane: Receive → Handle → Complete assignment — D-54); xem lịch sử cứu hộ (D-45) | Cao | BG-03 |
 
 ### 5.7 Thông báo
 
 | ID | Yêu cầu nghiệp vụ | Ưu tiên | Mục tiêu |
 |----|-------------------|---------|----------|
-| BR-21 | Người thân nhận thông báo (FCM) khi: sự cố được điều người / gọi xe ngoài / đóng; gói kích hoạt; thiết bị mất kết nối, pin yếu. Điện thoại NCT hiện "Người hỗ trợ đang đến" khi được điều người. Xem danh sách thông báo trong app | Cao | BG-04 |
+| BR-21 | Người thân nhận thông báo (FCM) khi: **có sự cố mới**, sự cố được điều người, sự cố hoàn tất (kể cả gọi xe ngoài); gói kích hoạt; thiết bị mất kết nối, pin yếu. Điện thoại NCT hiện "Người hỗ trợ đang đến" khi được điều người. Xem danh sách thông báo trong app | Cao | BG-04 |
+| BR-28 | Khi nhận thông báo sự cố, người thân chọn **"Tôi tự xử lý được"** → sự cố đóng (kết quả *người thân tự xử lý*), nhiệm vụ đang chạy (nếu có) bị hủy; hoặc **"Cần trung tâm hỗ trợ"** → nhân viên theo dõi thấy ngay để điều người. Nhân viên **không phải chờ** người thân trả lời mới được điều người (D-53) | Cao | BG-03, BG-04 |
 
 ### 5.8 Web CMS — Admin
 
@@ -178,14 +184,17 @@ flowchart TD
     A2["Vòng tay: nhịp tim bất thường 2 phút"] --> C
     A3["NCT giữ SOS 3s (kèm GPS)"] --> C
     A4["Nhân viên thấy dấu hiệu bất thường<br/>→ tạo sự cố"] --> C
-    C["Cảnh báo sự cố → nhân viên theo dõi được giao<br/>(realtime, âm báo)"] --> D{"Cần hỗ trợ?"}
-    D -->|"Không"| X["Đóng — không cần xử lý"]
-    D -->|"Có"| E{"Có nhân viên hiện trường rảnh?"}
-    E -->|"Có"| F["Điều 1 nhân viên → nhận nhiệm vụ trên app<br/>Đang đến → Đã đến → Hoàn tất"]
+    C["Tạo sự cố → cảnh báo nhân viên theo dõi được giao (realtime, âm báo)<br/>+ thông báo người thân"] --> H{"Người thân: tự xử lý được?"}
+    H -->|"Có"| Y["Người thân bấm 'Tôi tự xử lý được'<br/>→ đóng sự cố, hủy nhiệm vụ nếu có"]
+    H -->|"Không / chưa trả lời"| D{"Nhân viên: kiểu điều phối"}
+    D -->|"Không cần xử lý (báo nhầm)"| X["Đóng — không cần xử lý"]
+    D -->|"Nhân viên hiện trường"| E{"Có nhân viên hiện trường rảnh?"}
+    D -->|"Xe bên ngoài"| G
+    E -->|"Có"| F["Giao 1 nhân viên → nhận nhiệm vụ trên app<br/>Bắt đầu xử lý → Hoàn tất"]
     E -->|"Không"| G["Gọi xe bên ngoài (115 / xe khác)<br/>ghi nhận thông tin xe"]
-    F --> N["Đóng sự cố · thông báo người thân"]
+    F --> N["Đóng sự cố → thông báo hoàn tất tới người thân"]
     G --> N
-    X --> N2["Thông báo người thân"]
+    X --> N
 ```
 
 ### 5.10 Luồng nghiệp vụ — Tạo hồ sơ NCT & đăng ký gói (theo Business Process 1.2.1 của RDS)
@@ -271,6 +280,9 @@ D-25 thanh toán VNPay/MoMo sandbox, chỉ kích hoạt khi IPN hợp lệ, cộ
 | D-50 | 2026-12-06 | Push | **Giữ FCM** (Android chỉ đánh thức app đã tắt qua FCM) nhưng code tối giản: **một hàm gửi**, message chỉ chứa mã & loại |
 | D-51 | 2026-12-06 | Ai nhận cảnh báo | **Nhân viên theo dõi được giao**; NCT chưa phân công → mọi nhân viên theo dõi; Admin đổi người phụ trách khi cần; không leo thang tự động |
 | D-52 | 2026-12-06 | SOS | **Chỉ gửi cảnh báo kèm GPS**, máy NCT không tự gọi điện; nhân viên gọi lại NCT |
+| D-53 | 2026-12-06 | Người thân trong xử lý sự cố (swimlane 1.2.2 mới) | Người thân nhận thông báo sự cố, chọn "Tôi tự xử lý được" (đóng sự cố, hủy nhiệm vụ nếu có) hoặc "Cần trung tâm hỗ trợ". **Nhân viên không bị chặn chờ** câu trả lời (sự cố khẩn cấp, người thân có thể không xem điện thoại). Người thân hủy được **cả khi đã điều người** — nhân viên hiện trường nhận thông báo hủy ngay — **chủ dự án chốt** |
+| D-54 | 2026-12-06 | Bước nhiệm vụ cứu hộ | Theo swimlane: **Nhận → Đang xử lý → Hoàn tất** (`ASSIGNED → HANDLING → COMPLETED`), bỏ "Đang đến / Đã đến" |
+| D-55 | 2026-12-06 | Thông báo khi gọi xe ngoài | Chỉ gửi **thông báo hoàn tất** (bỏ loại riêng "đã gọi xe ngoài"); kết quả hiện trong chi tiết sự cố |
 
 ---
 
@@ -278,4 +290,4 @@ D-25 thanh toán VNPay/MoMo sandbox, chỉ kích hoạt khi IPN hợp lệ, cộ
 - [x] Mục tiêu `BG-xx` đo được; có trong & ngoài phạm vi.
 - [x] Mọi `BR-xx` nối về `BG-xx` hoặc yêu cầu tuân thủ.
 - [x] Phạm vi khớp 6 sơ đồ UC + Context Diagram + 2 BP + ERD của RDS (D-39).
-- [ ] Chủ dự án duyệt **CR-03** (v2.0 — D-39..D-52) và duyệt lại GATE-1.
+- [ ] Chủ dự án duyệt **CR-03** (v2.1 — D-39..D-55) và duyệt lại GATE-1.

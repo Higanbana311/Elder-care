@@ -1,11 +1,15 @@
 # SRS — ElderCare: Theo dõi sức khỏe, cảnh báo & xử lý sự cố cho người cao tuổi
 
-| Phiên bản | v2.0 | Ngày | 2026-12-06 | Người viết | BA | Trạng thái | DONE — chờ duyệt CR-03 |
+| Phiên bản | v2.1 | Ngày | 2026-12-06 | Người viết | BA | Trạng thái | DONE — chờ duyệt CR-03 |
 |-----------|------|------|------------|------------|----|-----------|------------------------|
 
 Tài liệu gốc: [BRD v2.0](BRD.md). SRS đặc tả **cái gì** hệ thống phải làm, đủ để dev code và tester viết test case.
 Công nghệ do SA chốt ở `techstack.md` / `HLD.md`.
 
+> **v2.1 (2026-12-06 — swimlane "Incident Handling" mới, BP 1.2.2):** người thân nhận thông báo sự cố và chọn **"Tôi tự xử lý được"**
+> (đóng sự cố `FAMILY_HANDLED`, hủy nhiệm vụ nếu có) hoặc **"Cần trung tâm hỗ trợ"**; nhiệm vụ cứu hộ rút còn 3 bước
+> `ASSIGNED → HANDLING → COMPLETED`; gọi xe ngoài chỉ gửi thông báo hoàn tất (`INCIDENT_CLOSED`) — D-53..D-55.
+>
 > **v2.0 (CR-03 — đồng bộ RDS Google Docs của nhóm, D-39..D-52):** phạm vi = 6 sơ đồ UC theo actor + Context Diagram
 > + 2 Business Process + ERD mới nhất. App có **3 chế độ** (NCT / người thân / nhân viên hiện trường); CMS **2 vai trò**
 > (Admin / Nhân viên theo dõi). Gói **Basic / Advanced đều trả phí**. Bỏ "Tôi ổn", ngã qua điện thoại, chuông lặp, chuyên
@@ -27,7 +31,7 @@ Công nghệ do SA chốt ở `techstack.md` / `HLD.md`.
 - **Web CMS** — vai trò **Admin** và **Nhân viên theo dõi**.
 
 ### 1.2 Phạm vi
-Toàn bộ BR-01..BR-27 của BRD v2.0. Ngoài phạm vi: BRD §3.
+Toàn bộ BR-01..BR-28 của BRD v2.1. Ngoài phạm vi: BRD §3.
 
 ### 1.3 Thuật ngữ
 
@@ -76,6 +80,7 @@ flowchart LR
 | Nhịp tim & bất thường | — | xem | xem | — | — | Advanced còn hiệu lực |
 | SOS | ✓ | nhận thông báo | nhận cảnh báo | — | — | Còn hiệu lực (không có → chỉ báo người thân) |
 | Xem camera trực tiếp | — | ✓ | ✓ (NCT được giao) | — | — | — |
+| Trả lời sự cố (tự xử lý / cần hỗ trợ) | — | ✓ | xem | — | — | — |
 | Xử lý sự cố, điều người | — | — | ✓ | — | — | — |
 | Nhiệm vụ cứu hộ | — | — | — | ✓ | — | — |
 | Lịch sử sự cố | — | ✓ | ✓ | — | thống kê | — |
@@ -127,6 +132,7 @@ Cột **UC RDS** là tên use case trong sơ đồ của RDS (bản Google Docs)
 | FR-43 | Nhận cảnh báo sự cố | CMS (NV theo dõi) | — | Cao | Receive Incident Alert | BR-16 |
 | FR-44 | Xử lý sự cố | CMS (NV theo dõi) | — | Cao | Handle Incident Alert; View Incident Details; Dispatch Response Staff; View Available Response Staff List; Record External Vehicle Call; Close Alert (No Action Needed) | BR-17 |
 | FR-45 | Lịch sử sự cố | App, CMS | — | TB | View Incident History; View Incident Details | BR-18 |
+| FR-46 | Người thân phản hồi sự cố | App (người thân) | — | Cao | Receive Incident Notification; Cancel Assignment (swimlane 1.2.2) | BR-28 |
 | **M6 — Nhân viên hiện trường** |||||||
 | FR-50 | Cập nhật trạng thái sẵn sàng | App (NV hiện trường) | — | Cao | Update Availability Status | BR-19 |
 | FR-51 | Nhận & xem nhiệm vụ cứu hộ | App (NV hiện trường) | — | Cao | View Assigned Rescue Request | BR-20 |
@@ -142,7 +148,7 @@ Cột **UC RDS** là tên use case trong sơ đồ của RDS (bản Google Docs)
 | FR-64 | Phân công NCT cho nhân viên theo dõi | CMS | — | Cao | Assign Elderly to Monitoring Staff; View Unassigned Elderly List | BR-26 |
 | FR-65 | Báo cáo thống kê | CMS | — | TB | View Statistical Reports | BR-27 |
 
-Tổng: **34 FR** trong 8 module. Mọi use case trong 6 sơ đồ RDS đều có FR (trừ `VerifyOTP` — bỏ theo D-46).
+Tổng: **35 FR** trong 8 module. Mọi use case trong 6 sơ đồ RDS đều có FR (trừ `VerifyOTP` — bỏ theo D-46).
 
 ### 3.2 Quy ước chung
 
@@ -189,13 +195,12 @@ tương ứng trong app / dịch vụ AI); đổi bằng cách sửa file và kh
 
 | Mã | Người nhận | Khi nào | Push (FCM) | Lưu ở `notifications` |
 |----|-----------|---------|:---:|:---:|
-| `INCIDENT_NEW` | NV theo dõi được giao (CMS) | Sự cố mới / phát hiện mới gộp vào sự cố mở | — (Socket.IO + âm báo) | — |
+| `INCIDENT_NEW` | NV theo dõi được giao (CMS); **người thân** | CMS: sự cố mới / phát hiện mới gộp vào. Người thân: chỉ khi **tạo** sự cố | CMS: Socket.IO + âm báo · người thân: ✓ | ✓ (người thân) |
 | `INCIDENT_DISPATCHED` | Người thân; máy NCT | Điều nhân viên hiện trường | ✓ | ✓ (người thân) |
-| `INCIDENT_EXTERNAL` | Người thân | Ghi nhận gọi xe bên ngoài | ✓ | ✓ |
-| `INCIDENT_CLOSED` | Người thân; máy NCT | Sự cố đóng (mọi kết quả) | ✓ | ✓ (người thân) |
+| `INCIDENT_CLOSED` | Người thân; máy NCT | Sự cố đóng — mọi kết quả, kể cả gọi xe ngoài (D-55); trừ khi chính người thân bấm "Tự xử lý được" (chỉ gửi máy NCT) | ✓ | ✓ (người thân) |
 | `SOS_NO_PLAN` | Người thân | NCT bấm SOS khi không có gói còn hiệu lực | ✓ | ✓ |
 | `MISSION_ASSIGNED` | NV hiện trường | Được giao nhiệm vụ | ✓ | ✓ |
-| `MISSION_CANCELLED` | NV hiện trường | Nhiệm vụ bị hủy | ✓ | ✓ |
+| `MISSION_CANCELLED` | NV hiện trường | Nhiệm vụ bị hủy — do NV theo dõi hủy, hoặc người thân chọn "Tôi tự xử lý được" kể cả khi NV đang xử lý (lý do "Người thân tự xử lý") | ✓ | ✓ |
 | `SUBSCRIPTION_ACTIVE` | Người thân | Gói kích hoạt | ✓ | ✓ |
 | `DEVICE_OFFLINE` | Người thân | Camera / vòng tay / máy NCT mất kết nối | ✓ | ✓ |
 | `WEARABLE_LOW_BATTERY` | Người thân | Pin vòng tay < CFG-06 | ✓ | ✓ |
@@ -212,9 +217,9 @@ Push **chỉ chứa** `type` + mã bản ghi (`incidentId` / `missionId` / `elde
 | QT-04 | **Cộng dồn:** mua khi đang còn hiệu lực → chỉ được mua **cùng loại** (`SUBSCRIPTION_TIER_CONFLICT`); bản mới có `startDate` = `endDate` của bản đang/sắp hiệu lực muộn nhất |
 | QT-05 | **Gộp sự cố:** NCT đang có sự cố `NEW` / `IN_PROGRESS` → phát hiện mới (bất kỳ nguồn) **gắn vào sự cố đó** (thêm media, cập nhật vị trí, ghi nguồn bổ sung), không tạo sự cố mới; vẫn bắn `INCIDENT_NEW` để nhân viên chú ý |
 | QT-06 | **Người xử lý sự cố** = `elders.assignedTo` lúc tạo (có thể rỗng nếu chưa phân công). Admin đổi phân công (FR-64) → sự cố đang mở của NCT đó chuyển sang người mới |
-| QT-07 | **Điều nhân viên hiện trường:** chỉ người `ACTIVE` và `AVAILABLE`; chuyển `AVAILABLE → BUSY` bằng **một lệnh cập nhật có điều kiện** (hai người điều cùng lúc → chỉ 1 thành công, người kia nhận `RESPONDER_NOT_AVAILABLE`). Mỗi sự cố có tối đa **1 nhiệm vụ đang chạy** (`ASSIGNED`/`ON_THE_WAY`/`ARRIVED`) |
-| QT-08 | **Trạng thái nhiệm vụ:** `ASSIGNED → ON_THE_WAY → ARRIVED → COMPLETED` (chỉ nhân viên hiện trường của nhiệm vụ, đi đúng thứ tự); `ASSIGNED`/`ON_THE_WAY`/`ARRIVED → CANCELLED` (chỉ nhân viên theo dõi). `COMPLETED` hoặc `CANCELLED` → nhân viên hiện trường về `AVAILABLE`. `COMPLETED` → sự cố `CLOSED` kết quả `RESCUED` |
-| QT-09 | **Trạng thái sự cố:** `NEW → IN_PROGRESS` (nhân viên bấm "Xử lý") `→ CLOSED`. Kết quả đóng: `NO_ACTION` (không cần xử lý), `RESCUED` (nhiệm vụ hoàn tất), `EXTERNAL` (đã gọi xe bên ngoài). Đóng `NO_ACTION`/`EXTERNAL` khi còn nhiệm vụ đang chạy → `INCIDENT_HAS_ACTIVE_MISSION`. Sự cố `CLOSED` không sửa được |
+| QT-07 | **Điều nhân viên hiện trường:** chỉ người `ACTIVE` và `AVAILABLE`; chuyển `AVAILABLE → BUSY` bằng **một lệnh cập nhật có điều kiện** (hai người điều cùng lúc → chỉ 1 thành công, người kia nhận `RESPONDER_NOT_AVAILABLE`). Mỗi sự cố có tối đa **1 nhiệm vụ đang chạy** (`ASSIGNED`/`HANDLING`) |
+| QT-08 | **Trạng thái nhiệm vụ** (swimlane: Receive → Handle → Complete assignment): `ASSIGNED → HANDLING → COMPLETED` (chỉ nhân viên hiện trường của nhiệm vụ, đi đúng thứ tự); `ASSIGNED`/`HANDLING → CANCELLED` (nhân viên theo dõi hủy, hoặc người thân chọn "Tôi tự xử lý được" — QT-17). `COMPLETED` hoặc `CANCELLED` → nhân viên hiện trường về `AVAILABLE`. `COMPLETED` → sự cố `CLOSED` kết quả `RESCUED` |
+| QT-09 | **Trạng thái sự cố:** `NEW → IN_PROGRESS` (nhân viên bấm "Xử lý") `→ CLOSED`. Kết quả đóng: `NO_ACTION` (không cần xử lý), `RESCUED` (nhiệm vụ hoàn tất), `EXTERNAL` (đã gọi xe bên ngoài), `FAMILY_HANDLED` (người thân tự xử lý — QT-17). Đóng `NO_ACTION`/`EXTERNAL` khi còn nhiệm vụ đang chạy → `INCIDENT_HAS_ACTIVE_MISSION`. Sự cố `CLOSED` không sửa được |
 | QT-10 | **Mất kết nối:** camera theo trạng thái dịch vụ AI báo; vòng tay / máy NCT `OFFLINE` khi `lastSeenAt` cũ hơn CFG-05 (tính khi đọc, không cần job); chuyển ONLINE → OFFLINE lần đầu thì bắn `DEVICE_OFFLINE` (backend kiểm tra mỗi phút — HLD) |
 | QT-11 | **Không có gói còn hiệu lực:** AI không phân tích camera của NCT; SOS chỉ gửi `SOS_NO_PLAN` cho người thân (không tạo sự cố); nhịp tim không nhận. Nhịp tim cần **Advanced** |
 | QT-12 | **Xóa hồ sơ NCT:** chỉ khi không có gói còn hiệu lực và không có sự cố mở; gỡ máy NCT, trả vòng tay về kho, xóa camera và hồ sơ y tế; hồ sơ chuyển `DELETED` (giữ cho lịch sử sự cố, thanh toán, thống kê) |
@@ -222,6 +227,7 @@ Push **chỉ chứa** `type` + mã bản ghi (`incidentId` / `missionId` / `elde
 | QT-14 | **Khóa tài khoản / đổi mật khẩu** → mọi phiên cũ hết hiệu lực ngay (tăng `tokenVersion`). Khóa nhân viên theo dõi đang được giao NCT → NCT đó hiện ở "cần phân công lại" (FR-64) |
 | QT-15 | **Push không chứa dữ liệu sức khỏe / PII**, chỉ `type` + mã; nội dung lấy qua API có phân quyền |
 | QT-16 | **Media** (ảnh/clip sự cố, tệp hồ sơ y tế) lưu Cloudinary chế độ **authenticated**; API chỉ trả **URL có chữ ký** hạn CFG-15 cho người có quyền |
+| QT-17 | **Phản hồi của người thân:** sự cố mới → push `INCIDENT_NEW` tới người thân. Khi sự cố chưa đóng, người thân chọn một lần **"Tôi tự xử lý được"** (`SELF_HANDLE`) hoặc **"Cần trung tâm hỗ trợ"** (`NEED_HELP`); có thể đổi từ `NEED_HELP` sang `SELF_HANDLE`, không đổi ngược. `SELF_HANDLE` → nhiệm vụ đang chạy `CANCELLED` (`MISSION_CANCELLED` tới NV hiện trường, NV về Rảnh) và sự cố `CLOSED` `FAMILY_HANDLED`. NV theo dõi thấy phản hồi realtime nhưng **không phải chờ** để điều người (D-53) |
 
 ### 3.6 Mã lỗi nghiệp vụ
 
@@ -256,6 +262,7 @@ Push **chỉ chứa** `type` + mã bản ghi (`incidentId` / `missionId` / `elde
 | `LIVE_NOT_AVAILABLE` | 409 | "Camera đang mất kết nối" |
 | `RATE_LIMITED` | 429 | "Bạn thao tác quá nhanh. Vui lòng thử lại sau." |
 | `PAYMENT_GATEWAY_ERROR` | 502 | "Cổng thanh toán đang lỗi. Vui lòng thử lại." |
+| `INTERNAL_ERROR` | 500 | "Hệ thống đang gặp sự cố. Vui lòng thử lại sau." |
 
 ## 4. Đặc tả chi tiết FR
 
@@ -491,7 +498,9 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
   đầu tiên thành người xử lý). **Màn hình:** C07.
 - **Xem chi tiết (include View Incident Details):** NCT (tên, tuổi, **địa chỉ**, SĐT để gọi lại), nguồn + thời gian, **ảnh/clip**
   (URL có chữ ký), **vị trí GPS** (SOS, mở bản đồ), chuỗi nhịp tim (nguồn nhịp tim), **hồ sơ y tế**, camera (xem trực tiếp —
-  FR-41), nhiệm vụ cứu hộ, lịch sử thao tác.
+  FR-41), **phản hồi của người thân** (chưa trả lời / cần hỗ trợ / tự xử lý — FR-46), nhiệm vụ cứu hộ, lịch sử thao tác.
+- **Thứ tự theo swimlane 1.2.2:** Tạo / nhận sự cố → người thân trả lời → chọn **kiểu điều phối**: *nhân viên hiện trường*
+  (có người rảnh → giao; không → gọi xe ngoài) hoặc *xe bên ngoài*. Nhân viên được điều người trước khi người thân trả lời (QT-17).
 - **Hành động:**
 
   | Hành động | Điều kiện | Hệ thống | Dữ liệu |
@@ -500,7 +509,7 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
   | **Đóng — không cần xử lý** (extend Close Alert) | `NEW`/`IN_PROGRESS`, không có nhiệm vụ đang chạy | Nhập ghi chú (tùy chọn) → `CLOSED` `NO_ACTION` → `INCIDENT_CLOSED` | U: incidents |
   | **Điều nhân viên hiện trường** (extend Dispatch, include View Available List) | `IN_PROGRESS`, không có nhiệm vụ đang chạy | Hiện danh sách nhân viên hiện trường `AVAILABLE` (tên, SĐT); chọn 1 → QT-07 → nhiệm vụ `ASSIGNED` → `MISSION_ASSIGNED` tới nhân viên hiện trường, `INCIDENT_DISPATCHED` tới người thân + máy NCT. Danh sách rỗng → "Không có nhân viên hiện trường rảnh — hãy gọi xe bên ngoài" | C: rescue_missions; U: users |
   | **Hủy nhiệm vụ** | Có nhiệm vụ đang chạy | Lý do (bắt buộc) → `CANCELLED` (QT-08) → `MISSION_CANCELLED` | U: rescue_missions, users |
-  | **Ghi nhận gọi xe bên ngoài** (extend Record External Vehicle Call) | `IN_PROGRESS`, không có nhiệm vụ đang chạy | Nhập đơn vị (115 / bệnh viện / khác — bắt buộc), thông tin xe / biển số, ghi chú → `CLOSED` `EXTERNAL` → `INCIDENT_EXTERNAL` + `INCIDENT_CLOSED` | U: incidents |
+  | **Ghi nhận gọi xe bên ngoài** (extend Record External Vehicle Call) | `IN_PROGRESS`, không có nhiệm vụ đang chạy | Nhập đơn vị (115 / bệnh viện / khác — bắt buộc), thông tin xe / biển số, ghi chú → `CLOSED` `EXTERNAL` → `INCIDENT_CLOSED` | U: incidents |
   | **Tạo sự cố** (BP: *Create incident*) | Từ C05, NCT không có sự cố mở | Ghi chú (bắt buộc) → sự cố nguồn `MANUAL`, `IN_PROGRESS`, người xử lý = mình | C: incidents |
 
 - **Hoàn tất cứu hộ:** khi nhân viên hiện trường bấm "Hoàn tất" (FR-52) → sự cố tự `CLOSED` `RESCUED` → `INCIDENT_CLOSED`.
@@ -508,14 +517,30 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
   (danh sách tải lại); còn nhiệm vụ đang chạy → `INCIDENT_HAS_ACTIVE_MISSION`.
 - **Quy tắc:** QT-05..QT-09. Mọi hành động ghi vào lịch sử thao tác của sự cố (`incidents.timeline`).
 - **AC:** Given 2 nhân viên điều cùng 1 nhân viên hiện trường đồng thời — Then 1 thành công, 1 `RESPONDER_NOT_AVAILABLE`.
-  Given nhiệm vụ `ON_THE_WAY` — When đóng "không cần xử lý" — Then `INCIDENT_HAS_ACTIVE_MISSION`.
+  Given nhiệm vụ `HANDLING` — When đóng "không cần xử lý" — Then `INCIDENT_HAS_ACTIVE_MISSION`.
 
 #### FR-45 — Lịch sử sự cố
 - **Người thân** (F18 → F19): sự cố của NCT mình, lọc theo NCT / thời gian; chi tiết: nguồn, thời gian, ảnh/clip, kết quả,
   nhiệm vụ cứu hộ (tên nhân viên hiện trường, mốc trạng thái), **không** thấy ghi chú nội bộ.
 - **Nhân viên theo dõi** (C08 → C07 chỉ đọc): sự cố của NCT được giao (kể cả do người khác xử lý trước khi đổi phân công),
   lọc theo NCT / nguồn / kết quả / thời gian.
-- **AC:** Given sự cố đã đóng `EXTERNAL` — Then F19 hiện "Đã gọi xe bên ngoài: {đơn vị}".
+- **AC:** Given sự cố đã đóng `EXTERNAL` — Then F19 hiện "Đã gọi xe bên ngoài: {đơn vị}". Given `FAMILY_HANDLED` — Then F19
+  hiện "Người thân đã tự xử lý".
+
+#### FR-46 — Người thân phản hồi sự cố (swimlane 1.2.2: *Receive incident → Can handle? → Cancel assignment*)
+- **Tác nhân / Tiền:** Người thân / sự cố của NCT mình chưa `CLOSED`. **Màn hình:** F19 (mở từ push `INCIDENT_NEW` hoặc thẻ
+  sự cố đang mở ở F04 / F06).
+- **Luồng chính:** push `INCIDENT_NEW` (ưu tiên cao) → F19 hiện thẻ "Sự cố đang mở" với 2 nút:
+
+  | Nút | Điều kiện | Hệ thống | Dữ liệu |
+  |-----|-----------|----------|---------|
+  | **Tôi tự xử lý được** | Chưa trả lời hoặc đã chọn "Cần hỗ trợ"; xác nhận "Trung tâm sẽ dừng hỗ trợ sự cố này. Tiếp tục?" | QT-17: hủy nhiệm vụ đang chạy (nếu có, lý do "Người thân tự xử lý") → `CLOSED` `FAMILY_HANDLED` → socket tới NV theo dõi, push `MISSION_CANCELLED` (NV hiện trường), `INCIDENT_CLOSED` (máy NCT) | U: incidents, rescue_missions, users |
+  | **Cần trung tâm hỗ trợ** | Chưa trả lời | Lưu phản hồi → socket tới NV theo dõi (C06/C07 hiện nhãn "Người thân cần hỗ trợ") | U: incidents |
+
+- **Ngoại lệ:** sự cố đã đóng → `INCIDENT_CLOSED` (F19 tải lại, hiện kết quả). Không trả lời → không chặn gì (QT-17).
+- **AC:** Given nhiệm vụ đang `ASSIGNED` — When người thân bấm "Tôi tự xử lý được" — Then nhiệm vụ `CANCELLED`, NV hiện
+  trường về Rảnh, sự cố `CLOSED` `FAMILY_HANDLED`, C07 cập nhật không cần tải lại. Given người thân chưa trả lời — Then NV theo
+  dõi vẫn điều người được.
 
 ### M6 — Nhân viên hiện trường
 
@@ -531,13 +556,14 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 - **AC:** Given được giao — Then push tới ≤ 10 giây và R02 hiện đủ địa chỉ + nút chỉ đường.
 
 #### FR-52 — Cập nhật trạng thái cứu hộ
-- R02 có **một nút theo bước**: "Bắt đầu đi" (`ON_THE_WAY`) → "Đã đến nơi" (`ARRIVED`) → "Hoàn tất" (`COMPLETED`, ghi chú tùy
-  chọn). Mỗi bước cập nhật C07 realtime. Hoàn tất → QT-08 (sự cố `RESCUED`, nhân viên về Rảnh).
-- **Ngoại lệ:** bỏ bước / nhiệm vụ đã hủy → `MISSION_INVALID_TRANSITION` ("Nhiệm vụ đã bị hủy" nếu `CANCELLED`).
-- **AC:** Given nhiệm vụ `ASSIGNED` — When gửi `ARRIVED` — Then `MISSION_INVALID_TRANSITION`.
+- R02 có **một nút theo bước** (swimlane: *Receive → Handle → Complete assignment*): "Bắt đầu xử lý" (`HANDLING`) →
+  "Hoàn tất" (`COMPLETED`, ghi chú tùy chọn). Mỗi bước cập nhật C07 realtime. Hoàn tất → QT-08 (sự cố `RESCUED`, nhân viên về Rảnh).
+- **Ngoại lệ:** bỏ bước / nhiệm vụ đã hủy → `MISSION_INVALID_TRANSITION` ("Nhiệm vụ đã bị hủy" nếu `CANCELLED` — kể cả do
+  người thân tự xử lý).
+- **AC:** Given nhiệm vụ `ASSIGNED` — When gửi `COMPLETED` — Then `MISSION_INVALID_TRANSITION`.
 
 #### FR-53 — Lịch sử cứu hộ
-- R03: nhiệm vụ đã `COMPLETED` / `CANCELLED` của mình, mới nhất trước: NCT, địa chỉ, thời gian giao / đến / hoàn tất.
+- R03: nhiệm vụ đã `COMPLETED` / `CANCELLED` của mình, mới nhất trước: NCT, địa chỉ, thời gian giao / bắt đầu / hoàn tất, lý do hủy.
 
 ### M7 — Thông báo
 
@@ -545,9 +571,9 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 - **Gửi:** theo §3.4 qua FCM (một hàm gửi duy nhất — D-50); token hỏng → xóa token. FCM lỗi → vẫn lưu bản ghi thông báo
   (người dùng xem ở F20 khi mở app).
 - **Xem (F20):** người thân và nhân viên hiện trường xem danh sách thông báo, mới nhất trước, đánh dấu đã đọc; bấm → màn liên
-  quan (F19 / R02 / F15 / F06).
+  quan (F19 / R02 / F15 / F06). `INCIDENT_NEW` → F19 có 2 nút phản hồi (FR-46).
 - **Máy NCT:** nhận `INCIDENT_DISPATCHED` → E04 "Người hỗ trợ đang đến" (giọng nói); `INCIDENT_CLOSED` → về E03.
-- **AC:** Given app người thân đang tắt — When sự cố được điều người — Then điện thoại hiện thông báo; bấm → F19.
+- **AC:** Given app người thân đang tắt — When có sự cố mới hoặc sự cố được điều người — Then điện thoại hiện thông báo; bấm → F19.
 
 ### M8 — Quản trị (Admin)
 
@@ -583,7 +609,7 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 #### FR-65 — Báo cáo thống kê
 - **C14**, lọc khoảng thời gian (mặc định 30 ngày): số người thân, số NCT, **gói đang hiệu lực** theo loại, **doanh thu** theo
   ngày / loại gói / cổng, **sự cố** theo nguồn và kết quả, **thời gian từ lúc tạo tới lúc "Xử lý"** và **tới lúc đóng**
-  (trung bình, P90), **nhiệm vụ cứu hộ** (số lượng, thời gian giao → đến nơi trung bình), tỷ lệ đóng `NO_ACTION` (báo nhầm).
+  (trung bình, P90), **nhiệm vụ cứu hộ** (số lượng, thời gian giao → hoàn tất trung bình), tỷ lệ đóng `NO_ACTION` (báo nhầm), tỷ lệ `FAMILY_HANDLED`.
   Xuất CSV.
 - **AC:** Given 3 đơn `PAID` trong kỳ — Then doanh thu bằng tổng số tiền 3 đơn.
 
@@ -665,6 +691,7 @@ Quy mô tham chiếu (demo — D-07): 20 NCT, 20 người thân, 3 nhân viên t
 | BR-15..BR-18 | FR-40..FR-45 |
 | BR-19, BR-20 | FR-50..FR-53 |
 | BR-21 | FR-55 |
+| BR-28 | FR-46 |
 | BR-22..BR-27 | FR-60..FR-65 |
 
 Màn hình ↔ FR: FSD §5. API ↔ FR: api-spec. Collection ↔ FR: LLD §7.
