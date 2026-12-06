@@ -1,0 +1,477 @@
+[
+ {
+  "id": "UC-01",
+  "name": "Đăng ký tài khoản người thân",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "actors": [
+   "Người thân"
+  ]
+ },
+ {
+  "id": "UC-02",
+  "name": "Đăng nhập / đăng xuất người thân, chuyển chế độ",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "actors": [
+   "Người thân"
+  ]
+ },
+ {
+  "id": "UC-03",
+  "name": "Quên / đổi mật khẩu (quên → Admin đặt lại, không OTP)",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "actors": [
+   "Người thân",
+   "Nhân viên theo dõi",
+   "Chuyên viên y tế",
+   "Admin"
+  ]
+ },
+ {
+  "id": "UC-04",
+  "name": "Tạo hồ sơ NCT & gắn máy NCT bằng QR",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "actors": [
+   "NCT",
+   "Người thân"
+  ]
+ },
+ {
+  "id": "UC-05",
+  "name": "Mời & quản lý người thân (ngang quyền)",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "actors": [
+   "Người thân"
+  ]
+ },
+ {
+  "id": "UC-06",
+  "name": "Danh sách liên hệ SOS",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "actors": [
+   "Người thân"
+  ]
+ },
+ {
+  "id": "UC-07",
+  "name": "Xóa tài khoản / hồ sơ & dữ liệu",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "actors": [
+   "Người thân",
+   "Bộ hẹn giờ (jobs)"
+  ]
+ },
+ {
+  "id": "UC-08",
+  "name": "Kiểm tra sẵn sàng & thử báo động",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "actors": [
+   "Người thân"
+  ]
+ },
+ {
+  "id": "UC-09",
+  "name": "Chế độ NCT: giao diện, Cài đặt có PIN",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "actors": [
+   "NCT",
+   "Người thân"
+  ]
+ },
+ {
+  "id": "UC-10",
+  "name": "Quản lý camera",
+  "feature": "Phát hiện sự cố",
+  "actors": [
+   "Người thân"
+  ]
+ },
+ {
+  "id": "UC-11",
+  "name": "Phát hiện ngã bằng camera (AI)",
+  "feature": "Phát hiện sự cố",
+  "actors": [
+   "Dịch vụ AI phát hiện ngã"
+  ]
+ },
+ {
+  "id": "UC-12",
+  "name": "Phát hiện ngã bằng điện thoại NCT",
+  "feature": "Phát hiện sự cố",
+  "actors": [
+   "NCT"
+  ]
+ },
+ {
+  "id": "UC-13",
+  "name": "Cảnh báo \"Tôi ổn\" & đếm ngược",
+  "feature": "Phát hiện sự cố",
+  "actors": [
+   "NCT",
+   "Bộ hẹn giờ (jobs)"
+  ]
+ },
+ {
+  "id": "UC-14",
+  "name": "Cảnh báo camera mất kết nối",
+  "feature": "Phát hiện sự cố",
+  "actors": [
+   "Người thân",
+   "Dịch vụ AI phát hiện ngã",
+   "Bộ hẹn giờ (jobs)"
+  ]
+ },
+ {
+  "id": "UC-15",
+  "name": "Tạm dừng giám sát",
+  "feature": "Phát hiện sự cố",
+  "actors": [
+   "Người thân",
+   "Bộ hẹn giờ (jobs)"
+  ]
+ },
+ {
+  "id": "UC-16",
+  "name": "Xem camera trực tiếp",
+  "feature": "Phát hiện sự cố",
+  "actors": [
+   "Người thân",
+   "Nhân viên theo dõi"
+  ]
+ },
+ {
+  "id": "UC-20",
+  "name": "Kích hoạt SOS",
+  "feature": "SOS",
+  "actors": [
+   "NCT"
+  ]
+ },
+ {
+  "id": "UC-21",
+  "name": "Phát báo động người thân & lặp chuông",
+  "feature": "Báo động & sự kiện",
+  "actors": [
+   "Người thân",
+   "Bộ hẹn giờ (jobs)"
+  ]
+ },
+ {
+  "id": "UC-22",
+  "name": "Xác nhận & đóng sự kiện (Free)",
+  "feature": "Báo động & sự kiện",
+  "actors": [
+   "Người thân"
+  ]
+ },
+ {
+  "id": "UC-23",
+  "name": "Lịch sử sự kiện",
+  "feature": "Báo động & sự kiện",
+  "actors": [
+   "Người thân",
+   "Nhân viên theo dõi",
+   "Chuyên viên y tế",
+   "Admin"
+  ]
+ },
+ {
+  "id": "UC-24",
+  "name": "Thống kê sự cố (biểu đồ)",
+  "feature": "Báo động & sự kiện",
+  "actors": [
+   "Người thân"
+  ]
+ },
+ {
+  "id": "UC-30",
+  "name": "Xem & so sánh gói",
+  "feature": "Gói Premium & thanh toán",
+  "actors": [
+   "Người thân"
+  ]
+ },
+ {
+  "id": "UC-31",
+  "name": "Thanh toán qua VNPay / MoMo",
+  "feature": "Gói Premium & thanh toán",
+  "actors": [
+   "Người thân",
+   "Cổng thanh toán VNPay, MoMo"
+  ]
+ },
+ {
+  "id": "UC-32",
+  "name": "Kích hoạt, gia hạn & hết hạn Premium",
+  "feature": "Gói Premium & thanh toán",
+  "actors": [
+   "Cổng thanh toán VNPay, MoMo",
+   "Bộ hẹn giờ (jobs)"
+  ]
+ },
+ {
+  "id": "UC-33",
+  "name": "Lịch sử giao dịch",
+  "feature": "Gói Premium & thanh toán",
+  "actors": [
+   "Người thân",
+   "Admin"
+  ]
+ },
+ {
+  "id": "UC-40",
+  "name": "Cấp & ghép vòng tay",
+  "feature": "Vòng tay & chỉ số",
+  "actors": [
+   "Người thân",
+   "Admin",
+   "Vòng tay ElderCare"
+  ]
+ },
+ {
+  "id": "UC-41",
+  "name": "Thu thập & xem nhịp tim, SpO2",
+  "feature": "Vòng tay & chỉ số",
+  "actors": [
+   "Người thân",
+   "Nhân viên theo dõi",
+   "Chuyên viên y tế",
+   "Vòng tay ElderCare"
+  ]
+ },
+ {
+  "id": "UC-42",
+  "name": "Phát hiện chỉ số bất thường & ngã từ vòng tay",
+  "feature": "Vòng tay & chỉ số",
+  "actors": [
+   "NCT",
+   "Vòng tay ElderCare"
+  ]
+ },
+ {
+  "id": "UC-43",
+  "name": "Cảnh báo vòng tay mất kết nối / không đeo / pin yếu",
+  "feature": "Vòng tay & chỉ số",
+  "actors": [
+   "Người thân",
+   "Nhân viên theo dõi",
+   "Vòng tay ElderCare",
+   "Bộ hẹn giờ (jobs)"
+  ]
+ },
+ {
+  "id": "UC-50",
+  "name": "Ca trực & bảng theo dõi realtime",
+  "feature": "Trung tâm theo dõi & xử lý sự cố",
+  "actors": [
+   "Nhân viên theo dõi",
+   "Admin"
+  ]
+ },
+ {
+  "id": "UC-51",
+  "name": "Hàng chờ & nhận ca sự cố",
+  "feature": "Trung tâm theo dõi & xử lý sự cố",
+  "actors": [
+   "Nhân viên theo dõi"
+  ]
+ },
+ {
+  "id": "UC-52",
+  "name": "Xử lý ca sự cố (gọi, xem hồ sơ/camera, ghi tiến trình, đóng ca)",
+  "feature": "Trung tâm theo dõi & xử lý sự cố",
+  "actors": [
+   "Nhân viên theo dõi"
+  ]
+ },
+ {
+  "id": "UC-53",
+  "name": "Điều đội hiện trường",
+  "feature": "Trung tâm theo dõi & xử lý sự cố",
+  "actors": [
+   "Nhân viên theo dõi"
+  ]
+ },
+ {
+  "id": "UC-54",
+  "name": "Hỗ trợ của chuyên viên y tế trong ca sự cố",
+  "feature": "Trung tâm theo dõi & xử lý sự cố",
+  "actors": [
+   "Nhân viên theo dõi",
+   "Chuyên viên y tế"
+  ]
+ },
+ {
+  "id": "UC-55",
+  "name": "Leo thang khi không ai nhận ca",
+  "feature": "Trung tâm theo dõi & xử lý sự cố",
+  "actors": [
+   "Người thân",
+   "Admin",
+   "Bộ hẹn giờ (jobs)"
+  ]
+ },
+ {
+  "id": "UC-56",
+  "name": "Người thân theo dõi tiến trình ca sự cố",
+  "feature": "Trung tâm theo dõi & xử lý sự cố",
+  "actors": [
+   "Người thân"
+  ]
+ },
+ {
+  "id": "UC-60",
+  "name": "Hồ sơ sức khỏe",
+  "feature": "Sức khỏe",
+  "actors": [
+   "Người thân",
+   "Nhân viên theo dõi",
+   "Chuyên viên y tế"
+  ]
+ },
+ {
+  "id": "UC-61",
+  "name": "Thẻ y tế khẩn cấp",
+  "feature": "Sức khỏe",
+  "actors": [
+   "Người thân",
+   "Nhân viên theo dõi",
+   "Chuyên viên y tế"
+  ]
+ },
+ {
+  "id": "UC-62",
+  "name": "Báo cáo sức khỏe tuần tự động",
+  "feature": "Sức khỏe",
+  "actors": [
+   "Người thân",
+   "Nhân viên theo dõi",
+   "Chuyên viên y tế",
+   "Bộ hẹn giờ (jobs)"
+  ]
+ },
+ {
+  "id": "UC-63",
+  "name": "Nhận xét & phát hành báo cáo của chuyên viên",
+  "feature": "Sức khỏe",
+  "actors": [
+   "Chuyên viên y tế"
+  ]
+ },
+ {
+  "id": "UC-70",
+  "name": "Đặt lịch chăm sóc tại nhà",
+  "feature": "Chăm sóc tại nhà",
+  "actors": [
+   "Người thân"
+  ]
+ },
+ {
+  "id": "UC-71",
+  "name": "Xếp lịch & phân công người đi",
+  "feature": "Chăm sóc tại nhà",
+  "actors": [
+   "Nhân viên theo dõi"
+  ]
+ },
+ {
+  "id": "UC-72",
+  "name": "Thực hiện, hoàn tất & hủy lượt chăm sóc",
+  "feature": "Chăm sóc tại nhà",
+  "actors": [
+   "Người thân",
+   "Nhân viên theo dõi"
+  ]
+ },
+ {
+  "id": "UC-73",
+  "name": "Hạn mức lượt miễn phí & lượt trả phí",
+  "feature": "Chăm sóc tại nhà",
+  "actors": [
+   "Người thân",
+   "Cổng thanh toán VNPay, MoMo"
+  ]
+ },
+ {
+  "id": "UC-80",
+  "name": "Đăng nhập CMS & quản lý tài khoản nhân sự (3 vai trò)",
+  "feature": "Web CMS quản trị",
+  "actors": [
+   "Nhân viên theo dõi",
+   "Chuyên viên y tế",
+   "Admin"
+  ]
+ },
+ {
+  "id": "UC-81",
+  "name": "Quản lý người dùng & hồ sơ NCT",
+  "feature": "Web CMS quản trị",
+  "actors": [
+   "Admin"
+  ]
+ },
+ {
+  "id": "UC-82",
+  "name": "Phân công nhân viên & chuyên viên phụ trách",
+  "feature": "Web CMS quản trị",
+  "actors": [
+   "Admin"
+  ]
+ },
+ {
+  "id": "UC-83",
+  "name": "Quản lý gói cước & giao dịch",
+  "feature": "Web CMS quản trị",
+  "actors": [
+   "Admin"
+  ]
+ },
+ {
+  "id": "UC-84",
+  "name": "Kho vòng tay & giám sát thiết bị (camera, vòng)",
+  "feature": "Web CMS quản trị",
+  "actors": [
+   "Admin"
+  ]
+ },
+ {
+  "id": "UC-85",
+  "name": "Quản lý đội hiện trường",
+  "feature": "Web CMS quản trị",
+  "actors": [
+   "Admin"
+  ]
+ },
+ {
+  "id": "UC-86",
+  "name": "Danh mục (dịch vụ chăm sóc, kết quả ca, khu vực)",
+  "feature": "Web CMS quản trị",
+  "actors": [
+   "Admin"
+  ]
+ },
+ {
+  "id": "UC-87",
+  "name": "Cấu hình tham số",
+  "feature": "Web CMS quản trị",
+  "actors": [
+   "Admin"
+  ]
+ },
+ {
+  "id": "UC-88",
+  "name": "Báo cáo thống kê",
+  "feature": "Web CMS quản trị",
+  "actors": [
+   "Admin"
+  ]
+ },
+ {
+  "id": "UC-89",
+  "name": "Nhật ký truy cập dữ liệu",
+  "feature": "Web CMS quản trị",
+  "actors": [
+   "Người thân",
+   "Admin"
+  ]
+ }
+]

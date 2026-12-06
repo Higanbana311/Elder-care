@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<!--
+  FUNCTION MAP / BẢN ĐỒ CÂY TÍNH NĂNG — mẫu của BA, Mytel SDLC Kit
+  ===========================================================================
+  MỤC ĐÍCH: 1 trang HTML để QUẢN LÝ nắm nhanh độ phủ tính năng —
+    • Cây tính năng gom theo MODULE / nhóm nghiệp vụ (thẻ lưới)
+    • Mỗi tính năng gắn NỀN TẢNG: 📱 App / 🖥 CMS / Cả hai
+    • TRẠNG THÁI đặc tả: Đã đặc tả / Một phần·chưa rõ / Chưa đặc tả / Ngoài phạm vi
+    • Badge VERSION (vd v0.5) đánh dấu tính năng mới đặc tả ở phiên bản nào
+    • Panel "Đã bổ sung ở <version>" tóm tắt thay đổi gần nhất
+    • Mã SCR màn hình tham chiếu FSD; mã FR tham chiếu SRS
+  Sinh ở B2 (cùng SRS), cập nhật xuyên suốt. Lưu: docs/ba/function-map.html
+    (kiểu B microservices: docs/function-map.html — mức tổng thể, gộp theo nghiệp vụ).
+
+  CÁCH DÙNG (BA): CHỈ sửa biến DATA bên dưới, trang tự render.
+    - platform: 'app' | 'cms' | 'both'
+    - status:   'done' (đặc tả đủ) | 'partial' (một phần/chưa rõ) | 'none' (chưa) | 'na' (ngoài phạm vi)
+    - version:  (tuỳ chọn) '0.5'… → hiện badge; đặt DATA.milestone để đếm "mới ở vX" trên thẻ thống kê
+    - fr / scr: mã truy vết về SRS (FR-xx) và FSD (SCR-xx)
+  Dữ liệu ví dụ dùng tình huống "gói cước data" — THAY bằng dự án thật rồi xoá phần mẫu.
+-->
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Function Map — Bản đồ cây tính năng</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#fff; --ink:#1f2733; --muted:#69727f; --line:#e5e9ef;
+    --accent:#f26a21; --done:#1f9d55; --partial:#c98a12; --none:#c0392b; --na:#98a2b0;
+    --done-bg:#e9f7ef; --partial-bg:#fbf1de; --none-bg:#fbeceb; --na-bg:#eef1f5;
+    --ver:#127a3e; --ver-bg:#e4f4ea; --app:#31538f; --app-bg:#e9f0fb; --cms:#8a6d1f; --cms-bg:#f6efdc; --both:#1f7a52; --both-bg:#e5f4ec;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5}
+  .wrap{max-width:1160px;margin:0 auto;padding:26px 26px 70px}
+  .kick{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.14em;color:var(--done);text-transform:uppercase;margin-bottom:6px}
+  h1{margin:0 0 8px;font-size:30px;font-weight:800;letter-spacing:-.5px}
+  .lead{color:#40474f;max-width:760px;margin:0 0 6px}
+  .lead .v{color:var(--ver);font-weight:600}
+  .meta{color:var(--muted);font-size:13px}
+  /* stats */
+  .stats{display:flex;flex-wrap:wrap;gap:14px;margin:20px 0 6px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;min-width:150px;flex:1}
+  .tile .n{font-size:30px;font-weight:800;line-height:1}
+  .tile .l{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .tile.done .n{color:var(--done)} .tile.mile .n{color:#1a7f8c} .tile.partial .n{color:var(--partial)} .tile.none .n{color:var(--none)}
+  /* tabs + legend */
+  .tabs{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:12px;padding:5px;gap:4px;margin:18px 0 12px}
+  .tab{padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13.5px;color:var(--muted);border:0;background:none}
+  .tab.on{background:var(--done);color:#fff}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted);margin-bottom:8px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:middle}
+  .dot.done{background:var(--done)} .dot.partial{background:var(--partial)} .dot.none{background:var(--none)} .dot.na{background:var(--na)}
+  .vbadge{font:600 11px/1 ui-monospace,monospace;color:var(--ver);background:var(--ver-bg);padding:3px 6px;border-radius:5px}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+  .tools input,.tools select{padding:8px 11px;border:1px solid var(--line);border-radius:9px;font-size:13px;background:#fff}
+  .tools input[type=search]{flex:1;min-width:200px}
+  /* changelog */
+  .changelog{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--done);border-radius:12px;padding:16px 18px;margin:6px 0 20px}
+  .changelog h3{margin:0 0 4px;font-size:16px}
+  .changelog .cl-sub{color:var(--muted);font-size:12.5px;margin-bottom:10px}
+  .cl-item{display:flex;gap:10px;padding:7px 0;border-top:1px dashed var(--line)}
+  .cl-item:first-of-type{border-top:0}
+  .cl-code{font:600 11px/1.7 ui-monospace,monospace;color:var(--ver);background:var(--ver-bg);padding:2px 8px;border-radius:6px;white-space:nowrap;height:fit-content}
+  .cl-item b{font-weight:700}
+  .cl-item .d{color:#4a515a}
+  /* module grid */
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .mod{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--done);border-radius:12px;padding:14px 16px}
+  .mcode{font:600 12px/1 ui-monospace,monospace;color:var(--muted)}
+  .mname{font-size:17px;font-weight:800;margin:3px 0 4px}
+  .mscr{font:12px/1.5 ui-monospace,monospace;color:var(--muted);margin-bottom:8px}
+  .feat{display:flex;align-items:flex-start;gap:9px;padding:9px 4px;border-top:1px solid #f1f3f6}
+  .feat:first-of-type{border-top:0}
+  .fname{flex:1;min-width:0}
+  .fname .t{font-weight:600}
+  .fname .fr{font:11px/1 ui-monospace,monospace;color:var(--muted)}
+  .fname .note{color:var(--muted);font-size:12px;margin-top:2px}
+  .badges{display:flex;flex-direction:column;gap:4px;align-items:flex-end;white-space:nowrap}
+  .plat{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px}
+  .plat.app{background:var(--app-bg);color:var(--app)} .plat.cms{background:var(--cms-bg);color:var(--cms)} .plat.both{background:var(--both-bg);color:var(--both)}
+  .hidden{display:none!important}
+  footer{max-width:1160px;margin:0 auto;padding:0 26px 40px;color:var(--muted);font-size:12px}
+  @media print{.tools,.tabs{display:none}.mod,.changelog{break-inside:avoid}body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kick" id="kick"></div>
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+  <div class="meta" id="meta"></div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="legend">
+    <span><span class="dot done"></span>Đã đặc tả</span>
+    <span><span class="dot partial"></span>Một phần / chưa rõ</span>
+    <span><span class="dot none"></span>Chưa đặc tả</span>
+    <span><span class="dot na"></span>Ngoài phạm vi</span>
+    <span><span class="vbadge">v0.5</span> = mới đặc tả ở phiên bản đó</span>
+  </div>
+  <div class="tools">
+    <input type="search" id="q" placeholder="🔎 Tìm tính năng / mã FR / SCR…">
+    <select id="fStatus">
+      <option value="">Mọi trạng thái</option>
+      <option value="done">Đã đặc tả</option>
+      <option value="partial">Một phần / chưa rõ</option>
+      <option value="none">Chưa đặc tả</option>
+      <option value="na">Ngoài phạm vi</option>
+    </select>
+  </div>
+
+  <div id="changelog"></div>
+  <div class="grid" id="grid"></div>
+</div>
+<footer id="foot"></footer>
+
+<script>
+/* ===================== BA CHỈ SỬA PHẦN DATA NÀY ===================== */
+const DATA = {
+  project:"Dự án mẫu — Quản lý gói cước",
+  category:"Telco Self-service",
+  coverageLabel:"Cập nhật SRS/FSD v0.2",
+  updated:"2026-08",
+  milestone:"0.2",                 // version đếm cho ô "Mới ở v…"
+  platforms:[                      // các nền tảng để lọc
+    {id:"app", name:"App mobile", icon:"📱"},
+    {id:"cms", name:"CMS web",   icon:"🖥"}
+  ],
+  changelog:{                      // (tuỳ chọn) panel "đã bổ sung"; bỏ nếu không cần
+    title:"Đã bổ sung trong FSD v0.2 (theo phản hồi của anh)",
+    sub:"Bổ sung khoảng trống quản trị CMS + luồng tự động — §3.x, màn SCR-30→33.",
+    items:[
+      {code:"SCR-30", ver:"0.2", title:"Quản trị gói (CMS) — CRUD toàn trình.", desc:"Danh sách + tìm kiếm/lọc + tạo/sửa + duyệt mở bán — thay cho việc trước đây chỉ xem."},
+      {code:"FR-02.2", ver:"0.2", title:"Tự động gia hạn (auto-renew).", desc:"Chốt: retry 3 lần khi hết chu kỳ mà số dư thiếu, sau đó hạ gói."}
+    ]
+  },
+  modules:[
+    { code:"M0", fr:"FR-00", name:"Tài khoản & Phân quyền", scr:{app:"SCR-01/02", cms:"SCR-20"},
+      features:[
+        {name:"Đăng ký / Đăng nhập (OTP, email)", fr:"FR-00.1", platform:"both", status:"done"},
+        {name:"Phân quyền RBAC theo Role", fr:"FR-00.3", platform:"both", status:"done"},
+        {name:"Nhật ký truy cập / audit log", fr:"FR-00.5", platform:"cms", status:"done", version:"0.2"}
+      ]
+    },
+    { code:"M1", fr:"FR-01→03", name:"Quản lý gói cước", scr:{app:"SCR-05/06"},
+      features:[
+        {name:"Xem danh sách gói cước", fr:"FR-01", platform:"app", status:"done", note:"Chỉ hiện gói đang mở bán; lọc theo dung lượng/giá."},
+        {name:"Đăng ký gói cước", fr:"FR-02", platform:"app", status:"done", note:"Trừ tài khoản chính, kích hoạt, gửi SMS."},
+        {name:"Tự động gia hạn (auto-renew)", fr:"FR-02.2", platform:"app", status:"done", version:"0.2"},
+        {name:"Hủy gói cước", fr:"FR-03", platform:"app", status:"partial", note:"Câu hỏi mở: hoàn tiền theo tỉ lệ hay không?"}
+      ]
+    },
+    { code:"M2", fr:"FR-10→11", name:"Chăm sóc khách hàng (CSKH)", scr:{cms:"SCR-21/22"},
+      features:[
+        {name:"Tra cứu gói của thuê bao", fr:"FR-10", platform:"cms", status:"done"},
+        {name:"Đăng ký gói hộ thuê bao", fr:"FR-11", platform:"cms", status:"none", note:"Chưa có đặc tả — cần làm rõ quyền & xác thực uỷ quyền."}
+      ]
+    },
+    { code:"M3", fr:"FR-20→21", name:"Quản trị & Báo cáo", scr:{cms:"SCR-30/31"},
+      features:[
+        {name:"Quản lý danh mục gói (CRUD)", fr:"FR-20", platform:"cms", status:"done", version:"0.2", note:"CRUD + duyệt mở bán."},
+        {name:"Báo cáo doanh thu theo gói", fr:"FR-21", platform:"cms", status:"none", note:"Chưa xác định chỉ tiêu & chu kỳ."},
+        {name:"Xuất báo cáo ra Excel", fr:"—", platform:"cms", status:"na", note:"Ngoài phạm vi giai đoạn 1."}
+      ]
+    }
+  ]
+};
+/* =================== HẾT PHẦN BA CẦN SỬA =================== */
+
+const ST={done:"Đã đặc tả",partial:"Một phần / chưa rõ",none:"Chưa đặc tả",na:"Ngoài phạm vi"};
+const PLAT={app:{c:"app",t:"App"},cms:{c:"cms",t:"CMS"},both:{c:"both",t:"Cả hai"}};
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
+const allFeats=()=>DATA.modules.flatMap(m=>m.features);
+
+// counts
+let c={done:0,partial:0,none:0,na:0,mile:0};
+allFeats().forEach(f=>{c[f.status]=(c[f.status]||0)+1; if(DATA.milestone&&f.version===DATA.milestone)c.mile++;});
+const appN=allFeats().filter(f=>f.platform!=='cms').length, cmsN=allFeats().filter(f=>f.platform!=='app').length;
+
+document.getElementById('kick').textContent=[DATA.project,DATA.category,"ĐỘ PHỦ TÍNH NĂNG",DATA.coverageLabel].filter(Boolean).join("  ·  ");
+document.getElementById('title').textContent="Bản đồ cây tính năng theo module & nền tảng";
+document.getElementById('lead').innerHTML=`Toàn bộ tính năng gom theo <b>module</b>; mỗi tính năng gắn <b>nền tảng</b> (📱 App / 🖥 CMS / cả hai) và <b>trạng thái độ phủ đặc tả</b>.`+(DATA.milestone?` Nhãn <span class="v">v${DATA.milestone}</span> = mới đặc tả ở phiên bản đó.`:``);
+document.getElementById('meta').textContent=`${DATA.modules.length} module · ${appN} tính năng trên App · ${cmsN} trên CMS · Cập nhật ${DATA.updated}`;
+document.getElementById('foot').textContent="Sinh bởi BA (Mytel SDLC Kit) ở B2, cập nhật xuyên suốt. Trạng thái phản ánh mức độ đặc tả trong SRS/FSD — 'Chưa đặc tả' là lỗ hổng cần bổ sung trước khi thiết kế/thi công.";
+
+// stats
+const tiles=[
+  {cls:"",n:DATA.modules.length,l:"Module hiển thị"},
+  {cls:"done",n:c.done,l:"Đã đặc tả"}
+];
+if(DATA.milestone) tiles.push({cls:"mile",n:c.mile,l:`Mới ở v${DATA.milestone}`});
+tiles.push({cls:"partial",n:c.partial,l:"Một phần / chưa rõ"});
+tiles.push({cls:"none",n:c.none,l:"Chưa đặc tả"});
+document.getElementById('stats').innerHTML=tiles.map(t=>`<div class="tile ${t.cls}"><div class="n">${t.n}</div><div class="l">${t.l}</div></div>`).join('');
+
+// tabs
+const tabs=[{id:"",name:"Tất cả",icon:""}].concat(DATA.platforms.map(p=>({id:p.id,name:p.name,icon:p.icon})));
+document.getElementById('tabs').innerHTML=tabs.map((t,i)=>`<button class="tab${i===0?' on':''}" data-plat="${t.id}">${t.icon?t.icon+' ':''}${t.name}</button>`).join('');
+
+// module cards
+function featRow(f){
+  const p=PLAT[f.platform]||PLAT.both;
+  const row=el('div','feat');
+  row.dataset.plat=f.platform; row.dataset.status=f.status;
+  row.dataset.text=(f.name+' '+(f.fr||'')+' '+(f.note||'')).toLowerCase();
+  row.innerHTML=`<span class="dot ${f.status}" title="${ST[f.status]}"></span>
+    <div class="fname"><span class="t">${f.name}</span> <span class="fr">${f.fr||''}</span>
+      ${f.note?`<div class="note">${f.note}</div>`:''}</div>
+    <div class="badges"><span class="plat ${p.c}">${p.t}</span>${f.version?`<span class="vbadge">v${f.version}</span>`:''}</div>`;
+  return row;
+}
+const grid=document.getElementById('grid');
+DATA.modules.forEach(m=>{
+  const card=el('div','mod'); card.dataset.mod=m.code;
+  const scr=[m.scr&&m.scr.app?`📱 ${m.scr.app}`:'', m.scr&&m.scr.cms?`🖥 ${m.scr.cms}`:''].filter(Boolean).join(' · ');
+  card.innerHTML=`<div class="mcode">${m.code} · ${m.fr||''}</div><div class="mname">${m.name}</div>${scr?`<div class="mscr">${scr}</div>`:''}`;
+  m.features.forEach(f=>card.appendChild(featRow(f)));
+  grid.appendChild(card);
+});
+
+// changelog
+if(DATA.changelog){
+  const cl=DATA.changelog;
+  document.getElementById('changelog').innerHTML=
+   `<div class="changelog"><h3>✅ ${cl.title}</h3><div class="cl-sub">${cl.sub||''}</div>
+     ${cl.items.map(i=>`<div class="cl-item"><span class="cl-code">${i.code}${i.ver?' · v'+i.ver:''}</span>
+       <div><b>${i.title}</b> <span class="d">${i.desc||''}</span></div></div>`).join('')}</div>`;
+}
+
+// filter
+let curPlat="";
+function applyFilter(){
+  const q=document.getElementById('q').value.trim().toLowerCase(), s=document.getElementById('fStatus').value;
+  document.querySelectorAll('.mod').forEach(card=>{
+    let shown=0;
+    card.querySelectorAll('.feat').forEach(f=>{
+      const okP=!curPlat|| f.dataset.plat===curPlat || f.dataset.plat==='both';
+      const okS=!s|| f.dataset.status===s;
+      const okQ=!q|| f.dataset.text.includes(q);
+      const ok=okP&&okS&&okQ; f.classList.toggle('hidden',!ok); if(ok)shown++;
+    });
+    card.classList.toggle('hidden',shown===0);
+  });
+}
+document.getElementById('tabs').addEventListener('click',e=>{
+  const b=e.target.closest('.tab'); if(!b)return;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on')); b.classList.add('on');
+  curPlat=b.dataset.plat; applyFilter();
+});
+['q','fStatus'].forEach(id=>document.getElementById(id).addEventListener('input',applyFilter));
+</script>
+</body>
+</html>

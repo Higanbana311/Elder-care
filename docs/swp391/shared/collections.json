@@ -1,0 +1,2406 @@
+[
+ {
+  "name": "users",
+  "group": "g1 – Tài khoản & liên kết",
+  "module": "auth",
+  "description": "Tài khoản người thân (SĐT đăng nhập, mật khẩu băm argon2id, trạng thái khóa/chờ xóa).",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "phone",
+    "type": "String(10)",
+    "kind": "nn"
+   },
+   {
+    "name": "fullName",
+    "type": "String(100)",
+    "kind": "nn"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "passwordHash",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "mustChangePassword",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "failedLoginCount",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "tempLockedUntil",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "lockReason",
+    "type": "String(500)",
+    "kind": "col"
+   },
+   {
+    "name": "deleteRequestedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "lastLoginAt",
+    "type": "Date",
+    "kind": "col"
+   }
+  ]
+ },
+ {
+  "name": "cms_users",
+  "group": "g1 – Tài khoản & liên kết",
+  "module": "auth",
+  "description": "Tài khoản nhân sự Web CMS: 1 tài khoản = 1 vai trò ADMIN/STAFF/SPECIALIST, TOTP, cờ đang trực.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "email",
+    "type": "String(100)",
+    "kind": "nn"
+   },
+   {
+    "name": "fullName",
+    "type": "String(100)",
+    "kind": "nn"
+   },
+   {
+    "name": "phone",
+    "type": "String(10)",
+    "kind": "nn"
+   },
+   {
+    "name": "role",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "onDuty",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "onDutySince",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "passwordHash",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "mustChangePassword",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "totpSecret",
+    "type": "EncryptedString",
+    "kind": "nn"
+   },
+   {
+    "name": "failedLoginCount",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "tempLockedUntil",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "lastActiveAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "createdBy",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "cms_users"
+   }
+  ]
+ },
+ {
+  "name": "refresh_tokens",
+  "group": "g1 – Tài khoản & liên kết",
+  "module": "auth",
+  "description": "Phiên đăng nhập người thân và CMS: refresh token lưu SHA-256, xoay vòng, TTL theo expiresAt.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "ownerType",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "ownerId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "users | cms_users"
+   },
+   {
+    "name": "tokenHash",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "deviceName",
+    "type": "String(100)",
+    "kind": "col"
+   },
+   {
+    "name": "lastUsedAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "expiresAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "revokedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "replacedById",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "refresh_tokens"
+   }
+  ]
+ },
+ {
+  "name": "consents",
+  "group": "g1 – Tài khoản & liên kết",
+  "module": "auth",
+  "description": "Ghi nhận đồng ý điều khoản, giám hộ, NCT đồng ý (E02) và đồng ý trung tâm truy cập khi mua Premium.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "subjectType",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "subjectId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "users | elders"
+   },
+   {
+    "name": "type",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "accepted",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "termsVersion",
+    "type": "String(20)",
+    "kind": "nn"
+   },
+   {
+    "name": "actorUserId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "users"
+   },
+   {
+    "name": "at",
+    "type": "Date",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "elders",
+  "group": "g1 – Tài khoản & liên kết",
+  "module": "elders",
+  "description": "Hồ sơ NCT: thông tin cá nhân, địa chỉ/khu vực, trạng thái gắn máy, gói FREE/PREMIUM và hạn, phụ trách, PIN Cài đặt.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "fullName",
+    "type": "String(100)",
+    "kind": "nn"
+   },
+   {
+    "name": "dateOfBirth",
+    "type": "String(10)",
+    "kind": "nn"
+   },
+   {
+    "name": "gender",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "phone",
+    "type": "String(10)",
+    "kind": "col"
+   },
+   {
+    "name": "address",
+    "type": "String(255)",
+    "kind": "nn"
+   },
+   {
+    "name": "areaId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "catalog_items"
+   },
+   {
+    "name": "geo",
+    "type": "Object",
+    "kind": "col"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "plan",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "premiumUntil",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "assignedStaffId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "cms_users"
+   },
+   {
+    "name": "assignedSpecialistId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "cms_users"
+   },
+   {
+    "name": "liveViewAllowed",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "settingsPinHash",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "settingsPinVersion",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "syncVersion",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "deleteRequestedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "statusBeforeDelete",
+    "type": "String(enum)",
+    "kind": "col"
+   }
+  ]
+ },
+ {
+  "name": "elder_devices",
+  "group": "g1 – Tài khoản & liên kết",
+  "module": "elders",
+  "description": "Máy NCT đã gắn vào hồ sơ (tối đa 1 máy ACTIVE): khóa thiết bị băm, quyền đã cấp, trạng thái dịch vụ nền.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "deviceKeyHash",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "model",
+    "type": "String",
+    "kind": "col"
+   },
+   {
+    "name": "appVersion",
+    "type": "String",
+    "kind": "col"
+   },
+   {
+    "name": "androidVersion",
+    "type": "String",
+    "kind": "col"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "boundAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "boundByUserId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "users"
+   },
+   {
+    "name": "revokedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "revokedBy",
+    "type": "Object",
+    "kind": "col"
+   },
+   {
+    "name": "lastSeenAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "permissions",
+    "type": "Object",
+    "kind": "col"
+   },
+   {
+    "name": "fallServiceRunning",
+    "type": "Boolean",
+    "kind": "col"
+   }
+  ]
+ },
+ {
+  "name": "elder_links",
+  "group": "g1 – Tài khoản & liên kết",
+  "module": "elders",
+  "description": "Liên kết người thân ↔ NCT, mọi liên kết ACTIVE ngang quyền (≤ 10 mỗi phía).",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "userId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "users"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "joinedVia",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "revokedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "revokedBy",
+    "type": "Object",
+    "kind": "col"
+   }
+  ]
+ },
+ {
+  "name": "invite_codes",
+  "group": "g1 – Tài khoản & liên kết",
+  "module": "elders",
+  "description": "Mã mời 6 số (băm) để người thân khác liên kết vào hồ sơ NCT, dùng 1 lần, có hạn.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "codeHash",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "createdBy",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "users"
+   },
+   {
+    "name": "expiresAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "usedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "usedBy",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "users"
+   },
+   {
+    "name": "purgeAt",
+    "type": "Date",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "pair_codes",
+  "group": "g1 – Tài khoản & liên kết",
+  "module": "elders",
+  "description": "Mã ghép QR do máy NCT xin để người thân quét gắn máy; giữ khóa thiết bị chờ giao một lần.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "codeHash",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "pollTokenHash",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "device",
+    "type": "Object",
+    "kind": "nn"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "expiresAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "elders"
+   },
+   {
+    "name": "boundByUserId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "users"
+   },
+   {
+    "name": "boundAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "deviceId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "elder_devices"
+   },
+   {
+    "name": "deviceKeyOnce",
+    "type": "EncryptedString",
+    "kind": "col"
+   },
+   {
+    "name": "ipHash",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "purgeAt",
+    "type": "Date",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "sos_contacts",
+  "group": "g1 – Tài khoản & liên kết",
+  "module": "elders",
+  "description": "Danh sách liên hệ SOS có thứ tự 1–5 của NCT (người thân trong app hoặc liên hệ ngoài).",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "order",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "userId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "users"
+   },
+   {
+    "name": "name",
+    "type": "String(100)",
+    "kind": "nn"
+   },
+   {
+    "name": "phone",
+    "type": "String(10)",
+    "kind": "nn"
+   },
+   {
+    "name": "relation",
+    "type": "String(30)",
+    "kind": "col"
+   }
+  ]
+ },
+ {
+  "name": "push_tokens",
+  "group": "g1 – Tài khoản & liên kết",
+  "module": "notifications",
+  "description": "FCM token nhận push của người thân và máy NCT (cùng token có thể thuộc 2 chủ thể).",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "fcmToken",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "ownerType",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "ownerId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "users | elder_devices"
+   },
+   {
+    "name": "refreshTokenId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "refresh_tokens"
+   }
+  ]
+ },
+ {
+  "name": "cameras",
+  "group": "g2 – Camera & sự kiện",
+  "module": "cameras",
+  "description": "Camera IP của NCT: RTSP mã hóa, trạng thái ONLINE/OFFLINE/PAUSED/DISABLED, tạm dừng giám sát.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "name",
+    "type": "String(50)",
+    "kind": "nn"
+   },
+   {
+    "name": "rtspUrl",
+    "type": "EncryptedString",
+    "kind": "nn"
+   },
+   {
+    "name": "rtspKey",
+    "type": "String(64)",
+    "kind": "nn"
+   },
+   {
+    "name": "username",
+    "type": "EncryptedString",
+    "kind": "col"
+   },
+   {
+    "name": "password",
+    "type": "EncryptedString",
+    "kind": "col"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "statusChangedAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "offlineReason",
+    "type": "String(enum)",
+    "kind": "col"
+   },
+   {
+    "name": "lastFrameAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "pausedUntil",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "pausedBy",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "users"
+   },
+   {
+    "name": "disabledReason",
+    "type": "String(500)",
+    "kind": "col"
+   },
+   {
+    "name": "noBathroomConfirmed",
+    "type": "Boolean",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "live_sessions",
+  "group": "g2 – Camera & sự kiện",
+  "module": "cameras",
+  "description": "Phiên xem camera trực tiếp 5 phút của người thân hoặc nhân viên đang xử lý ca; TTL.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "cameraId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "cameras"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "viewerType",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "viewerId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "users | cms_users"
+   },
+   {
+    "name": "reason",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "caseId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "incident_cases"
+   },
+   {
+    "name": "tokenHash",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "expiresAt",
+    "type": "Date",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "events",
+  "group": "g2 – Camera & sự kiện",
+  "module": "events",
+  "description": "Sự kiện ngã/chỉ số bất thường/SOS: nguồn gộp, đếm ngược \"Tôi ổn\", báo động, xác nhận, kết quả, ca sự cố liên quan.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "type",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "source",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "sources",
+    "type": "Array",
+    "kind": "nn"
+   },
+   {
+    "name": "planAtDetect",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "detectedAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "countdownEndsAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "alertingAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "cancelledAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "elderOkLateAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "repeatCount",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "ackAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "ackByUserId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "users"
+   },
+   {
+    "name": "resolvedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "resolvedByUserId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "users"
+   },
+   {
+    "name": "outcome",
+    "type": "String(enum)",
+    "kind": "col"
+   },
+   {
+    "name": "resolveNote",
+    "type": "EncryptedString",
+    "kind": "col"
+   },
+   {
+    "name": "caseId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "incident_cases"
+   },
+   {
+    "name": "noRecipients",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "clientEventId",
+    "type": "String(36)",
+    "kind": "col"
+   },
+   {
+    "name": "media",
+    "type": "Array",
+    "kind": "nn"
+   },
+   {
+    "name": "detail",
+    "type": "EncryptedJson",
+    "kind": "col"
+   },
+   {
+    "name": "sos",
+    "type": "Object",
+    "kind": "col"
+   }
+  ]
+ },
+ {
+  "name": "alarm_deliveries",
+  "group": "g2 – Camera & sự kiện",
+  "module": "events",
+  "description": "Nhật ký từng lượt gửi báo động/chuông lặp tới thiết bị người thân và máy NCT.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "eventId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "events"
+   },
+   {
+    "name": "caseId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "incident_cases"
+   },
+   {
+    "name": "round",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "recipientType",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "recipientId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "users | elder_devices"
+   },
+   {
+    "name": "fcmToken",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "error",
+    "type": "String(200)",
+    "kind": "col"
+   },
+   {
+    "name": "purgeAt",
+    "type": "Date",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "incident_cases",
+  "group": "g3 – Ca sự cố, điều đội & phân công",
+  "module": "incidents",
+  "description": "Ca sự cố của NCT Premium (≤ 1 ca mở/NCT): trạng thái, người xử lý, chuyên viên tư vấn, dòng thời gian, kết quả.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "isOpen",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "eventIds",
+    "type": "Array",
+    "kind": "fk",
+    "ref": "events"
+   },
+   {
+    "name": "type",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "sources",
+    "type": "Array",
+    "kind": "nn"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "escalatedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "handlerId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "cms_users"
+   },
+   {
+    "name": "takenAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "consultSpecialistId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "cms_users"
+   },
+   {
+    "name": "consultRequestedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "familyAck",
+    "type": "Object",
+    "kind": "col"
+   },
+   {
+    "name": "timeline",
+    "type": "Array",
+    "kind": "nn"
+   },
+   {
+    "name": "outcome",
+    "type": "String(enum)",
+    "kind": "col"
+   },
+   {
+    "name": "outcomeDetailId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "catalog_items"
+   },
+   {
+    "name": "closeNote",
+    "type": "EncryptedString",
+    "kind": "col"
+   },
+   {
+    "name": "closedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "closedBy",
+    "type": "Object",
+    "kind": "col"
+   },
+   {
+    "name": "location",
+    "type": "Object",
+    "kind": "col"
+   }
+  ]
+ },
+ {
+  "name": "dispatches",
+  "group": "g3 – Ca sự cố, điều đội & phân công",
+  "module": "incidents",
+  "description": "Lần điều đội hiện trường cho một ca: ảnh chụp thông tin đội, các mốc gọi/đang đến/đã tới/xong.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "caseId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "incident_cases"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "fieldTeamId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "field_teams"
+   },
+   {
+    "name": "team",
+    "type": "Object",
+    "kind": "nn"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "calledAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "enRouteAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "arrivedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "doneAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "cancelledAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "etaMinutes",
+    "type": "Int32",
+    "kind": "col"
+   },
+   {
+    "name": "note",
+    "type": "String(500)",
+    "kind": "col"
+   },
+   {
+    "name": "createdBy",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "cms_users"
+   }
+  ]
+ },
+ {
+  "name": "field_teams",
+  "group": "g3 – Ca sự cố, điều đội & phân công",
+  "module": "incidents",
+  "description": "Đội hiện trường ngoài hệ thống (xử lý sự cố RESPONSE / chăm sóc CARE), SĐT, khu vực phục vụ.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "name",
+    "type": "String(100)",
+    "kind": "nn"
+   },
+   {
+    "name": "phone",
+    "type": "String(11)",
+    "kind": "nn"
+   },
+   {
+    "name": "type",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "areaIds",
+    "type": "Array",
+    "kind": "fk",
+    "ref": "catalog_items"
+   },
+   {
+    "name": "note",
+    "type": "String(500)",
+    "kind": "col"
+   },
+   {
+    "name": "active",
+    "type": "Boolean",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "duty_shifts",
+  "group": "g3 – Ca sự cố, điều đội & phân công",
+  "module": "incidents",
+  "description": "Ca trực của nhân viên theo dõi (bắt đầu/kết thúc, số ca đã nhận).",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "cmsUserId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "cms_users"
+   },
+   {
+    "name": "startedAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "endedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "endedReason",
+    "type": "String(enum)",
+    "kind": "col"
+   },
+   {
+    "name": "casesTaken",
+    "type": "Int32",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "assignments",
+  "group": "g3 – Ca sự cố, điều đội & phân công",
+  "module": "admin",
+  "description": "Phân công 1 nhân viên + 1 chuyên viên phụ trách cho mỗi NCT Premium.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "staffId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "cms_users"
+   },
+   {
+    "name": "specialistId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "cms_users"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "assignedAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "assignedBy",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "cms_users"
+   },
+   {
+    "name": "endedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "endedReason",
+    "type": "String(enum)",
+    "kind": "col"
+   }
+  ]
+ },
+ {
+  "name": "bands",
+  "group": "g4 – Vòng tay & chỉ số",
+  "module": "bands",
+  "description": "Kho vòng tay ElderCare: mã thiết bị, trạng thái kho/gán/ghép/thu hồi, kết nối, pin, lịch sử.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "code",
+    "type": "String(20)",
+    "kind": "nn"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "elders"
+   },
+   {
+    "name": "bleAddress",
+    "type": "String(17)",
+    "kind": "col"
+   },
+   {
+    "name": "firmware",
+    "type": "String(20)",
+    "kind": "col"
+   },
+   {
+    "name": "assignedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "pairedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "recoveredAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "recoverDue",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "connection",
+    "type": "Object",
+    "kind": "nn"
+   },
+   {
+    "name": "alertState",
+    "type": "Object",
+    "kind": "nn"
+   },
+   {
+    "name": "liveWatchUntil",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "history",
+    "type": "Array",
+    "kind": "nn"
+   },
+   {
+    "name": "note",
+    "type": "String(500)",
+    "kind": "col"
+   }
+  ]
+ },
+ {
+  "name": "vitals_minute",
+  "group": "g4 – Vòng tay & chỉ số",
+  "module": "bands",
+  "description": "Chỉ số theo phút từ vòng tay (time-series): nhịp tim, SpO2, tỷ lệ đeo, pin, vận động; TTL theo CFG-17.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "t",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "hrAvg",
+    "type": "Int32",
+    "kind": "col"
+   },
+   {
+    "name": "hrMin",
+    "type": "Int32",
+    "kind": "col"
+   },
+   {
+    "name": "hrMax",
+    "type": "Int32",
+    "kind": "col"
+   },
+   {
+    "name": "spo2Avg",
+    "type": "Int32",
+    "kind": "col"
+   },
+   {
+    "name": "spo2Min",
+    "type": "Int32",
+    "kind": "col"
+   },
+   {
+    "name": "worn",
+    "type": "Double",
+    "kind": "nn"
+   },
+   {
+    "name": "battery",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "active",
+    "type": "Boolean",
+    "kind": "col"
+   }
+  ]
+ },
+ {
+  "name": "vitals_hour",
+  "group": "g4 – Vòng tay & chỉ số",
+  "module": "bands",
+  "description": "Chỉ số tổng hợp theo giờ (job VITALS_ROLLUP) phục vụ biểu đồ và báo cáo tuần.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "hour",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "hrAvg",
+    "type": "Int32",
+    "kind": "col"
+   },
+   {
+    "name": "hrMin",
+    "type": "Int32",
+    "kind": "col"
+   },
+   {
+    "name": "hrMax",
+    "type": "Int32",
+    "kind": "col"
+   },
+   {
+    "name": "spo2Avg",
+    "type": "Int32",
+    "kind": "col"
+   },
+   {
+    "name": "spo2Min",
+    "type": "Int32",
+    "kind": "col"
+   },
+   {
+    "name": "wornMinutes",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "activeMinutes",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "minutes",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "hrHighMin",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "hrLowMin",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "spo2LowMin",
+    "type": "Int32",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "plans",
+  "group": "g5 – Gói & thanh toán",
+  "module": "billing",
+  "description": "Gói cước Premium 1/6/12 tháng do Admin đặt giá.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "name",
+    "type": "String(50)",
+    "kind": "nn"
+   },
+   {
+    "name": "months",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "price",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "active",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "description",
+    "type": "String(500)",
+    "kind": "col"
+   },
+   {
+    "name": "sort",
+    "type": "Int32",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "subscriptions",
+  "group": "g5 – Gói & thanh toán",
+  "module": "billing",
+  "description": "Giai đoạn Premium liên tục của NCT, gom các lần mua/gia hạn.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "startAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "endAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "paymentIds",
+    "type": "Array",
+    "kind": "fk",
+    "ref": "payments"
+   },
+   {
+    "name": "lastPlanId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "plans"
+   },
+   {
+    "name": "expiredAt",
+    "type": "Date",
+    "kind": "col"
+   }
+  ]
+ },
+ {
+  "name": "payments",
+  "group": "g5 – Gói & thanh toán",
+  "module": "billing",
+  "description": "Giao dịch VNPay/MoMo (mua gói hoặc lượt chăm sóc thêm): mã đơn, số tiền, trạng thái, IPN tối thiểu, hoàn tiền thủ công.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "orderCode",
+    "type": "String(20)",
+    "kind": "nn"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "payerUserId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "users"
+   },
+   {
+    "name": "purpose",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "planId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "plans"
+   },
+   {
+    "name": "plan",
+    "type": "Object",
+    "kind": "col"
+   },
+   {
+    "name": "visitDraft",
+    "type": "Object",
+    "kind": "col"
+   },
+   {
+    "name": "visitId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "home_visits"
+   },
+   {
+    "name": "provider",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "amount",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "expiresAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "payUrl",
+    "type": "String(2000)",
+    "kind": "col"
+   },
+   {
+    "name": "providerTxnId",
+    "type": "String(50)",
+    "kind": "col"
+   },
+   {
+    "name": "paidAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "failureCode",
+    "type": "String(50)",
+    "kind": "col"
+   },
+   {
+    "name": "rawIpn",
+    "type": "Object",
+    "kind": "col"
+   },
+   {
+    "name": "clientIp",
+    "type": "String(45)",
+    "kind": "nn"
+   },
+   {
+    "name": "refundStatus",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "refundDue",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "refundMarkedBy",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "cms_users"
+   },
+   {
+    "name": "refundMarkedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "refundNote",
+    "type": "String(500)",
+    "kind": "col"
+   }
+  ]
+ },
+ {
+  "name": "health_profiles",
+  "group": "g6 – Sức khỏe & chăm sóc tại nhà",
+  "module": "health",
+  "description": "Hồ sơ sức khỏe 1–1 với NCT, phần y tế mã hóa nguyên khối, có version chống ghi đè.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "medical",
+    "type": "EncryptedJson",
+    "kind": "col"
+   },
+   {
+    "name": "isComplete",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "version",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "updatedBy",
+    "type": "Object",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "weekly_reports",
+  "group": "g6 – Sức khỏe & chăm sóc tại nhà",
+  "module": "health",
+  "description": "Báo cáo sức khỏe tuần tự sinh: số liệu, cờ gợi ý, nhận xét/khuyến nghị chuyên viên, phát hành.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "weekStart",
+    "type": "String(10)",
+    "kind": "nn"
+   },
+   {
+    "name": "weekEnd",
+    "type": "String(10)",
+    "kind": "nn"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "specialistId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "cms_users"
+   },
+   {
+    "name": "metrics",
+    "type": "Object",
+    "kind": "nn"
+   },
+   {
+    "name": "flags",
+    "type": "Array",
+    "kind": "nn"
+   },
+   {
+    "name": "comment",
+    "type": "EncryptedString",
+    "kind": "col"
+   },
+   {
+    "name": "recommendations",
+    "type": "EncryptedJson",
+    "kind": "col"
+   },
+   {
+    "name": "commentedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "commentedBy",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "cms_users"
+   },
+   {
+    "name": "publishedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "publishedBy",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "cms_users"
+   },
+   {
+    "name": "autoPublished",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "cancelledAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "generatedAt",
+    "type": "Date",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "home_visits",
+  "group": "g6 – Sức khỏe & chăm sóc tại nhà",
+  "module": "homecare",
+  "description": "Lượt chăm sóc tại nhà theo ngày + buổi: nguồn đặt, dịch vụ, đội đi, trạng thái, lượt trả phí, kết quả.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "origin",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "centerReason",
+    "type": "String(enum)",
+    "kind": "col"
+   },
+   {
+    "name": "caseId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "incident_cases"
+   },
+   {
+    "name": "reportId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "weekly_reports"
+   },
+   {
+    "name": "serviceId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "catalog_items"
+   },
+   {
+    "name": "scheduledDate",
+    "type": "String(10)",
+    "kind": "nn"
+   },
+   {
+    "name": "slot",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "sessionKey",
+    "type": "String",
+    "kind": "col"
+   },
+   {
+    "name": "quotaSlot",
+    "type": "Int32",
+    "kind": "col"
+   },
+   {
+    "name": "monthKey",
+    "type": "String(7)",
+    "kind": "nn"
+   },
+   {
+    "name": "scheduledAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "fieldTeamId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "field_teams"
+   },
+   {
+    "name": "scheduledBy",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "cms_users"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "paid",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "paymentId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "payments"
+   },
+   {
+    "name": "address",
+    "type": "String(255)",
+    "kind": "nn"
+   },
+   {
+    "name": "note",
+    "type": "EncryptedString",
+    "kind": "col"
+   },
+   {
+    "name": "result",
+    "type": "EncryptedJson",
+    "kind": "col"
+   },
+   {
+    "name": "startedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "completedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "cancelledAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "cancelledBy",
+    "type": "Object",
+    "kind": "col"
+   },
+   {
+    "name": "cancelCategory",
+    "type": "String(enum)",
+    "kind": "col"
+   },
+   {
+    "name": "cancelReason",
+    "type": "String(500)",
+    "kind": "col"
+   },
+   {
+    "name": "quotaForfeited",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "createdBy",
+    "type": "Object",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "catalog_items",
+  "group": "g7 – Nền tảng, cấu hình, job & nhật ký",
+  "module": "admin",
+  "description": "Danh mục dùng chung: dịch vụ chăm sóc (giá lượt thêm), lý do kết quả ca, khu vực, bệnh nền.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "kind",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "name",
+    "type": "String(100)",
+    "kind": "nn"
+   },
+   {
+    "name": "extra",
+    "type": "Object",
+    "kind": "col"
+   },
+   {
+    "name": "hidden",
+    "type": "Boolean",
+    "kind": "nn"
+   },
+   {
+    "name": "sort",
+    "type": "Int32",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "configs",
+  "group": "g7 – Nền tảng, cấu hình, job & nhật ký",
+  "module": "config",
+  "description": "Tham số cấu hình CFG-01..CFG-31 (giá trị hiện tại).",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "key",
+    "type": "String(6)",
+    "kind": "nn"
+   },
+   {
+    "name": "value",
+    "type": "Mixed",
+    "kind": "nn"
+   },
+   {
+    "name": "updatedBy",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "cms_users"
+   },
+   {
+    "name": "updatedAt",
+    "type": "Date",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "config_history",
+  "group": "g7 – Nền tảng, cấu hình, job & nhật ký",
+  "module": "config",
+  "description": "Lịch sử thay đổi tham số cấu hình (giá trị cũ/mới, lý do, người đổi).",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "key",
+    "type": "String(6)",
+    "kind": "nn"
+   },
+   {
+    "name": "oldValue",
+    "type": "Mixed",
+    "kind": "col"
+   },
+   {
+    "name": "newValue",
+    "type": "Mixed",
+    "kind": "nn"
+   },
+   {
+    "name": "reason",
+    "type": "String(500)",
+    "kind": "nn"
+   },
+   {
+    "name": "byCmsUserId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "cms_users"
+   },
+   {
+    "name": "at",
+    "type": "Date",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "access_logs",
+  "group": "g7 – Nền tảng, cấu hình, job & nhật ký",
+  "module": "audit",
+  "description": "Nhật ký truy cập dữ liệu nhạy cảm và thao tác quản trị, chỉ chèn, TTL theo CFG-26.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "at",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "actor",
+    "type": "Object",
+    "kind": "nn"
+   },
+   {
+    "name": "action",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "elders"
+   },
+   {
+    "name": "target",
+    "type": "Object",
+    "kind": "nn"
+   },
+   {
+    "name": "caseId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "incident_cases"
+   },
+   {
+    "name": "channel",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "ip",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "purgeAt",
+    "type": "Date",
+    "kind": "nn"
+   }
+  ]
+ },
+ {
+  "name": "jobs",
+  "group": "g7 – Nền tảng, cấu hình, job & nhật ký",
+  "module": "jobs",
+  "description": "Hàng đợi job hẹn giờ bền vững (đếm ngược, lặp chuông, leo thang, hết hạn, báo cáo tuần, dọn dữ liệu…).",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "type",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "runAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "payload",
+    "type": "Object",
+    "kind": "nn"
+   },
+   {
+    "name": "dedupeKey",
+    "type": "String",
+    "kind": "col"
+   },
+   {
+    "name": "status",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "lockedAt",
+    "type": "Date",
+    "kind": "col"
+   },
+   {
+    "name": "attempts",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "lastError",
+    "type": "String(500)",
+    "kind": "col"
+   },
+   {
+    "name": "purgeAt",
+    "type": "Date",
+    "kind": "col"
+   }
+  ]
+ },
+ {
+  "name": "files",
+  "group": "g7 – Nền tảng, cấu hình, job & nhật ký",
+  "module": "files",
+  "description": "Ảnh/clip sự kiện mã hóa trên volume, tự xóa sau CFG-07.",
+  "fields": [
+   {
+    "name": "_id",
+    "type": "ObjectId",
+    "kind": "pk"
+   },
+   {
+    "name": "kind",
+    "type": "String(enum)",
+    "kind": "nn"
+   },
+   {
+    "name": "elderId",
+    "type": "ObjectId",
+    "kind": "fk",
+    "ref": "elders"
+   },
+   {
+    "name": "eventId",
+    "type": "ObjectId",
+    "kind": "fknull",
+    "ref": "events"
+   },
+   {
+    "name": "mime",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "sizeBytes",
+    "type": "Int32",
+    "kind": "nn"
+   },
+   {
+    "name": "storagePath",
+    "type": "String",
+    "kind": "nn"
+   },
+   {
+    "name": "purgeAt",
+    "type": "Date",
+    "kind": "nn"
+   },
+   {
+    "name": "uploadedBy",
+    "type": "Object",
+    "kind": "nn"
+   }
+  ]
+ }
+]

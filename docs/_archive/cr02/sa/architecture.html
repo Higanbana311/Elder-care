@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<!--
+  ARCHITECTURE MAP / SƠ ĐỒ KIẾN TRÚC KHỐI — mẫu của SA, Mytel SDLC Kit
+  ===========================================================================
+  MỤC ĐÍCH: 1 trang HTML để nhìn KIẾN TRÚC TỔNG THỂ theo TẦNG & KHỐI —
+    • Phân tầng: Client → Cổng → Dịch vụ → Dữ liệu → Tích hợp ngoài → Hạ tầng xuyên suốt
+    • Mỗi KHỐI: công nghệ (badge), phục vụ module/FR nào, mô tả ngắn
+    • Đường LUỒNG (connector) giữa các khối; danh sách LUỒNG CHÍNH end-to-end
+    • Trạng thái khối (nâng cấp): Thêm mới / Thay đổi / Giữ nguyên / Ngoài phạm vi
+  Đi KÈM (không thay) HLD.md — .md là nguồn sự thật đặc tả; HTML này để "dễ nhìn".
+  Sinh ở B2 (cùng HLD). Lưu: docs/sa/architecture.html
+    (kiểu B microservices: docs/system_architecture.html — đi cùng system_architecture.md).
+
+  CÁCH DÙNG (SA): CHỈ sửa biến DATA. layers[].blocks[] = các khối; edges = luồng nối
+    (from→to theo id khối); flows = luồng chính dạng chữ. status: 'new'|'change'|'keep'|'na' (tuỳ chọn).
+-->
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ElderCare — Sơ đồ kiến trúc khối</title>
+<style>
+  :root{
+    --bg:#f4f6f8;--card:#fff;--ink:#1f2733;--muted:#69727f;--line:#e5e9ef;
+    --accent:#f26a21;--new:#1f9d55;--change:#c98a12;--keep:#5566;--na:#98a2b0;
+    --new-bg:#e9f7ef;--change-bg:#fbf1de;--na-bg:#eef1f5;--edge:#c3cad4;
+    --lb:#eef2f7;--tech:#eef1f6;--tech-ink:#42506a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5}
+  .wrap{max-width:1200px;margin:0 auto;padding:26px 26px 70px}
+  .kick{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.14em;color:#1a7f8c;text-transform:uppercase;margin-bottom:6px}
+  h1{margin:0 0 8px;font-size:29px;font-weight:800;letter-spacing:-.5px}
+  .lead{color:#40474f;max-width:800px;margin:0 0 6px}
+  .meta{color:var(--muted);font-size:13px}
+  .stats{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0 8px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 18px;min-width:140px;flex:1}
+  .tile .n{font-size:28px;font-weight:800;line-height:1}
+  .tile .l{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted);margin:6px 0 4px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:middle}
+  .dot.new{background:var(--new)}.dot.change{background:var(--change)}.dot.keep{background:#9aa4b2}.dot.na{background:var(--na)}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+  .tools input{padding:8px 11px;border:1px solid var(--line);border-radius:9px;font-size:13px;background:#fff;min-width:220px;flex:1;max-width:360px}
+  /* diagram */
+  #diagram{position:relative}
+  #edges{position:absolute;top:0;left:0;pointer-events:none;z-index:0}
+  .layer{position:relative;z-index:1;display:grid;grid-template-columns:130px 1fr;gap:14px;align-items:stretch;margin:0 0 30px}
+  .llabel{font-weight:700;font-size:13px;color:#3a4353;background:var(--lb);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;justify-content:center}
+  .llabel small{font-weight:500;color:var(--muted);font-size:11.5px;margin-top:3px}
+  .blocks{display:flex;flex-wrap:wrap;gap:12px;align-content:flex-start}
+  .block{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:11px 13px;min-width:170px;max-width:250px;flex:1;box-shadow:0 1px 2px rgba(20,30,50,.04)}
+  .block.new{border-left:4px solid var(--new)} .block.change{border-left:4px solid var(--change)} .block.keep{border-left:4px solid #9aa4b2} .block.na{border-left:4px dashed var(--na);opacity:.72}
+  .bname{font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px}
+  .bserves{font:11px/1.3 ui-monospace,monospace;color:var(--muted);margin-top:2px}
+  .bdesc{color:#4a515a;font-size:12px;margin-top:5px}
+  .techs{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+  .tech{font-size:10.5px;font-weight:600;background:var(--tech);color:var(--tech-ink);padding:2px 7px;border-radius:5px}
+  .stag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;margin-left:auto}
+  .stag.new{background:var(--new-bg);color:var(--new)} .stag.change{background:var(--change-bg);color:var(--change)} .stag.na{background:var(--na-bg);color:var(--na)}
+  .dim{opacity:.25;transition:opacity .15s}
+  .hot{outline:2px solid var(--accent);outline-offset:2px}
+  /* flows */
+  .flows{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-top:6px}
+  .flows h3{margin:0 0 8px;font-size:15px}
+  .flow{padding:7px 0;border-top:1px dashed var(--line);font-size:13px}
+  .flow:first-of-type{border-top:0}
+  .flow b{color:#2a3340}
+  .flow .st{font:12px/1.5 ui-monospace,monospace;color:#3a4a63}
+  footer{max-width:1200px;margin:0 auto;padding:14px 26px 40px;color:var(--muted);font-size:12px}
+  @media print{.tools{display:none}.layer,.flows,.block{break-inside:avoid}body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kick" id="kick"></div>
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+  <div class="meta" id="meta"></div>
+  <div class="stats" id="stats"></div>
+  <div class="legend" id="legend"></div>
+  <div class="tools"><input type="search" id="q" placeholder="🔎 Tô sáng khối / công nghệ / module…"></div>
+  <div id="diagram"><svg id="edges"></svg><div id="layers"></div></div>
+  <div id="flows"></div>
+</div>
+<footer id="foot"></footer>
+
+<script>
+/* ===================== SA CHỈ SỬA PHẦN DATA NÀY ===================== */
+const DATA = {
+  project:"ElderCare",
+  archStyle:"Modular monolith + dịch vụ AI riêng",
+  updated:"2026-12-03 · HLD v1.0 (CR-02)",
+  showStatus:true,
+  layers:[
+    { id:"L1", name:"Kênh / Client", note:"1 app Android 2 chế độ + CMS + vòng tay", blocks:[
+      {id:"band", name:"Vòng tay ElderCare", status:"new", techs:["nRF52840 SuperMini","MAX30102","MPU6050","Adafruit nRF52 · Bluefruit","LiPo"], serves:"FR-40→43 · Premium · NFR-09", desc:"Nhịp tim, SpO2, tiếp xúc da, phút vận động, tự phát hiện ngã (> CFG-09 rồi nằm yên CFG-10), pin vài ngày (R-01). GATT 0x180D · 0x1822 · 0x180F + dịch vụ riêng (deviceCode, wornState, fallAlert, activity, config — R-02, R-03)."},
+      {id:"elder", name:"App · Chế độ NCT + dịch vụ nền", status:"change", techs:["Flutter","foreground service","sensors_plus","flutter_blue_plus"], serves:"E01–E07 · FR-04, 09, 12, 13, 20, 41–43", desc:"Không đăng nhập. QR gắn máy, nút SOS (gọi SIM), 'Tôi ổn'. Dịch vụ nền: ngã bằng gia tốc kế, giữ BLE vòng tay, ghi config CFG-09/10 xuống vòng mỗi lần kết nối, ngưỡng chỉ số cục bộ, gửi chỉ số mới nhất 5 giây khi có push LIVE_WATCH (R-10), hàng đợi offline 24 giờ — chạy cả khi người thân đăng nhập trên máy."},
+      {id:"family", name:"App · Chế độ người thân", status:"change", techs:["Flutter","socket_io_client","Custom Tabs"], serves:"F01–F29", desc:"Hồ sơ NCT, quét QR hoặc nhập mã thủ công (R-22), camera, báo động & tiến trình ca, thống kê sự cố, gói & thanh toán, chỉ số, hồ sơ sức khỏe, báo cáo tuần, chăm sóc tại nhà. Socket.IO namespace /family cho F16 (R-07)."},
+      {id:"cms", name:"Web CMS · 3 vai trò", status:"change", techs:["React 19","Vite 8","Ant Design 5","socket.io-client"], serves:"C01–C16 · M7, M10", desc:"Đăng nhập email + mật khẩu + TOTP cho cả 3 vai trò (R-06); Socket.IO namespace /admin. STAFF: ca trực, bảng theo dõi, hàng chờ & xử lý ca, xem camera khi xử lý ca mở, điều đội, lịch chăm sóc. SPECIALIST: tư vấn ca (không xem camera — R-15), hồ sơ sức khỏe, báo cáo tuần, tab NCT phụ trách. ADMIN: nhân sự, gói & giao dịch, kho vòng, cấu hình."}
+    ]},
+    { id:"L2", name:"Cổng / Edge", note:"1 cửa HTTPS", blocks:[
+      {id:"funnel", name:"Tailscale Funnel", status:"change", techs:["HTTPS 443","*.ts.net"], desc:"/ → backend:3000 (REST · Socket.IO · CMS · IPN VNPay/MoMo) · /hls → mediamtx:8888. Mongo và /internal không lộ ra ngoài."},
+      {id:"auth", name:"Xác thực & phân quyền", status:"change", techs:["JWT","argon2id","Khóa thiết bị","Chữ ký HMAC (IPN)"], serves:"NFR-15→18 · §8 BRD", desc:"TOTP CMS cả 3 vai trò · Middleware Express: requireUser · requireDevice · requireCms + requireCmsRole (ADMIN · STAFF · SPECIALIST) + requireElderAccess + requirePremium + requireHealthAccess (phụ trách hoặc ca đang mở)."}
+    ]},
+    { id:"L3", name:"Dịch vụ", note:"backend Express 5 + AI", blocks:[
+      {id:"be-core", name:"backend · Tài khoản, NCT & quản trị", status:"change", techs:["Express 5","Node 24"], serves:"auth · elders · admin · config · audit", desc:"Đăng ký/đăng nhập, gắn máy QR, liên kết, liên hệ SOS, nhân sự CMS, phân công, danh mục, đội hiện trường, CFG-01→31, nhật ký truy cập."},
+      {id:"be-events", name:"backend · Sự kiện & báo động", status:"change", techs:["Express 5"], serves:"events · cameras", desc:"Ngã 3 nguồn (gộp CFG-05) / chỉ số / SOS, đếm ngược 'Tôi ổn' ở server, Free: chuông lặp 5 phút → xác nhận; Premium: chuyển ca."},
+      {id:"be-inc", name:"backend · Trung tâm xử lý sự cố", status:"new", techs:["Express 5","findOneAndUpdate"], serves:"incidents · FR-50→56", desc:"Hàng chờ chung, nhận ca nguyên tử (CASE_TAKEN), tư vấn chuyên viên, điều đội hiện trường, leo thang CFG-18, đóng ca với kết quả."},
+      {id:"be-bands", name:"backend · Vòng tay & chỉ số", status:"new", techs:["Express 5","time-series"], serves:"bands · FR-40→43", desc:"Kho vòng, gán/ghép/thu hồi (BAND_ALREADY_ASSIGNED), nhận lô chỉ số theo phút (có phút vận động), tổng hợp giờ, liveWatch → push LIVE_WATCH (realtime ≤ 10 giây — NFR-04), trạng thái kết nối/đeo/pin."},
+      {id:"be-billing", name:"backend · Gói & thanh toán", status:"new", techs:["Express 5","node:crypto HMAC"], serves:"billing · FR-30→33, 83", desc:"Gói 1/6/12 tháng, tạo đơn VNPay/MoMo, IPN idempotent trong transaction, đối soát số tiền, kích hoạt/cộng dồn/hết hạn Premium."},
+      {id:"be-care", name:"backend · Sức khỏe & chăm sóc tại nhà", status:"new", techs:["Express 5","AES-256-GCM"], serves:"health · homecare · FR-60→63, 70→73", desc:"Hồ sơ sức khỏe, thẻ y tế, báo cáo tuần (DRAFT → PUBLISHED, tự phát hành sau 72 giờ — R-16), lịch chăm sóc tại nhà từng lượt ≤ 60 ngày + hạn mức CFG-27 (quotaSlot), lượt trả phí tạo khi PAID (R-08)."},
+      {id:"be-infra", name:"backend · Nền tảng & realtime", status:"change", techs:["node-cron","firebase-admin","Socket.IO 4","AES-256-GCM"], serves:"jobs · notifications · files", desc:"14 loại job bền (quét 2 giây, có REPORT_AUTOPUBLISH), push FCM, gateway Socket.IO đường dẫn /api/v1/admin/ws với namespace /admin (CMS) + /family (app) — R-07 (phòng staff · admin · case · elder), tệp mã hóa."},
+      {id:"ai", name:"Dịch vụ AI phát hiện ngã", status:"keep", techs:["Python 3.12","PyTorch cu128","YOLO26-pose","OpenCV"], serves:"FR-11, FR-14", desc:"≥ 5 fps × 4 camera trên GPU; bộ đệm vòng 10 giây trong RAM; gửi ảnh + clip qua REST nội bộ."},
+      {id:"mtx", name:"MediaMTX", status:"change", techs:["RTSP → HLS","auth hook"], serves:"FR-16", desc:"Xem camera trực tiếp: người thân; nhân viên chỉ khi có ca mở (D-36). Mỗi phiên được backend xác thực."}
+    ]},
+    { id:"L4", name:"Dữ liệu", note:"trên PC", blocks:[
+      {id:"mongo", name:"MongoDB 8.0", status:"change", techs:["Replica set rs0","Time-series","TTL index"], desc:"CSDL vận hành duy nhất; transaction cho IPN → Premium, tạo ca + job; vitals_minute tự xóa sau CFG-17."},
+      {id:"files", name:"Kho tệp mã hóa", status:"keep", techs:["Docker volume","AES-256-GCM"], desc:"Ảnh/clip sự kiện (xóa sau CFG-07); tải qua API có kiểm quyền + nhật ký."}
+    ]},
+    { id:"L5", name:"Tích hợp ngoài", note:"bên ngoài hệ thống", blocks:[
+      {id:"cam", name:"Camera IP", status:"keep", techs:["RTSP","LAN"], desc:"Cùng mạng LAN với PC; không mở cổng ra Internet."},
+      {id:"fcm", name:"Firebase Cloud Messaging", status:"keep", techs:["FCM HTTP v1"], desc:"Chuông / thông báo ưu tiên cao; payload không chứa dữ liệu sức khỏe."},
+      {id:"pay", name:"VNPay · MoMo (sandbox)", status:"new", techs:["HMAC-SHA512","HMAC-SHA256","IPN"], desc:"Trang thanh toán mở bằng Custom Tabs; chỉ IPN hợp lệ (đúng chữ ký, đúng số tiền) mới mở khóa Premium."},
+      {id:"phone", name:"Gọi điện SIM · GPS · TTS", status:"change", techs:["Android"], desc:"SOS gọi thẳng: Free → người liên hệ ưu tiên; Premium → tổng đài trực CFG-19."},
+      {id:"team", name:"Đội hiện trường · 115", status:"na", techs:["Điện thoại"], desc:"Ngoài hệ thống: nhân viên gọi điều đội rồi tự cập nhật trạng thái trên CMS."}
+    ]},
+    { id:"L6", name:"Xuyên suốt", note:"cross-cutting", blocks:[
+      {id:"docker", name:"Docker Compose", status:"keep", techs:["WSL2","NVIDIA GPU"], desc:"4 container: backend, mongo, ai, mediamtx; restart unless-stopped, healthcheck 1 phút."},
+      {id:"log", name:"Log", status:"keep", techs:["pino JSON"], desc:"Không PII, không dữ liệu sức khỏe, giữ 30 ngày (NFR-24)."},
+      {id:"backup", name:"Sao lưu", status:"keep", techs:["mongodump"], desc:"Hằng ngày, giữ 7 bản (NFR-23)."},
+      {id:"secret", name:"Bí mật", status:"change", techs:[".env trên PC","BitLocker"], desc:"JWT secret, khóa AES, FCM, secret VNPay/MoMo (sandbox) ngoài repo."}
+    ]}
+  ],
+  edges:[
+    {from:"band",to:"elder"},
+    {from:"elder",to:"funnel"},{from:"family",to:"funnel"},{from:"cms",to:"funnel"},
+    {from:"funnel",to:"auth"},{from:"funnel",to:"mtx"},
+    {from:"auth",to:"be-core"},{from:"auth",to:"be-events"},{from:"auth",to:"be-inc"},{from:"auth",to:"be-bands"},{from:"auth",to:"be-billing"},{from:"auth",to:"be-care"},
+    {from:"ai",to:"be-events"},
+    {from:"be-core",to:"mongo"},{from:"be-events",to:"mongo"},{from:"be-inc",to:"mongo"},{from:"be-bands",to:"mongo"},{from:"be-billing",to:"mongo"},{from:"be-care",to:"mongo"},{from:"be-infra",to:"mongo"},
+    {from:"be-infra",to:"files"},
+    {from:"cam",to:"ai"},{from:"cam",to:"mtx"},
+    {from:"be-infra",to:"fcm"},
+    {from:"be-billing",to:"pay"},{from:"pay",to:"funnel"}
+  ],
+  flows:[
+    {name:"Gắn máy NCT bằng QR (FR-04)", steps:"Máy NCT chưa gắn → POST /elder/pair-codes → E01 hiện QR + mã 8 ký tự (CFG-21) → người thân quét hoặc nhập tay (F07, R-22) → POST /elders/{id}/bind-device {pairCode} → backend sinh khóa thiết bị → máy NCT nhận qua pollToken → NCT đồng ý (ACTIVE; từ chối → CHO_DONG_Y), cấp quyền → bật dịch vụ nền → E04"},
+    {name:"Phát hiện ngã 3 nguồn (FR-11→13, 21→22)", steps:"Camera →AI / gia tốc kế điện thoại / vòng tay fallAlert → backend events (gộp CFG-05): SuKien COUNTDOWN + job → 'Tôi ổn' 30 giây trên máy NCT → hết giờ: Free → ALERTING, chuông mọi người thân lặp 5 phút → xác nhận → RESOLVED · Premium → ca sự cố"},
+    {name:"Ca sự cố Premium (FR-50→56)", steps:"SuKien HANDED_OVER + CaSuCo WAITING (transaction) → Socket.IO case.created tới nhân viên trực + NOTI ưu tiên người thân → nhận ca nguyên tử (CASE_TAKEN) → gọi NCT, hồ sơ/thẻ y tế, camera (chỉ khi ca mở), nhờ chuyên viên, điều đội → người thân xem tiến trình realtime → đóng ca + kết quả · quá CFG-18 chưa ai nhận: job CASE_ESCALATE → ESCALATED, chuông lặp người thân + báo Admin"},
+    {name:"SOS (FR-20)", steps:"Giữ nút 3 giây → (song song) gọi SIM: Free → liên hệ ưu tiên, Premium → tổng đài CFG-19 · GPS · POST /elder/sos → Free: ALERTING + chuông lặp · Premium: tạo ca ngay · hủy trong CFG-08"},
+    {name:"Chỉ số vòng tay (FR-41→43)", steps:"Vòng tay →BLE→ dịch vụ nền máy NCT: gom theo phút, ngưỡng CFG-11→13 cục bộ → POST /elder/vitals mỗi phút (offline đệm 24 giờ) + giá trị mới nhất mỗi 5 giây khi có người xem (push LIVE_WATCH — R-10) → vitals_minute → Socket.IO vitals.tick (CMS có quyền) · app poll 5 giây · bất thường → 'Tôi ổn' ngay trên máy → sự kiện VITALS"},
+    {name:"Thanh toán Premium (FR-30→33)", steps:"App → POST /payments (giá lấy ở server, hạn CFG-31) → payUrl VNPay/MoMo → Custom Tabs → IPN qua Funnel → kiểm chữ ký + số tiền → transaction: Payment PAID (có điều kiện, idempotent) + Elder PREMIUM, cộng dồn hạn + job nhắc/hết hạn → app GET /payments/{id} · IPN muộn sau EXPIRED vẫn PAID (lateIpn — R-09) · hết hạn: job PREMIUM_EXPIRE → về Free, giữ dữ liệu, hủy báo cáo nháp và lượt chăm sóc chưa làm"},
+    {name:"Báo cáo sức khỏe tuần (FR-62→63)", steps:"Job WEEKLY_REPORT (Thứ Hai 07:00) → tổng hợp vitals_hour + sự cố → weekly_reports DRAFT → chuyên viên phụ trách nhận xét → phát hành PUBLISHED → FCM người thân · quá 72 giờ: job REPORT_AUTOPUBLISH tự phát hành kèm 'Chưa có nhận xét của chuyên viên' (R-16)"},
+    {name:"Chăm sóc tại nhà (FR-70→73)", steps:"Người thân đặt từng lượt (ngày + buổi, trước CFG-28, ≤ 60 ngày; trùng buổi → VISIT_SESSION_DUPLICATE) → còn lượt CFG-27/tháng: REQUESTED · hết lượt: VISIT_QUOTA_EXCEEDED → thanh toán EXTRA_VISIT (visit nháp) → IPN → tạo lượt REQUESTED · nhân viên xếp lịch + người đi → SCHEDULED → IN_PROGRESS → COMPLETED"},
+    {name:"Xem camera trực tiếp (FR-16)", steps:"Người thân (hoặc nhân viên đang xử lý ca mở; chuyên viên không xem — R-15) xin token xem 5 phút → /hls qua Funnel → MediaMTX hỏi backend /internal/live-auth → kéo RTSP từ camera; mỗi lần xem ghi nhật ký"}
+  ]
+};
+/* =================== HẾT PHẦN SA CẦN SỬA =================== */
+
+const STAG={new:"Thêm mới",change:"Thay đổi",na:"Ngoài phạm vi"};
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
+const allBlocks=()=>DATA.layers.flatMap(l=>l.blocks);
+const nExt=(DATA.layers.find(l=>/ngoài/i.test(l.name))||{blocks:[]}).blocks.length;
+const nSvc=(DATA.layers.find(l=>/dịch vụ/i.test(l.name))||{blocks:[]}).blocks.length;
+
+document.getElementById('kick').textContent=[DATA.project,DATA.archStyle,"KIẾN TRÚC TỔNG THỂ","CẬP NHẬT "+DATA.updated].filter(Boolean).join("  ·  ");
+document.getElementById('title').textContent="Sơ đồ kiến trúc khối theo tầng";
+document.getElementById('lead').innerHTML="Kiến trúc phân tầng: <b>Client → Cổng → Dịch vụ → Dữ liệu → Tích hợp ngoài</b>, kèm hạ tầng xuyên suốt. Mỗi khối ghi công nghệ + module phục vụ. Trang này <b>đi kèm</b> (không thay) <code>HLD.md</code> — .md là nguồn sự thật đặc tả.";
+document.getElementById('meta').textContent=`${DATA.layers.length} tầng · ${allBlocks().length} khối · ${nSvc} service · ${nExt} tích hợp ngoài · Kiểu kiến trúc: ${DATA.archStyle}`;
+document.getElementById('foot').textContent="Sinh bởi SA (Mytel SDLC Kit) ở B2, đi kèm HLD.md. Sơ đồ để 'dễ nhìn'; mọi quyết định & đặc tả kiến trúc nằm ở HLD.md (nguồn sự thật).";
+
+// stats
+let sc={new:0,change:0,keep:0,na:0}; allBlocks().forEach(b=>sc[b.status||'keep']++);
+const tiles=[{n:DATA.layers.length,l:"Tầng"},{n:allBlocks().length,l:"Khối"},{n:nSvc,l:"Service"},{n:nExt,l:"Tích hợp ngoài"}];
+if(DATA.showStatus){tiles.push({n:sc.new,l:"Thêm mới"}); if(sc.change)tiles.push({n:sc.change,l:"Thay đổi"});}
+document.getElementById('stats').innerHTML=tiles.map(t=>`<div class="tile"><div class="n">${t.n}</div><div class="l">${t.l}</div></div>`).join('');
+
+// legend
+document.getElementById('legend').innerHTML = DATA.showStatus
+ ? `<span><span class="dot new"></span>Thêm mới</span><span><span class="dot change"></span>Thay đổi</span><span><span class="dot keep"></span>Giữ nguyên</span><span><span class="dot na"></span>Ngoài phạm vi</span><span>· badge xám = công nghệ</span>`
+ : `<span>Badge xám = công nghệ của khối · mũi tên = luồng gọi</span>`;
+
+// layers + blocks
+const layers=document.getElementById('layers');
+DATA.layers.forEach(l=>{
+  const row=el('div','layer');
+  row.appendChild(el('div','llabel',`${l.name}${l.note?`<small>${l.note}</small>`:''}`));
+  const bs=el('div','blocks');
+  l.blocks.forEach(b=>{
+    const st=DATA.showStatus?(b.status||'keep'):'';
+    const card=el('div','block'+(st?' '+st:''));
+    card.dataset.block=b.id;
+    card.dataset.text=(b.name+' '+(b.serves||'')+' '+(b.techs||[]).join(' ')+' '+(b.desc||'')).toLowerCase();
+    card.innerHTML=`<div class="bname">${b.name}${DATA.showStatus&&STAG[b.status]?`<span class="stag ${b.status}">${STAG[b.status]}</span>`:''}</div>
+      ${b.serves?`<div class="bserves">${b.serves}</div>`:''}
+      ${b.desc?`<div class="bdesc">${b.desc}</div>`:''}
+      <div class="techs">${(b.techs||[]).map(t=>`<span class="tech">${t}</span>`).join('')}</div>`;
+    bs.appendChild(card);
+  });
+  row.appendChild(bs); layers.appendChild(row);
+});
+
+// flows
+if(DATA.flows&&DATA.flows.length){
+  document.getElementById('flows').innerHTML=`<div class="flows"><h3>🔀 Luồng chính (end-to-end)</h3>
+    ${DATA.flows.map(f=>`<div class="flow"><b>${f.name}:</b> <span class="st">${f.steps}</span></div>`).join('')}</div>`;
+}
+
+// edges (SVG connectors)
+function drawEdges(){
+  const wrap=document.getElementById('diagram'), svg=document.getElementById('edges');
+  const wr=wrap.getBoundingClientRect();
+  svg.setAttribute('width',wrap.offsetWidth); svg.setAttribute('height',wrap.offsetHeight);
+  let s=`<defs><marker id="arw" markerWidth="10" markerHeight="10" refX="7.5" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="${'#9aa4b2'}"/></marker></defs>`;
+  (DATA.edges||[]).forEach(e=>{
+    const a=document.querySelector(`[data-block="${e.from}"]`), b=document.querySelector(`[data-block="${e.to}"]`);
+    if(!a||!b)return;
+    const ra=a.getBoundingClientRect(), rb=b.getBoundingClientRect();
+    const sameRow=Math.abs(ra.top-rb.top)<24;
+    let sx,sy,tx,ty;
+    if(sameRow){ const l2r=ra.left<rb.left; sx=(l2r?ra.right:ra.left)-wr.left; sy=ra.top+ra.height/2-wr.top; tx=(l2r?rb.left:rb.right)-wr.left; ty=rb.top+rb.height/2-wr.top;
+      const mx=(sx+tx)/2; s+=`<path d="M${sx},${sy} C${mx},${sy} ${mx},${ty} ${tx},${ty}" fill="none" stroke="#c3cad4" stroke-width="1.6" marker-end="url(#arw)"/>`; return; }
+    const down=rb.top>ra.top;
+    sx=ra.left+ra.width/2-wr.left; sy=(down?ra.bottom:ra.top)-wr.top;
+    tx=rb.left+rb.width/2-wr.left; ty=(down?rb.top:rb.bottom)-wr.top;
+    const my=(sy+ty)/2;
+    s+=`<path d="M${sx},${sy} C${sx},${my} ${tx},${my} ${tx},${ty}" fill="none" stroke="#c3cad4" stroke-width="1.6" marker-end="url(#arw)"/>`;
+  });
+  svg.innerHTML=s;
+}
+let rt; window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(drawEdges,120);});
+window.addEventListener('load',drawEdges); drawEdges();
+
+// search highlight
+document.getElementById('q').addEventListener('input',e=>{
+  const q=e.target.value.trim().toLowerCase();
+  document.querySelectorAll('.block').forEach(b=>{
+    const hit=q&&b.dataset.text.includes(q);
+    b.classList.toggle('hot',!!hit);
+    b.classList.toggle('dim', !!q && !b.dataset.text.includes(q));
+  });
+});
+</script>
+</body>
+</html>

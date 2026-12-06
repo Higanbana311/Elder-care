@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linh kiện vòng tay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a build sheet for a DIY elder-care wristband, calm and exact
+   IDEA the parts sheet that ships inside an electronics kit box
+   PICTURE an exploded view of the band, layers that assemble on click, sensor glowing at a simulated pulse
+   COLOUR oxford blue band, white panels, magenta for the heart; parts keep fixed series colours
+   TYPE Be Vietnam Pro 800 display + 400 text (full Vietnamese diacritics)
+   LAYOUT laptop: title band, then picture 3/5 beside part detail 2/5; phone: title, picture, detail, list */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#0d1730,#e8ecf7);--mute:light-dark(#4b5573,#a9b3cf);
+--band:light-dark(#0b1f4b,#0d2350);--panel:light-dark(#f4f6fb,#0e1a3d);--line:light-dark(#d9deea,#26355e);
+--mag:light-dark(#e0115f,#ff4d8d);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--s1)}
+h1,h2,h3{line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.4vw,50px);font-weight:800}
+h2{font-size:clamp(24px,2.6vw,30px);font-weight:800;margin-bottom:8px}
+h3{font-size:19px;font-weight:600}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:#fff;padding-bottom:28px}
+.top p{color:#d7def2;font-size:17px;margin-top:14px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin-top:22px}
+.figs div{border-top:1px solid #3a4f86;padding-top:10px}
+.figs b{display:block;font-size:clamp(24px,2.6vw,32px);font-weight:800;white-space:nowrap}
+.figs span{font-size:14px;color:#b9c4e4}
+.figs .hot b{color:#ff6fa0}
+nav.scroll{display:flex;gap:6px;background:var(--band);padding:0 max(5vw,16px) 12px;overflow-x:auto}
+nav a{flex:none;color:#fff;text-decoration:none;font-size:14px;padding:8px 12px;border:1px solid #3a4f86;border-radius:99px}
+nav a:hover,nav a:focus-visible{background:#1c3470}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.hero{display:grid;gap:24px;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}
+@media(max-width:980px){.hero{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+#exp{display:block;width:100%;height:auto}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.layers{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+button,.btn{font:600 15px/1 inherit;font-family:inherit;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+button:hover,.btn:hover{border-color:var(--ink)}
+button:focus-visible,.btn:focus-visible,g[tabindex]:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.shp{background:#ee4d2d;color:#fff;border-color:#ee4d2d}
+.sw{width:12px;height:12px;border-radius:3px;flex:none;display:inline-block}
+.bpm{display:flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap}
+.heart{width:22px;height:22px;fill:var(--mag);animation:beat .83s ease-out infinite}
+@keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1)}}
+.glow{fill:var(--mag);animation:glow .83s ease-out infinite}
+@keyframes glow{0%,100%{opacity:.15}15%{opacity:.75}}
+.lyr{cursor:pointer}
+.lyr .face{transition:stroke .2s}
+.lyr.on .face{stroke:var(--mag);stroke-width:3}
+.lbl,.dim{transition:opacity .3s}
+.lbl text,.dim text{fill:var(--ink);font-size:15px;font-weight:600}
+.lbl text.sub,.dim text.sub{fill:var(--mute);font-size:13px;font-weight:400}
+.lbl line,.dim path{stroke:var(--mute);fill:none}
+@media(max-width:640px){.lbl{display:none}}
+.detail{border:1px solid var(--line);border-radius:14px;padding:20px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--mag) 14%,transparent);color:var(--mag);margin-bottom:10px}
+.tag.opt{background:color-mix(in srgb,var(--s1) 14%,transparent);color:var(--s1)}
+.detail ul{margin:6px 0 14px;padding-left:20px}
+.detail li{margin-bottom:4px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:15px;margin:12px 0}
+.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:600}
+.note{font-size:14px;color:var(--mute)}
+.alt{background:var(--panel)}
+.total{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:baseline;margin:16px 0 10px}
+.total b{font-size:clamp(36px,5vw,56px);font-weight:800;white-space:nowrap;color:var(--mag)}
+.stack-bar{display:flex;gap:2px;height:40px;border-radius:8px;background:var(--line);overflow:hidden;position:relative}
+.seg{height:100%;transition:flex-grow .35s ease;display:flex;align-items:center;padding-left:8px;color:#fff;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;min-width:0}
+.seg:first-child{border-radius:4px 0 0 4px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 10px;border-radius:6px;opacity:0;transition:opacity .15s;z-index:9}
+table{width:100%;border-collapse:collapse;margin-top:18px;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;border-bottom:1px solid var(--line);padding:8px}
+td{border-bottom:1px solid var(--line);padding:12px 8px;vertical-align:top}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td .links{display:flex;flex-wrap:wrap;gap:6px}
+td .links a{font-size:14px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--mag);cursor:pointer;vertical-align:middle}
+tr.off td{opacity:.45}
+tr.off td:first-child{opacity:1}
+.calc{display:grid;gap:24px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+@media(max-width:760px){.calc{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:grid;gap:16px}
+.ctl label{font-weight:600;display:block;margin-bottom:6px}
+input[type=range]{width:100%;accent-color:var(--mag);height:44px}
+select{font:16px inherit;font-family:inherit;min-height:44px;width:100%;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink)}
+.seggrp{display:flex;flex-wrap:wrap;gap:6px}
+.days b{font-size:clamp(48px,7vw,80px);font-weight:800;line-height:1;color:var(--mag)}
+.gauge{height:18px;border-radius:9px;background:var(--line);margin:14px 0 6px;overflow:hidden}
+.gauge i{display:block;height:100%;background:var(--mag);border-radius:9px;transition:width .35s ease}
+.rows{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:8px 12px;align-items:center;margin-top:18px;font-size:15px}
+.rows .r{height:14px;border-radius:0 4px 4px 0;transition:width .35s ease}
+.rows .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.wire svg{min-width:620px;width:100%;height:auto;display:block}
+.wire text{fill:var(--ink);font-size:13px;font-weight:600}
+.wire .sub{fill:var(--mute);font-weight:400;font-size:12px}
+.grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:16px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
+.card p{margin:6px 0 0;font-size:15px}
+.card .why{color:var(--mute)}
+ol.check{padding-left:22px;max-width:72ch}
+ol.check li{margin-bottom:8px}
+footer{font-size:14px;color:var(--mute)}
+footer a{overflow-wrap:anywhere}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px;flex:none}.stack td.num{text-align:right}}
+@media(prefers-reduced-motion:reduce){.heart,.glow{animation:none}.seg,.gauge i,.rows .r,.lbl,.dim{transition:none}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Bộ linh kiện vòng tay theo dõi nhịp tim cho người già</h1>
+<p>Năm món, tổng khoảng <b id="hFull">244–335 nghìn đồng</b>. Lần đầu chỉ cần ba món (board, cảm biến nhịp tim, dây cắm) để thử trên bàn bằng cáp USB-C. Chạy ổn rồi mới mua pin và cảm biến chuyển động.</p>
+<div class="figs">
+<div class="hot"><b id="fFull">244–335k</b><span>bộ đầy đủ, đeo được</span></div>
+<div><b id="fTest">165–220k</b><span>lần thử đầu</span></div>
+<div><b>3–5 ngày</b><span>pin ước lượng, 250 mAh</span></div>
+<div><b>35×25×14 mm</b><span>xếp chồng, nhỏ hơn mặt đồng hồ</span></div>
+</div>
+</div></header>
+<nav class="scroll" aria-label="Mục lục">
+<a href="#lap-rap">Cấu tạo</a><a href="#mua">Danh sách mua</a><a href="#pin">Thời lượng pin</a><a href="#noi-day">Nối dây</a><a href="#khong-chon">Vì sao không chọn</a><a href="#luu-y">Trước khi đặt</a>
+</nav>
+
+<section class="band" id="lap-rap"><div class="wrap hero">
+<div class="stage">
+<div class="bar">
+<div class="bpm"><svg class="heart" id="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.2 0 3.6 1.2 5.3 3 1.7-1.8 3.1-3 5.3-3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg><span id="bpm">72</span> bpm <span class="note">(mô phỏng)</span></div>
+<button id="toggle" aria-pressed="false">Lắp lại</button>
+</div>
+<svg id="exp" viewBox="0 0 600 440" role="img" aria-label="Sơ đồ tách lớp vòng tay: pin trên cùng, board nRF52840, MPU6050, MAX30102 áp vào da, dây đeo dưới cùng"></svg>
+<div class="layers" id="layerBtns" aria-label="Chọn lớp"></div>
+</div>
+<aside class="detail" id="detail" aria-live="polite"></aside>
+</div></section>
+
+<section class="band alt" id="mua"><div class="wrap">
+<h2>Danh sách mua và ngân sách</h2>
+<p>Bỏ chọn món nào thì tổng tiền và thanh màu cập nhật theo. Ô “Đã mua” được nhớ trên trình duyệt này.</p>
+<div class="seggrp" role="group" aria-label="Chọn nhanh">
+<button data-preset="test">Lần thử đầu</button><button data-preset="full">Bộ đeo được</button>
+</div>
+<div class="total"><b id="tot">—</b><span class="note" id="totNote"></span></div>
+<div class="stack-bar" id="sbar" aria-hidden="true"></div>
+<div class="scroll"><table class="stack" id="tbl">
+<thead><tr><th>Chọn</th><th>Món</th><th>Cần khi</th><th style="text-align:right">Giá</th><th>Mua ở đâu</th><th>Đã mua</th></tr></thead>
+<tbody></tbody></table></div>
+<p class="note" style="margin-top:12px">Giá tham khảo ngày 3/12/2026. Giá board lấy từ trang Shopee bạn gửi; các món khác lấy từ shop linh kiện trong nước. Shopee chặn tra cứu tự động, nên nút Shopee mở trang tìm kiếm sẵn từ khóa: sắp xếp theo “Bán chạy” rồi đọc đánh giá.</p>
+</div></section>
+
+<section class="band" id="pin"><div class="wrap">
+<h2>Pin dùng được bao lâu</h2>
+<p>Đây là ước lượng từ dòng điện tiêu thụ của từng phần. Đổi các thông số dưới đây để xem số ngày thay đổi ra sao.</p>
+<div class="calc">
+<div class="ctl">
+<div><label for="cap">Dung lượng pin: <span id="capV">250</span> mAh</label><input type="range" id="cap" min="150" max="400" step="50" value="250"></div>
+<div><label>Cách đo nhịp tim</label><div class="seggrp" role="group" aria-label="Cách đo"><button data-mode="cont" aria-pressed="true">Đo liên tục</button><button data-mode="duty" aria-pressed="false">1 phút mỗi 5 phút</button></div></div>
+<div><label for="brd">Loại board</label><select id="brd"><option value="1">SuperMini (bản clone, chờ ≈ 1 mA)</option><option value="0.05">nice!nano gốc hoặc XIAO (chờ ≈ 0.05 mA)</option></select></div>
+<div><label><input type="checkbox" id="imu" checked> Có MPU6050 (chỉ bật gia tốc, tắt gyro)</label></div>
+</div>
+<div>
+<div class="days"><b id="days">—</b> <span style="font-size:20px;font-weight:600">ngày</span></div>
+<div class="gauge"><i id="gauge"></i></div>
+<div class="note">Thang 0–14 ngày. Vòng Xiaomi khoảng 14 ngày.</div>
+<p id="sum" style="margin-top:12px;font-weight:600"></p>
+<div class="rows" id="rows"></div>
+<p class="note" style="margin-top:12px">Số liệu dòng điện là ước lượng từ datasheet và báo cáo của người dùng. Bản SuperMini được ghi nhận tốn khoảng 1 mA khi chờ, còn nice!nano gốc khoảng 20 µA. Khi có hàng sẽ đo thật bằng đồng hồ vạn năng.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="noi-day"><div class="wrap">
+<h2>Nối dây: hai cảm biến dùng chung 4 dây</h2>
+<p>MAX30102 (địa chỉ 0x57) và MPU6050 (0x68) đều nói chuyện qua I2C và không trùng địa chỉ, nên cắm song song vào cùng hai chân dữ liệu.</p>
+<div class="scroll wire"><svg viewBox="0 0 680 300" role="img" aria-label="Board nối VCC, GND, chân 017 (SDA), chân 020 (SCL) tới cả MAX30102 và MPU6050; pin LiPo nối vào B+ và B−">
+<g fill="none" stroke-width="3" stroke-linecap="round">
+<path d="M190 70H330V60H470" stroke="var(--mag)"/><path d="M330 70V200H470" stroke="var(--mag)"/>
+<path d="M190 100H350V85H470" stroke="var(--mute)"/><path d="M350 100V225H470" stroke="var(--mute)"/>
+<path d="M190 130H370V110H470" stroke="var(--s1)"/><path d="M370 130V250H470" stroke="var(--s1)"/>
+<path d="M190 160H390V135H470" stroke="var(--s4)"/><path d="M390 160V275H470" stroke="var(--s4)"/>
+<path d="M60 262V222" stroke="var(--mag)"/><path d="M110 262V222" stroke="var(--mute)"/>
+</g>
+<rect x="30" y="40" width="160" height="182" rx="10" fill="#1d1f24"/>
+<text x="110" y="34" text-anchor="middle">nRF52840 SuperMini</text>
+<g style="fill:#fff" font-size="13"><text x="180" y="74" text-anchor="end" style="fill:#fff">VCC 3.3V</text><text x="180" y="104" text-anchor="end" style="fill:#fff">GND</text><text x="180" y="134" text-anchor="end" style="fill:#fff">017 · SDA</text><text x="180" y="164" text-anchor="end" style="fill:#fff">020 · SCL</text><text x="60" y="214" text-anchor="middle" style="fill:#fff">B+</text><text x="110" y="214" text-anchor="middle" style="fill:#fff">B−</text></g>
+<rect x="30" y="262" width="110" height="30" rx="6" fill="#9aa1ae"/><text x="85" y="282" text-anchor="middle" style="fill:#14161a">Pin LiPo</text>
+<rect x="470" y="40" width="180" height="110" rx="10" fill="#5b2a86"/>
+<text x="560" y="28" text-anchor="middle">MAX30102</text>
+<g font-size="13"><text x="480" y="64" style="fill:#fff">VIN</text><text x="480" y="89" style="fill:#fff">GND</text><text x="480" y="114" style="fill:#fff">SDA</text><text x="480" y="139" style="fill:#fff">SCL</text></g>
+<rect x="470" y="182" width="180" height="108" rx="10" fill="#2b59c3"/>
+<text x="560" y="174" text-anchor="middle">MPU6050 (GY-521)</text>
+<g font-size="13"><text x="480" y="204" style="fill:#fff">VCC</text><text x="480" y="229" style="fill:#fff">GND</text><text x="480" y="254" style="fill:#fff">SDA</text><text x="480" y="279" style="fill:#fff">SCL</text></g>
+</svg></div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Chân trên board</th><th>MAX30102</th><th>MPU6050</th><th>Ghi chú</th></tr></thead>
+<tbody>
+<tr><td data-l="Board"><span class="sw" style="background:var(--mag)"></span> VCC (3.3V)</td><td data-l="MAX30102">VIN</td><td data-l="MPU6050">VCC</td><td data-l="Ghi chú">Nguồn 3.3V ra từ board. Trên nice!nano, chân P0.13 bật/tắt nguồn VCC; nếu cảm biến không lên điện thì firmware phải bật chân này.</td></tr>
+<tr><td data-l="Board"><span class="sw" style="background:var(--mute)"></span> GND</td><td data-l="MAX30102">GND</td><td data-l="MPU6050">GND</td><td data-l="Ghi chú">Chung mass</td></tr>
+<tr><td data-l="Board"><span class="sw" style="background:var(--s1)"></span> 017 (P0.17)</td><td data-l="MAX30102">SDA</td><td data-l="MPU6050">SDA</td><td data-l="Ghi chú">Dây dữ liệu I2C, theo sơ đồ chân của nice!nano</td></tr>
+<tr><td data-l="Board"><span class="sw" style="background:var(--s4)"></span> 020 (P0.20)</td><td data-l="MAX30102">SCL</td><td data-l="MPU6050">SCL</td><td data-l="Ghi chú">Dây xung nhịp I2C</td></tr>
+<tr><td data-l="Board">B+ / B−</td><td data-l="MAX30102">—</td><td data-l="MPU6050">—</td><td data-l="Ghi chú">Cực dương và âm của pin. Nối ngược cực có thể cháy board.</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="khong-chon"><div class="wrap">
+<h2>Những lựa chọn đã cân nhắc và để lại</h2>
+<div class="grid2" id="alts"></div>
+</div></section>
+
+<section class="band alt" id="luu-y"><div class="wrap">
+<h2>Trước khi bấm đặt hàng</h2>
+<ol class="check">
+<li>Mua cùng một shop nếu được, để gộp phí vận chuyển. Trang board bạn gửi đang hiện “Vận chuyển: Không hỗ trợ”: đăng nhập và nhập địa chỉ để kiểm tra lại.</li>
+<li>Hỏi shop board đã hàn chân header chưa. Nếu chưa mà bạn không có mỏ hàn, tiệm sửa điện tử hàn khoảng 10–20k.</li>
+<li>Với pin, hỏi rõ có mạch bảo vệ và kích thước thật (dày 5 mm hay 6 mm).</li>
+<li>Nên mua dư một MAX30102 vì nó rẻ và dễ hỏng khi hàn.</li>
+<li>Chuẩn bị cáp USB-C truyền được dữ liệu (cáp chỉ để sạc sẽ không nạp được code).</li>
+<li>Chọn shop có ảnh thật của sản phẩm và đánh giá từ 4.8 sao trở lên.</li>
+</ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+<p><b>Nguồn tham khảo:</b> <a href="https://github.com/joric/nrfmicro/wiki/ALternatives">nrfmicro wiki: so sánh SuperMini với nice!nano</a> · <a href="https://nicekeyboards.com/docs/nice-nano/">Tài liệu nice!nano</a> · <a href="https://circuitpython.org/board/supermini_nrf52840/">CircuitPython cho SuperMini</a> · <a href="https://hshop.vn/products/cam-bien-nhip-tim-va-oxy-trong-mau-max30100">Hshop MAX30102</a> · <a href="https://icdayroi.com/cam-bien-goc-gy-521-mpu6050">ICDayRoi MPU6050</a> · <a href="https://pin.net.vn/shop/pin-sac-37v-lithium-li-polymer-502030-300mah-5-0mmx20mmx30mm-co-ma%CC%A3ch-sa%CC%89n">pin.net.vn 502030</a></p>
+</div></footer>
+<div id="tip" role="tooltip"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js"></script>
+<script>
+{
+const SHP='https://shopee.vn/search?keyword=';
+const parts=[
+{id:'board',c:'var(--s1)',name:'nRF52840 SuperMini',short:'Board',need:'Bắt buộc',phase:'test',min:110,max:110,size:'33 × 18 mm',
+ role:'Bộ não của vòng: đọc cảm biến, tính nhịp tim, gửi dữ liệu qua Bluetooth và quản lý sạc pin.',
+ why:['Tiết kiệm pin hơn ESP32 nhiều: khoảng 3–5 ngày so với khoảng 1 ngày','Có sẵn mạch sạc LiPo và chân B+/B−, không cần mua TP4056','Cổng USB-C, nạp code bằng Arduino IDE hoặc CircuitPython','Bản gốc nice!nano khoảng 25 USD, bản clone này khoảng 110k'],
+ watch:['Chân header chưa hàn sẵn','Bản clone tốn khoảng 1 mA khi chờ (bản gốc khoảng 20 µA)'],
+ kw:'nrf52840 supermini',direct:'https://shopee.vn/product/578443443/24159139788',refs:[['nrfmicro wiki','https://github.com/joric/nrfmicro/wiki/ALternatives']]},
+{id:'max',c:'var(--s2)',name:'MAX30102',short:'Nhịp tim',need:'Bắt buộc',phase:'test',min:35,max:60,size:'14 × 13 mm',
+ role:'Cảm biến nhịp tim (và SpO2): chiếu ánh sáng đỏ và hồng ngoại vào da rồi đo phần ánh sáng dội lại.',
+ why:['Rẻ nhất trong các cảm biến nhịp tim, có sẵn thư viện Arduino (SparkFun MAX3010x)','Dùng I2C, chung 2 dây với MPU6050','Đo ổn khi người đeo ngồi hoặc nằm yên, mà người già phần lớn thời gian ít vận động'],
+ watch:['Thiết kế cho ngón tay: ở cổ tay phải đeo chặt và che kín sáng','Bỏ kết quả lúc tay đang cử động','Chọn module nhỏ, chạy được 3.3V'],
+ kw:'MAX30102',refs:[['Hshop','https://hshop.vn/products/cam-bien-nhip-tim-va-oxy-trong-mau-max30100'],['Nshop','https://nshopvn.com/product/module-cam-bien-nhip-tim-va-nong-do-oxy/']]},
+{id:'bat',c:'var(--s3)',name:'Pin LiPo 3.7V 250–300 mAh',short:'Pin',need:'Khi đeo thật',phase:'full',min:40,max:60,size:'5 × 20 × 30 mm (502030)',
+ role:'Nguồn điện khi đeo; sạc qua cổng USB-C của board.',
+ why:['Kích thước vừa khít board','Đủ cho khoảng 3–5 ngày (xem phần thời lượng pin)'],
+ watch:['Phải có mạch bảo vệ (PCM) gắn sẵn','Nhiều shop ghi 502030 là 250 mAh; loại 300 mAh thường dày 6 mm (602030)','Nối đúng cực B+/B−'],
+ kw:'pin lipo 502030 3.7v',refs:[['pin.net.vn','https://pin.net.vn/shop/pin-sac-37v-lithium-li-polymer-502030-300mah-5-0mmx20mmx30mm-co-ma%CC%A3ch-sa%CC%89n'],['Pin Trọng Tín','https://pintrongtin.com/shop/polymer-502030-300mah/']]},
+{id:'imu',c:'var(--s4)',name:'MPU6050 (GY-521)',short:'Chuyển động',need:'Nên có',phase:'full',min:39,max:55,size:'21 × 16 mm',
+ role:'Đo chuyển động: phát hiện té ngã, và biết lúc nào tay đứng yên để tin số đo nhịp tim.',
+ why:['Rẻ, phổ biến, có nhiều ví dụ phát hiện té ngã','Chung bus I2C với MAX30102'],
+ watch:['Tắt con quay (gyro), chỉ dùng gia tốc để đỡ tốn pin','Là phần to thứ hai, bỏ ra thì vòng mỏng đi khoảng 3 mm'],
+ kw:'GY-521 MPU6050',refs:[['ICDayRoi','https://icdayroi.com/cam-bien-goc-gy-521-mpu6050'],['LK Cầu Giấy','https://lkcg.vn/module-cam-bien-goc-gia-toc-mpu6050-gy-521']]},
+{id:'wire',c:'var(--s5)',name:'Breadboard 400 lỗ + dây dupont',short:'Dây thử',need:'Nếu chưa có',phase:'test',min:20,max:50,size:'Chỉ dùng lúc thử',
+ role:'Cắm thử mạch mà không cần hàn.',
+ why:['Thử chạy được rồi mới hàn chính thức','Dùng lại được cho dự án khác'],
+ watch:['Cần cả dây đực–cái và đực–đực','Khi ráp để đeo thì bỏ breadboard, hàn dây mảnh trực tiếp'],
+ kw:'breadboard 400 lỗ dây dupont',refs:[['LK Cầu Giấy','https://lkcg.vn/breadboard-nho']]}];
+const byId=Object.fromEntries(parts.map(p=>[p.id,p]));
+const k=(a,b)=>a===b?a+'k':a+'–'+b+'k';
+const sum=(l,f)=>l.reduce((s,p)=>s+p[f],0);
+const store={get(n,d){try{return JSON.parse(localStorage.getItem(n))??d}catch(e){return d}},set(n,v){try{localStorage.setItem(n,JSON.stringify(v))}catch(e){}}};
+
+const testSet=parts.filter(p=>p.phase==='test');
+document.getElementById('fFull').textContent=k(sum(parts,'min'),sum(parts,'max'));
+document.getElementById('fTest').textContent=k(sum(testSet,'min'),sum(testSet,'max'));
+document.getElementById('hFull').textContent=sum(parts,'min')+'–'+sum(parts,'max')+' nghìn đồng';
+
+/* exploded view */
+const L=[
+{id:'strap',w:300,hf:64,t:10,top:'#3a3f4b',side:'#1e2129',ex:392,as:192,name:'Dây đeo',sub:'dây đồng hồ cũ hoặc vỏ in 3D'},
+{id:'max',w:97,hf:40,t:10,top:'#5b2a86',side:'#391656',ex:318,as:170,name:'MAX30102',sub:'dưới cùng, áp sát da'},
+{id:'imu',w:145,hf:46,t:8,top:'#2b59c3',side:'#1a3784',ex:244,as:158,name:'MPU6050',sub:'té ngã, chuyển động'},
+{id:'board',w:226,hf:56,t:8,top:'#25272e',side:'#0c0d10',ex:166,as:148,name:'nRF52840 SuperMini',sub:'xử lý + Bluetooth + sạc'},
+{id:'bat',w:206,hf:58,t:18,top:'#c9ced8',side:'#8a919f',ex:80,as:128,name:'Pin LiPo',sub:'trên cùng'}];
+const CX=200;
+const deco={
+ max:'<rect x="-14" y="-9" width="28" height="18" rx="3" fill="#0b0b0f"/><circle cx="-6" cy="0" r="3" fill="#ff3355"/><circle cx="6" cy="0" r="3" fill="#7a1530"/>',
+ imu:'<rect x="-12" y="-10" width="24" height="20" rx="2" fill="#111"/>',
+ board:'<rect x="-22" y="-16" width="32" height="32" rx="3" fill="#3b3e47"/><rect x="-113" y="-9" width="18" height="18" rx="4" fill="#b8bcc6"/>'+Array.from({length:12},(_,i)=>`<circle cx="${-84+i*16}" cy="-22" r="2.5" fill="#d6b45a"/><circle cx="${-84+i*16}" cy="22" r="2.5" fill="#d6b45a"/>`).join(''),
+ bat:'<text x="0" y="5" text-anchor="middle" font-size="13" font-weight="600" fill="#2b2f38">3.7V · 250 mAh</text>',
+ strap:''};
+const svg=document.getElementById('exp');
+svg.innerHTML=L.map(l=>{
+ const x=CX-l.w/2,y=-l.hf/2;
+ const glow=l.id==='max'?`<ellipse class="glow" cx="${CX}" cy="${l.hf/2+l.t+10}" rx="34" ry="7"/>`:'';
+ const lbl=l.id==='strap'?'':`<g class="lbl"><line x1="${CX+l.w/2+6}" y1="0" x2="352" y2="0"/><text x="360" y="-3">${l.name}</text><text class="sub" x="360" y="15">${l.sub}</text></g>`;
+ return `<g class="lyr" data-id="${l.id}" ${l.id==='strap'?'':'tabindex="0" role="button" aria-label="'+l.name+'"'} style="transform:translateY(${l.ex}px)">${glow}<rect x="${x}" y="${y+l.t}" width="${l.w}" height="${l.hf}" rx="10" fill="${l.side}"/><rect class="face" x="${x}" y="${y}" width="${l.w}" height="${l.hf}" rx="10" fill="${l.top}" stroke="transparent"/><g transform="translate(${CX} 0)">${deco[l.id]}</g>${lbl}</g>`}).join('')+
+ `<g class="dim" style="opacity:0"><path d="M88 250v10h224v-10"/><text x="${CX}" y="284" text-anchor="middle">≈ 35 × 25 × 14 mm</text><text class="sub" x="${CX}" y="304" text-anchor="middle">nhỏ hơn mặt Apple Watch 45 mm, dày hơn khoảng 3–4 mm</text></g>`;
+const groups=[...svg.querySelectorAll('.lyr')];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let exploded=true;
+function layout(){
+ groups.forEach((g,i)=>{
+  const l=L[i],y=exploded?l.ex:l.as,tf=`translateY(${y}px)`;
+  if(window.Motion&&!reduce)Motion.animate(g,{transform:tf},{type:'spring',bounce:.15,visualDuration:.5,delay:(exploded?L.length-i:i)*.04});
+  else g.style.transform=tf;
+  const lb=g.querySelector('.lbl');if(lb)lb.style.opacity=exploded?1:0;
+ });
+ svg.querySelector('.dim').style.opacity=exploded?0:1;
+ const b=document.getElementById('toggle');b.textContent=exploded?'Lắp lại':'Tách lớp';b.setAttribute('aria-pressed',String(!exploded));
+}
+document.getElementById('toggle').addEventListener('click',()=>{exploded=!exploded;layout()});
+
+const det=document.getElementById('detail');
+const btnWrap=document.getElementById('layerBtns');
+btnWrap.innerHTML=parts.map(p=>`<button data-id="${p.id}" aria-pressed="false"><span class="sw" style="background:${p.c}"></span>${p.short}</button>`).join('');
+function select(id){
+ const p=byId[id];if(!p)return;
+ groups.forEach(g=>g.classList.toggle('on',g.dataset.id===id));
+ btnWrap.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===id)));
+ det.innerHTML=`<span class="tag ${p.need==='Bắt buộc'?'':'opt'}">${p.need}</span><h3>${p.name}</h3><p style="margin-top:8px">${p.role}</p>
+ <dl class="kv"><dt>Kích thước</dt><dd>${p.size}</dd><dt>Giá</dt><dd>${k(p.min,p.max)}</dd></dl>
+ <b>Vì sao chọn</b><ul>${p.why.map(w=>`<li>${w}</li>`).join('')}</ul>
+ <b>Cần để ý</b><ul>${p.watch.map(w=>`<li>${w}</li>`).join('')}</ul>
+ <a class="btn shp" href="${p.direct||SHP+encodeURIComponent(p.kw)}" target="_blank" rel="noopener">${p.direct?'Mở trang Shopee bạn đã chọn':'Tìm trên Shopee'}</a>`;
+}
+svg.addEventListener('click',e=>{const g=e.target.closest('.lyr');if(g)select(g.dataset.id)});
+svg.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('.lyr')){e.preventDefault();select(e.target.closest('.lyr').dataset.id)}});
+btnWrap.addEventListener('click',e=>{const b=e.target.closest('button');if(b)select(b.dataset.id)});
+select('max');
+
+/* simulated pulse */
+const bpmEl=document.getElementById('bpm'),heart=document.getElementById('heart'),glowEl=svg.querySelector('.glow');
+let bpm=72;
+setInterval(()=>{bpm=Math.max(64,Math.min(82,bpm+Math.round(Math.random()*4-2)));bpmEl.textContent=bpm;const d=(60/bpm).toFixed(2)+'s';heart.style.animationDuration=d;glowEl.style.animationDuration=d},2500);
+
+/* shopping list + budget */
+let on=new Set(store.get('vt-on',parts.map(p=>p.id)));
+const bought=new Set(store.get('vt-bought',[]));
+const tb=document.querySelector('#tbl tbody');
+tb.innerHTML=parts.map(p=>`<tr data-id="${p.id}"><td data-l="Chọn"><input type="checkbox" class="inc" aria-label="Tính ${p.name} vào tổng"></td>
+<td data-l="Món"><span class="sw" style="background:${p.c}"></span> <b>${p.name}</b></td><td data-l="Cần khi">${p.need}</td><td class="num" data-l="Giá">${k(p.min,p.max)}</td>
+<td data-l="Mua ở đâu"><div class="links"><a class="btn shp" style="min-height:36px;padding:0 12px" href="${p.direct||SHP+encodeURIComponent(p.kw)}" target="_blank" rel="noopener">Shopee</a>${p.direct?`<a href="${SHP+encodeURIComponent(p.kw)}" target="_blank" rel="noopener">shop khác</a>`:''}${p.refs.map(r=>`<a href="${r[1]}" target="_blank" rel="noopener">${r[0]}</a>`).join('')}</div></td>
+<td data-l="Đã mua"><input type="checkbox" class="got" aria-label="Đã mua ${p.name}"></td></tr>`).join('');
+const sbar=document.getElementById('sbar'),tip=document.getElementById('tip');
+sbar.innerHTML=parts.map(p=>`<div class="seg" data-id="${p.id}" style="background:${p.c}">${p.short}</div>`).join('');
+function budget(){
+ const sel=parts.filter(p=>on.has(p.id)),fullMid=sum(parts,'min')+sum(parts,'max');
+ document.getElementById('tot').textContent=sel.length?k(sum(sel,'min'),sum(sel,'max')):'0k';
+ const left=parts.filter(p=>on.has(p.id)&&!bought.has(p.id));
+ document.getElementById('totNote').textContent=`${sel.length}/5 món · còn phải mua ${left.length} món, khoảng ${k(sum(left,'min'),sum(left,'max'))}`;
+ sbar.querySelectorAll('.seg').forEach(s=>{const p=byId[s.dataset.id];s.style.flexGrow=on.has(p.id)?(p.min+p.max):0;s.style.flexBasis='0';s.style.padding=on.has(p.id)?'':'0'});
+ sbar.style.width=Math.max(4,(sum(sel,'min')+sum(sel,'max'))/fullMid*100)+'%';
+ tb.querySelectorAll('tr').forEach(r=>{const id=r.dataset.id;r.querySelector('.inc').checked=on.has(id);r.querySelector('.got').checked=bought.has(id);r.classList.toggle('off',!on.has(id))});
+ document.querySelectorAll('[data-preset]').forEach(b=>{const ids=b.dataset.preset==='test'?testSet.map(p=>p.id):parts.map(p=>p.id);b.setAttribute('aria-pressed',String(ids.length===on.size&&ids.every(i=>on.has(i))))});
+ store.set('vt-on',[...on]);store.set('vt-bought',[...bought]);
+}
+tb.addEventListener('change',e=>{const id=e.target.closest('tr').dataset.id;const set=e.target.classList.contains('inc')?on:bought;e.target.checked?set.add(id):set.delete(id);budget()});
+document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',()=>{on=new Set(b.dataset.preset==='test'?testSet.map(p=>p.id):parts.map(p=>p.id));budget()}));
+sbar.addEventListener('pointermove',e=>{const s=e.target.closest('.seg');if(!s){tip.style.opacity=0;return}const p=byId[s.dataset.id];tip.textContent=`${p.name}: ${k(p.min,p.max)}`;tip.style.left=Math.min(e.clientX+12,innerWidth-220)+'px';tip.style.top=e.clientY+16+'px';tip.style.opacity=1});
+sbar.addEventListener('pointerleave',()=>{tip.style.opacity=0});
+budget();
+
+/* battery estimator */
+let mode='cont';
+const cap=document.getElementById('cap'),brd=document.getElementById('brd'),imu=document.getElementById('imu');
+function battery(){
+ const c=+cap.value;document.getElementById('capV').textContent=c;
+ const items=[['Board chờ',+brd.value,'var(--s1)'],['Bluetooth',0.2,'var(--s1)'],['MAX30102',mode==='cont'?1.2:0.24,'var(--s2)'],['MPU6050',imu.checked?0.5:0,'var(--s4)']];
+ const tot=items.reduce((s,i)=>s+i[1],0),h=c/tot,d=h/24;
+ document.getElementById('days').textContent=d.toFixed(1).replace('.',',');
+ document.getElementById('gauge').style.width=Math.min(100,d/14*100)+'%';
+ document.getElementById('sum').textContent=`${c} mAh ÷ ${tot.toFixed(2).replace('.',',')} mA ≈ ${Math.round(h)} giờ ≈ ${d.toFixed(1).replace('.',',')} ngày`;
+ const mx=Math.max(...items.map(i=>i[1]));
+ document.getElementById('rows').innerHTML=items.map(i=>`<span>${i[0]}</span><div class="r" style="width:${i[1]/mx*100}%;background:${i[2]}"></div><span class="v">${i[1].toFixed(2).replace('.',',')} mA</span>`).join('');
+}
+[cap,brd,imu].forEach(el=>el.addEventListener('input',battery));
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));battery()}));
+battery();
+
+/* rejected alternatives */
+const alts=[
+['ESP32-C3 SuperMini','Rẻ hơn khoảng 50k và có Wi-Fi.','Tốn pin: với pin 250 mAh chỉ được khoảng 1 ngày.'],
+['Seeed XIAO nRF52840 Sense','Nhỏ hơn (21 × 17.5 mm), có sẵn cảm biến chuyển động, chờ rất ít điện.','Giá 300–400k. Để dành cho bản gọn đẹp; code gần như giữ nguyên vì cùng chip.'],
+['MAXM86161 / MAX86176','Có LED xanh lá, đo ở cổ tay tốt hơn hẳn; MAX86176 đo được cả ECG.','Đắt và khó mua lẻ ở Việt Nam. Nâng cấp khi MAX30102 không đủ chính xác.'],
+['Module sạc TP4056','Rẻ, phổ biến.','Không cần vì board đã có mạch sạc LiPo.'],
+['Module 4G/LTE (nRF9151)','Vòng tự gửi cảnh báo, không cần điện thoại hay gateway.','Tốn pin, to và đắt. Chỉ thêm khi người đeo hay ra khỏi nhà.']];
+document.getElementById('alts').innerHTML=alts.map(a=>`<div class="card"><h3>${a[0]}</h3><p>${a[1]}</p><p class="why">${a[2]}</p></div>`).join('');
+
+layout();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,531 @@
+[
+ {
+  "code": "E01",
+  "name": "Chờ gắn máy",
+  "app": "elder",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Màn khi máy NCT chưa gắn: hiện mã QR kèm mã chữ để người thân quét/nhập từ máy mình; nút nhỏ \"Đăng nhập người thân\".",
+  "roles": [
+   "NCT",
+   "Người thân"
+  ]
+ },
+ {
+  "code": "E02",
+  "name": "NCT đồng ý",
+  "app": "elder",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Lời chào và câu đồng ý chữ to, tự đọc bằng giọng nói; nút \"TÔI ĐỒNG Ý\" / \"Không đồng ý\".",
+  "roles": [
+   "NCT"
+  ]
+ },
+ {
+  "code": "E03",
+  "name": "Kiểm tra quyền trên máy NCT",
+  "app": "elder",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Danh sách quyền cần cấp trên máy NCT (toàn màn hình, gọi điện, vị trí, chạy nền, Bluetooth…), người thân bấm \"Cấp quyền\" hộ.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "E04",
+  "name": "Màn hình chính",
+  "app": "elder",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Màn hình chính Chế độ NCT: nút SOS lớn, trạng thái vòng tay (Premium), dòng \"người hỗ trợ đang đến\", nút nhỏ \"Đăng nhập người thân\".",
+  "roles": [
+   "NCT"
+  ]
+ },
+ {
+  "code": "E05",
+  "name": "Cảnh báo \"Tôi ổn\" / SOS / Trung tâm đang xử lý",
+  "app": "elder",
+  "feature": "Phát hiện sự cố",
+  "description": "Một màn nhiều chế độ: đếm ngược \"Tôi ổn?\" sau phát hiện ngã/chỉ số bất thường, \"Đã gửi SOS — đang gọi\", \"Trung tâm đang xử lý\".",
+  "roles": [
+   "NCT"
+  ]
+ },
+ {
+  "code": "E06",
+  "name": "Cài đặt (có PIN)",
+  "app": "elder",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Cài đặt bảo vệ bằng PIN 4 số (người thân thao tác hộ): kiểm tra quyền, kết nối vòng tay, thử báo động, phiên bản app.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "E07",
+  "name": "Kết nối vòng tay",
+  "app": "elder",
+  "feature": "Vòng tay & chỉ số",
+  "description": "Quét và ghép vòng tay ElderCare đã được Admin gán cho NCT (khớp mã thiết bị), hiện kết quả ghép.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F01",
+  "name": "Đăng nhập",
+  "app": "family",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Đăng nhập người thân bằng SĐT + mật khẩu; liên kết Quên mật khẩu, Đăng ký; nút quay lại Chế độ NCT.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F02",
+  "name": "Đăng ký",
+  "app": "family",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Đăng ký tài khoản người thân: họ tên, SĐT, mật khẩu, đồng ý 3 điều khoản.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F03",
+  "name": "Đổi mật khẩu",
+  "app": "family",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Đổi mật khẩu (bắt buộc sau khi Admin đặt lại mật khẩu tạm).",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F04",
+  "name": "Kiểm tra sẵn sàng",
+  "app": "family",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Kiểm tra sẵn sàng nhận báo động trên máy người thân (thông báo toàn màn hình, pin, Không làm phiền) và thử báo động.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F05",
+  "name": "Trang chủ",
+  "app": "family",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Trang chủ: danh sách NCT đang theo dõi với nhãn gói Free/Premium, sự kiện/ca đang mở, cảnh báo camera.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F06",
+  "name": "Thêm NCT",
+  "app": "family",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Tạo hồ sơ NCT: thông tin cá nhân, địa chỉ, khu vực, xác nhận giám hộ, PIN Cài đặt.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F07",
+  "name": "Quét QR máy NCT",
+  "app": "family",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Quét QR (hoặc nhập mã thủ công) hiện trên máy NCT để gắn máy vào hồ sơ NCT.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F08",
+  "name": "Nhập mã mời",
+  "app": "family",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Nhập hoặc quét mã mời 6 số để liên kết với hồ sơ NCT do người thân khác mời.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F09",
+  "name": "Trang NCT",
+  "app": "family",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Trang tổng quan một NCT: trạng thái giám sát, camera, sự kiện gần nhất; Premium: chỉ số realtime, nhân viên/chuyên viên phụ trách.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F10",
+  "name": "Người thân của NCT",
+  "app": "family",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Danh sách người thân ngang quyền của NCT: mời, gỡ, rời khỏi.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F11",
+  "name": "Liên hệ SOS",
+  "app": "family",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Danh sách liên hệ SOS có thứ tự (1–5), kéo-thả sắp xếp, thêm/xóa liên hệ.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F12",
+  "name": "Camera",
+  "app": "family",
+  "feature": "Phát hiện sự cố",
+  "description": "Danh sách camera của NCT với trạng thái; xem trực tiếp, sửa, xóa, tạm dừng giám sát.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F13",
+  "name": "Thêm / sửa camera",
+  "app": "family",
+  "feature": "Phát hiện sự cố",
+  "description": "Thêm/sửa camera IP (RTSP hoặc IP), kiểm tra kết nối, xem trước ảnh, xác nhận không đặt trong phòng tắm.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F14",
+  "name": "Xem trực tiếp",
+  "app": "family",
+  "feature": "Phát hiện sự cố",
+  "description": "Xem camera trực tiếp tối đa 5 phút/phiên.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F15",
+  "name": "Báo động toàn màn hình",
+  "app": "family",
+  "feature": "Báo động & sự kiện",
+  "description": "Báo động toàn màn hình có chuông lặp (Free; Premium khi leo thang) với nút xác nhận và gọi NCT.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F16",
+  "name": "Chi tiết sự kiện & tiến trình ca",
+  "app": "family",
+  "feature": "Báo động & sự kiện",
+  "description": "Chi tiết sự kiện (ảnh/clip, dòng thời gian, xác nhận/đóng Free) và tiến trình ca sự cố realtime (Premium).",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F17",
+  "name": "Lịch sử sự kiện",
+  "app": "family",
+  "feature": "Báo động & sự kiện",
+  "description": "Lịch sử sự kiện của NCT có bộ lọc loại, nguồn, kết quả, khoảng ngày.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F18",
+  "name": "Thống kê sự cố",
+  "app": "family",
+  "feature": "Báo động & sự kiện",
+  "description": "Thống kê sự cố bằng biểu đồ theo khoảng 7/30/90 ngày.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F19",
+  "name": "Gói dịch vụ",
+  "app": "family",
+  "feature": "Gói Premium & thanh toán",
+  "description": "So sánh gói Free/Premium, gói hiện tại và hạn Premium; nút nâng cấp/gia hạn.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F20",
+  "name": "Thanh toán",
+  "app": "family",
+  "feature": "Gói Premium & thanh toán",
+  "description": "Thanh toán 3 bước: chọn thời hạn (hoặc lượt chăm sóc thêm), chọn VNPay/MoMo, xem kết quả.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F21",
+  "name": "Lịch sử giao dịch",
+  "app": "family",
+  "feature": "Gói Premium & thanh toán",
+  "description": "Lịch sử giao dịch của NCT: mục đích, số tiền, cổng, trạng thái, hoàn tiền.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F22",
+  "name": "Chỉ số & vòng tay",
+  "app": "family",
+  "feature": "Vòng tay & chỉ số",
+  "description": "Chỉ số nhịp tim/SpO2 realtime và biểu đồ, trạng thái vòng tay (kết nối, đeo, pin).",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F23",
+  "name": "Hồ sơ sức khỏe",
+  "app": "family",
+  "feature": "Sức khỏe",
+  "description": "Xem/sửa hồ sơ sức khỏe: nhóm máu, chiều cao, cân nặng, bệnh nền, dị ứng, thuốc đang dùng, tiền sử.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F24",
+  "name": "Thẻ y tế khẩn cấp",
+  "app": "family",
+  "feature": "Sức khỏe",
+  "description": "Thẻ y tế khẩn cấp chỉ đọc, mở bằng 1 chạm khi có sự cố.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F25",
+  "name": "Báo cáo sức khỏe tuần",
+  "app": "family",
+  "feature": "Sức khỏe",
+  "description": "Danh sách và chi tiết báo cáo sức khỏe tuần đã phát hành kèm nhận xét chuyên viên.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F26",
+  "name": "Lịch chăm sóc tại nhà",
+  "app": "family",
+  "feature": "Chăm sóc tại nhà",
+  "description": "Danh sách lượt chăm sóc tại nhà, số lượt miễn phí còn lại trong tháng, kết quả và hủy lượt.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F27",
+  "name": "Đặt lịch chăm sóc",
+  "app": "family",
+  "feature": "Chăm sóc tại nhà",
+  "description": "Đặt một lượt chăm sóc: ngày, buổi Sáng/Chiều, dịch vụ, ghi chú; vượt hạn mức → mua lượt thêm.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F28",
+  "name": "Cài đặt NCT",
+  "app": "family",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Cài đặt NCT: sửa hồ sơ, gắn lại/gỡ máy NCT, đổi PIN, cho phép xem trực tiếp, \"Ai đã xem hồ sơ\", xóa hồ sơ.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "F29",
+  "name": "Tài khoản",
+  "app": "family",
+  "feature": "Ứng dụng, tài khoản & liên kết",
+  "description": "Tài khoản người thân: thông tin, đổi mật khẩu, đăng xuất, xóa tài khoản.",
+  "roles": [
+   "Người thân"
+  ]
+ },
+ {
+  "code": "C01",
+  "name": "Đăng nhập CMS",
+  "app": "cms",
+  "feature": "Web CMS quản trị",
+  "description": "Đăng nhập Web CMS bằng email + mật khẩu + mã TOTP cho 3 vai trò; điều hướng theo vai trò.",
+  "roles": [
+   "Admin",
+   "Nhân viên theo dõi",
+   "Chuyên viên y tế"
+  ]
+ },
+ {
+  "code": "C02",
+  "name": "Bảng theo dõi realtime",
+  "app": "cms",
+  "feature": "Trung tâm theo dõi & xử lý sự cố",
+  "description": "Bảng theo dõi realtime NCT Premium (chỉ số, vòng tay, camera, ca mở); bật/tắt \"Đang trực\".",
+  "roles": [
+   "Nhân viên theo dõi",
+   "Admin"
+  ]
+ },
+ {
+  "code": "C03",
+  "name": "Hàng chờ ca sự cố",
+  "app": "cms",
+  "feature": "Trung tâm theo dõi & xử lý sự cố",
+  "description": "Hàng chờ ca sự cố (chờ, leo thang, đang xử lý) với nút nhận ca; người nhận trước thắng.",
+  "roles": [
+   "Nhân viên theo dõi",
+   "Chuyên viên y tế",
+   "Admin"
+  ]
+ },
+ {
+  "code": "C04",
+  "name": "Xử lý ca sự cố",
+  "app": "cms",
+  "feature": "Trung tâm theo dõi & xử lý sự cố",
+  "description": "Xử lý ca: thông tin NCT, thẻ y tế, gọi điện, xem camera, ghi tiến trình, điều đội, nhờ chuyên viên tư vấn, đóng ca.",
+  "roles": [
+   "Nhân viên theo dõi",
+   "Chuyên viên y tế",
+   "Admin"
+  ]
+ },
+ {
+  "code": "C05",
+  "name": "Hồ sơ NCT Premium",
+  "app": "cms",
+  "feature": "Sức khỏe",
+  "description": "Hồ sơ NCT Premium cho nhân viên/chuyên viên: hồ sơ sức khỏe, chỉ số, lịch sử sự cố, báo cáo tuần, lịch chăm sóc.",
+  "roles": [
+   "Nhân viên theo dõi",
+   "Chuyên viên y tế"
+  ]
+ },
+ {
+  "code": "C06",
+  "name": "Báo cáo tuần chờ nhận xét",
+  "app": "cms",
+  "feature": "Sức khỏe",
+  "description": "Báo cáo tuần chờ nhận xét của chuyên viên phụ trách: xem số liệu, viết nhận xét, khuyến nghị, phát hành; tab NCT phụ trách.",
+  "roles": [
+   "Chuyên viên y tế"
+  ]
+ },
+ {
+  "code": "C07",
+  "name": "Lịch chăm sóc tại nhà",
+  "app": "cms",
+  "feature": "Chăm sóc tại nhà",
+  "description": "Lịch chăm sóc tại nhà: xếp giờ, chọn đội đi, ghi kết quả hoàn tất, hủy lượt.",
+  "roles": [
+   "Nhân viên theo dõi"
+  ]
+ },
+ {
+  "code": "C08",
+  "name": "Người dùng & hồ sơ NCT",
+  "app": "cms",
+  "feature": "Web CMS quản trị",
+  "description": "Quản lý tài khoản người thân và hồ sơ NCT: tìm kiếm, khóa/mở, đặt lại mật khẩu, gỡ liên kết/máy NCT.",
+  "roles": [
+   "Admin"
+  ]
+ },
+ {
+  "code": "C09",
+  "name": "Gói cước & giao dịch",
+  "app": "cms",
+  "feature": "Web CMS quản trị",
+  "description": "Quản lý gói cước (giá 1/6/12 tháng) và giao dịch; đánh dấu đã hoàn tiền.",
+  "roles": [
+   "Admin"
+  ]
+ },
+ {
+  "code": "C10",
+  "name": "Kho vòng tay & thiết bị",
+  "app": "cms",
+  "feature": "Web CMS quản trị",
+  "description": "Kho vòng tay (thêm, gán, thu hồi, hỏng) và giám sát trạng thái camera, vòng tay.",
+  "roles": [
+   "Admin"
+  ]
+ },
+ {
+  "code": "C11",
+  "name": "Đội hiện trường",
+  "app": "cms",
+  "feature": "Web CMS quản trị",
+  "description": "Quản lý đội hiện trường (xử lý sự cố / chăm sóc), SĐT, khu vực phục vụ.",
+  "roles": [
+   "Admin"
+  ]
+ },
+ {
+  "code": "C12",
+  "name": "Nhân sự CMS & phân công",
+  "app": "cms",
+  "feature": "Web CMS quản trị",
+  "description": "Quản lý tài khoản nhân sự CMS (Admin, Nhân viên, Chuyên viên) và phân công phụ trách NCT Premium.",
+  "roles": [
+   "Admin"
+  ]
+ },
+ {
+  "code": "C13",
+  "name": "Danh mục",
+  "app": "cms",
+  "feature": "Web CMS quản trị",
+  "description": "Danh mục: dịch vụ chăm sóc, kết quả ca, khu vực, bệnh nền.",
+  "roles": [
+   "Admin"
+  ]
+ },
+ {
+  "code": "C14",
+  "name": "Cấu hình tham số",
+  "app": "cms",
+  "feature": "Web CMS quản trị",
+  "description": "Cấu hình tham số hệ thống CFG với giá trị, miền, lịch sử thay đổi.",
+  "roles": [
+   "Admin"
+  ]
+ },
+ {
+  "code": "C15",
+  "name": "Báo cáo thống kê",
+  "app": "cms",
+  "feature": "Web CMS quản trị",
+  "description": "Báo cáo thống kê vận hành theo khoảng ngày, xuất tệp.",
+  "roles": [
+   "Admin"
+  ]
+ },
+ {
+  "code": "C16",
+  "name": "Nhật ký truy cập",
+  "app": "cms",
+  "feature": "Web CMS quản trị",
+  "description": "Nhật ký truy cập dữ liệu nhạy cảm và thao tác quản trị, lọc theo người, NCT, hành động.",
+  "roles": [
+   "Admin"
+  ]
+ }
+]
