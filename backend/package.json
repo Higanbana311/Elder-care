@@ -1,0 +1,22 @@
+{
+  "name": "eldercare-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ElderCare backend — Express 5, JavaScript, MongoDB",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "test": "jest"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "mongoose": "^8.24.12"
+  },
+  "devDependencies": {
+    "jest": "^30.5.2"
+  }
+}
