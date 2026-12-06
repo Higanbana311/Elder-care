@@ -1,7 +1,7 @@
 """Dựng 3 file Excel SWP391 (AI Usage, Project Tracking, Issues Report) từ chính file mẫu.
 Chạy: python -I -X utf8 build_xlsx.py   (idempotent — ghi đè docs/swp391/out/ElderCare{0,1,4}_*.xlsx)
 """
-import json
+
 import math
 import re
 from copy import copy
@@ -18,79 +18,119 @@ PROJECT = "ElderCare – Hệ thống theo dõi sức khỏe, cảnh báo và x�
 AI_TOOL = "Claude Code (Claude Opus)"
 DAY = datetime(2026, 12, 3)
 
-# ---------------------------------------------------------------- dữ liệu màn hình / chức năng (phạm vi v1.0, CR-02)
-# 52 màn hình lấy từ docs/swp391/shared/screens.json; FR của từng màn lấy từ tiêu đề "### SCR-xxx — tên *(FR-..)*" của FSD v1.0.
-SHARED = ROOT + "/docs/swp391/shared"
-SCREENS = json.load(open(SHARED + "/screens.json", encoding="utf8"))
-FSD_FR = {m[0]: ", ".join(re.findall(r"FR-\d\d", m[1]))
-          for m in re.findall(r"^### SCR-([EFC]\d\d) — (.+)$", open(ROOT + "/docs/ba/FSD.md", encoding="utf8").read(), re.M)}
+# ---------------------------------------------------------------- dữ liệu màn hình / chức năng (phạm vi v2.1.1, CR-03)
+# 41 màn hình + FR của từng màn lấy từ tiêu đề "### SCR-xxx — tên *(FR-..)*" của FSD v2.1; feature / actor / mô tả ở bảng dưới.
+FSD_TXT = open(ROOT + "/docs/ba/FSD.md", encoding="utf8").read()
+FSD = {m[0]: (m[1], ", ".join(re.findall(r"FR-\d\d", m[2])))
+       for m in re.findall(r"^### SCR-([EFRC]\d\d) — (.+?) \*\((.+)$", FSD_TXT, re.M)}
+
+FAM, NCT, RES, MON, ADM = "Người thân", "Người cao tuổi (máy NCT)", "Nhân viên hiện trường", "Nhân viên theo dõi", "Admin"
+SCR_TXT = """
+E01|Hồ sơ NCT & gắn máy|NCT|Máy chưa gắn mở camera quét QR trên máy người thân → POST /device/pair, lưu khóa thiết bị vào bộ nhớ an toàn; nút Đăng nhập cho người thân / nhân viên hiện trường.
+E02|Hồ sơ NCT & gắn máy|NCT|Kiểm tra 4 quyền chữ to (Vị trí, Thông báo, Bluetooth, chạy nền); Xong → khởi động dịch vụ nền và gửi FCM token.
+E03|Sự cố & SOS|NCT|Màn hình chính: nút SOS giữ 3 giây (CFG-12), trạng thái vòng tay, dòng chưa có gói, banner thiếu quyền; GET /device/me định kỳ.
+E04|Sự cố & SOS|NCT|Trạng thái trợ giúp chữ rất to + giọng nói: đang gửi / đã gửi trung tâm / đã báo người thân / người hỗ trợ đang đến; tự về E03 khi sự cố đóng.
+F01|Tài khoản|FAM,RES|Đăng nhập bằng SĐT + mật khẩu (channel APP), chuyển F04 hoặc R01 theo vai trò; dialog Quên mật khẩu với số hỗ trợ CFG-16.
+F02|Tài khoản|FAM|Đăng ký người thân: họ tên, ngày sinh, SĐT, mật khẩu, đồng ý điều khoản; rate limit 5 / IP / giờ; không OTP.
+F03|Tài khoản|FAM,RES|Hồ sơ cá nhân, đổi mật khẩu (bắt buộc khi có mật khẩu tạm), đăng xuất (nhân viên hiện trường tự chuyển Bận).
+F04|Hồ sơ NCT & gắn máy|FAM|Danh sách NCT: tuổi, nhãn gói, máy NCT đã gắn, chấm đỏ khi có sự cố đang mở; nút + thêm NCT.
+F05|Hồ sơ NCT & gắn máy|FAM|Thêm / sửa NCT (họ tên, ngày sinh, giới tính, địa chỉ cứu hộ, SĐT, ghi chú); xóa hồ sơ theo QT-12.
+F06|Hồ sơ NCT & gắn máy|FAM|Trang NCT: thẻ sự cố đang mở, thẻ máy NCT (gắn / gỡ), lưới mục hồ sơ y tế, camera, vòng tay, nhịp tim, gói, lịch sử sự cố.
+F07|Hồ sơ NCT & gắn máy|FAM|Hiện QR gắn máy hạn 5 phút (CFG-01), hỏi pair-status mỗi 2 giây, Tạo mã mới khi hết hạn.
+F08|Hồ sơ y tế|FAM|Danh sách hồ sơ y tế theo loại (bệnh nền, tiền sử, dị ứng, thuốc, khác), mới trước.
+F09|Hồ sơ y tế|FAM|Thêm / sửa / xóa hồ sơ y tế, đính kèm ảnh / PDF ≤ 5 MB lên Cloudinary; nội dung mã hóa AES-256-GCM.
+F10|Camera|FAM|Danh sách camera với trạng thái Đang hoạt động / Mất kết nối / Đã tắt giám sát; nút Xem trực tiếp.
+F11|Camera|FAM|Thêm / sửa camera RTSP (tối đa 4 — CFG-14), công tắc Giám sát; RTSP mã hóa, không trả ra API.
+F12|Camera|FAM|Xem trực tiếp HLS qua MediaMTX, phiên 5 phút (CFG-11), Xem tiếp khi hết hạn.
+F13|Vòng tay & nhịp tim|FAM|Ghép vòng tay bằng QR / mã (Advanced); trạng thái kết nối, đeo, pin; gỡ vòng trả về kho.
+F14|Vòng tay & nhịp tim|FAM|Nhịp tim mới nhất (đỏ khi ngoài ngưỡng CFG-02), biểu đồ 1 giờ / 24 giờ / 7 ngày, số lần ngoài ngưỡng.
+F15|Gói & thanh toán|FAM|Gói hiện tại + số ngày còn lại, so sánh Basic / Advanced, gói đang bán, lịch sử đăng ký kèm cổng / trạng thái đơn.
+F16|Gói & thanh toán|FAM|Đăng ký gói: ngày bắt đầu → kết thúc (cộng dồn QT-04), 2 ô đồng ý, chọn VNPay / MoMo, mở trang thanh toán.
+F17|Gói & thanh toán|FAM|Chờ IPN (hỏi mỗi 2 giây ≤ 60 giây): thành công / thất bại – thử lại / chưa có kết quả.
+F18|Sự cố & SOS|FAM|Lịch sử sự cố theo NCT, khoảng thời gian; nguồn và kết quả từng sự cố.
+F19|Sự cố & SOS|FAM|Chi tiết sự cố: ảnh / clip, vị trí, nhịp tim, dòng thời gian; thẻ phản hồi Tôi tự xử lý được / Cần trung tâm hỗ trợ (QT-17).
+F20|Thông báo|FAM,RES|Danh sách thông báo, đánh dấu đã đọc, chạm mở màn theo loại thông báo.
+R01|Cứu hộ hiện trường|RES|Công tắc Rảnh / Bận (khóa khi có nhiệm vụ đang chạy), thẻ nhiệm vụ đang chạy.
+R02|Cứu hộ hiện trường|RES|Chi tiết nhiệm vụ: địa chỉ + chỉ đường, gọi NCT / nhân viên theo dõi, dị ứng & bệnh nền, nút Bắt đầu xử lý → Hoàn tất.
+R03|Cứu hộ hiện trường|RES|Lịch sử cứu hộ: NCT, ngày, kết quả Hoàn tất / Bị hủy, thời gian xử lý.
+C01|Tài khoản|MON,ADM|Đăng nhập CMS (channel CMS); Admin chuyển sang C02 với tempToken.
+C02|Tài khoản|ADM|Thiết lập TOTP lần đầu (QR + secret) hoặc nhập mã 6 số; sai tính vào khóa tạm CFG-10.
+C03|Tài khoản|MON,ADM|Hồ sơ cá nhân, đổi mật khẩu, đăng xuất trên Web CMS.
+C04|Trung tâm theo dõi|MON|Bảng theo dõi NCT được giao / chưa phân công: nhịp tim, camera, vòng tay, máy NCT, sự cố đang mở; realtime Socket.IO.
+C05|Trung tâm theo dõi|MON|Chi tiết NCT: hồ sơ y tế, lưới camera xem trực tiếp, nhịp tim, sự cố gần đây; Tạo sự cố thủ công.
+C06|Trung tâm theo dõi|MON|Cảnh báo đang mở + thông báo nổi và âm báo lặp toàn CMS; cột phản hồi người thân, nhiệm vụ.
+C07|Trung tâm theo dõi|MON|Xử lý sự cố 3 cột: thông tin, bằng chứng, hành động (Xử lý, Điều nhân viên hiện trường, Gọi xe ngoài, Đóng, Hủy nhiệm vụ).
+C08|Trung tâm theo dõi|MON|Lịch sử sự cố đã đóng: lọc NCT, nguồn, kết quả, thời gian; mở C07 chỉ đọc.
+C09|Quản trị|ADM|Người dùng (người thân): danh sách NCT của họ, khóa / mở khóa / đặt lại mật khẩu (mật khẩu tạm hiện 1 lần).
+C10|Quản trị|ADM|Nhân viên (theo dõi, hiện trường, Admin): thêm, sửa họ tên, khóa / mở khóa, đặt lại mật khẩu; số NCT được giao, Rảnh / Bận.
+C11|Quản trị|ADM|Gói dịch vụ: thêm / sửa tên, loại Basic / Advanced, thời hạn, giá, đang bán.
+C12|Quản trị|ADM|Thiết bị: kho vòng tay (nhập, đánh dấu hỏng, thu hồi), danh sách camera chỉ xem.
+C13|Quản trị|ADM|Phân công NCT: tab Chưa phân công / Đã phân công, giao nhiều NCT cho một nhân viên theo dõi; sự cố mở chuyển theo.
+C14|Quản trị|ADM|Báo cáo thống kê: người dùng, gói đang hiệu lực, doanh thu, sự cố theo nguồn / kết quả, thời gian xử lý; xuất CSV.
+"""
+ACT = dict(FAM=FAM, NCT=NCT, RES=RES, MON=MON, ADM=ADM)
+SCREENS = []
+for line in SCR_TXT.strip().splitlines():
+    code, feat, actors, desc = line.split("|")
+    SCREENS.append(dict(code=code, name=FSD[code][0], feature=feat, roles=[ACT[a] for a in actors.split(",")], description=desc))
+FSD_FR = {c: v[1] for c, v in FSD.items()}
 
 
 def module_of(fr):
-    """FR → module backend (hợp đồng CR-02 §9 / HLD v1.0 §3.1)."""
+    """FR → nhóm service backend (LLD v2.1 §7)."""
     n = int(fr[3:])
-    if n <= 3 or n == 80: return "auth"
-    if n <= 9: return "elders"
-    if n in (11, 12, 13) or 20 <= n <= 24: return "events"
-    if n <= 16: return "cameras"
-    if 30 <= n <= 33 or n == 83: return "billing"
-    if 40 <= n <= 43: return "bands"
-    if 50 <= n <= 56: return "incidents"
-    if 60 <= n <= 63: return "health"
-    if 70 <= n <= 73: return "homecare"
-    return {87: "config", 89: "audit"}.get(n, "admin")
+    return {1: "auth", 2: "auth", 3: "auth", 4: "auth", 5: "auth", 10: "elders", 11: "medicalRecords", 12: "elders, device",
+            13: "cameras", 14: "wearables", 20: "billing", 21: "billing", 22: "billing", 30: "internal, incidents",
+            31: "device, heartRate", 32: "device, incidents", 33: "cameras, notifications", 40: "elders", 41: "cameras",
+            42: "heartRate, medicalRecords", 43: "incidents", 44: "incidents, missions", 45: "incidents", 46: "incidents",
+            50: "missions", 51: "missions", 52: "missions", 53: "missions", 55: "notifications"}.get(n, "admin")
 
 
-# Iteration — GIẢ ĐỊNH (chưa có hạn chót): iter1 nền tảng + tài khoản, iter2 phát hiện & báo động (gói Free),
-# iter3 Premium: thanh toán, vòng tay, trung tâm xử lý sự cố; iter4 sức khỏe, chăm sóc tại nhà, báo cáo.
+# Iteration — GIẢ ĐỊNH (chưa có hạn chót): iter1 nền tảng, tài khoản, hồ sơ NCT, gắn máy; iter2 gói & thanh toán, phân công,
+# camera; iter3 phát hiện & xử lý sự cố, cứu hộ hiện trường; iter4 vòng tay & nhịp tim, thiết bị, thống kê.
 ITER_OF = {}
-for k, codes in {1: "E01 E02 E03 E04 E06 F01 F02 F03 F04 F05 F06 F07 F08 F09 F10 F11 F28 F29 C01 C12",
-                 2: "E05 F12 F13 F14 F15 F16 F17 F18 C08 C14 C16",
-                 3: "E07 F19 F20 F21 F22 C02 C03 C04 C09 C10 C11 C13",
-                 4: "F23 F24 F25 F26 F27 C05 C06 C07 C15"}.items():
+for k, codes in {1: "E01 E02 F01 F02 F03 F04 F05 F06 F07 F08 F09 C01 C02 C03 C09 C10",
+                 2: "F10 F11 F12 F15 F16 F17 C11 C13",
+                 3: "E03 E04 F18 F19 F20 R01 R02 R03 C04 C05 C06 C07 C08",
+                 4: "F13 F14 C12 C14"}.items():
     ITER_OF.update(dict.fromkeys(codes.split(), k))
 
-# Chức năng không UI: code | tên | feature | iteration | FR / NFR | module | mô tả (nguồn: HLD v1.0 §3–6, techstack v1.0)
+# Chức năng không UI: code | tên | feature | iteration | FR / NFR | nhóm service | mô tả (nguồn: HLD / LLD v2.1, RDS §2.4)
 SYS_TXT = """
-SYS-01|Hạ tầng triển khai (Docker Compose, Tailscale Funnel)|Nền tảng|1|NFR-13, NFR-15, NFR-23|deploy|Monorepo và Docker Compose 4 service (backend, mongo replica set rs0, ai, mediamtx) trên PC RTX 5060 Ti; ra Internet duy nhất qua Tailscale Funnel cổng 443 (REST, Socket.IO, CMS, IPN, HLS). Healthcheck mỗi phút, mongodump hằng ngày giữ 7 bản.
-SYS-02|Xác thực, phân quyền & bảo vệ dữ liệu|Nền tảng|1|NFR-15..NFR-20|auth, audit|JWT access 15 phút + refresh token xoay vòng cho người thân và nhân sự CMS (TOTP cả 3 vai trò), khóa thiết bị X-Device-Key cho máy NCT. Guard kiểm vai trò và quan hệ (liên kết, phân công, ca đang mở — CMS-H); mã hóa trường nhạy cảm AES-256-GCM, ghi nhật ký truy cập.
-SYS-03|Bộ chạy job hẹn giờ|Nền tảng|1|NFR-03|jobs|Hẹn giờ bền vững bằng collection jobs quét mỗi 2 giây, nhận việc nguyên tử bằng findOneAndUpdate, chạy bù khi backend khởi động lại. Nền cho 14 loại job: đếm ngược "Tôi ổn", lặp chuông, leo thang ca, hết hạn đơn/gói, báo cáo tuần, PURGE…
-SYS-04|Push FCM & Socket.IO gateway|Nền tảng|1|NFR-01, NFR-02, NFR-12|notifications|Gửi FCM data message (ALARM, NOTI, SYNC, STATUS, LIVE_VIEW…) không chứa dữ liệu sức khỏe. Socket.IO namespace /admin (hàng chờ ca, bảng theo dõi) và /family (tiến trình ca F16); mất socket thì client poll REST.
-SYS-05|Dịch vụ nền Chế độ NCT & hàng đợi offline|Nền tảng|1|FR-09, NFR-09, NFR-13|elders|Foreground service trên máy NCT chạy độc lập với chế độ giao diện: phát hiện ngã điện thoại, giữ BLE vòng tay, đánh giá ngưỡng. Thao tác offline (sự kiện, SOS, lô chỉ số) lưu SQLite mã hóa tối đa 24 giờ, gửi bù kèm clientEventId chống trùng.
-SYS-06|Dịch vụ AI phát hiện ngã bằng camera|Phát hiện sự cố|2|FR-11, NFR-05, NFR-06|ai (Python)|Dịch vụ Python đọc RTSP từng camera ≥ 5 fps, YOLO26-pose + quy tắc tư thế/thời gian (CFG-03, CFG-04). Khi ngã gửi ảnh + clip 10 giây qua API nội bộ; heartbeat để backend biết camera/AI còn sống.
-SYS-07|Phát hiện ngã bằng điện thoại NCT|Phát hiện sự cố|2|FR-12, NFR-07|events|Dịch vụ nền đọc gia tốc kế ~50 Hz: đỉnh gia tốc tổng > CFG-09 rồi gần bất động CFG-10 → sự kiện FALL/PHONE và màn "Tôi ổn". Gộp với ngã camera/vòng tay trong cửa sổ CFG-05.
-SYS-08|Đếm ngược "Tôi ổn" & lặp báo động|Báo động & sự kiện|2|FR-13, FR-21|events, jobs|Sự kiện chờ NCT xác nhận trong CFG-01 giây (job COUNTDOWN_EXPIRE); hết giờ: Free → ALERTING và chuông lặp CFG-02 phút tới mọi người thân tới khi có người xác nhận; Premium → chuyển thành ca sự cố.
-SYS-09|Giám sát camera, AI & xem trực tiếp MediaMTX|Phát hiện sự cố|2|FR-14, FR-15, FR-16, NFR-13|cameras, jobs|Job CAMERA_CHECK / AI_HEARTBEAT_CHECK báo camera mất luồng quá CFG-06; PAUSE_RESUME tự bật lại giám sát. MediaMTX chuyển RTSP → HLS, mỗi phiên xem 5 phút được backend xác thực qua hook /internal/live-auth.
-SYS-10|Thanh toán VNPay / MoMo & xử lý IPN|Gói Premium & thanh toán|3|FR-31, NFR-10, NFR-11|billing|Tạo đơn (giá do server tính), chuyển người dùng sang trang cổng sandbox; chỉ IPN hợp lệ (đúng chữ ký HMAC, đúng số tiền) mới ghi PAID. Xử lý IPN idempotent trong transaction; job PAYMENT_EXPIRE hỏi cổng trước khi đánh dấu EXPIRED, IPN muộn vẫn ghi PAID (lateIpn).
-SYS-11|Kích hoạt, gia hạn & hết hạn Premium|Gói Premium & thanh toán|3|FR-32|billing, jobs|IPN PAID cộng dồn thời hạn gói 1/6/12 tháng; job PREMIUM_REMIND nhắc trước 7 và 1 ngày (CFG-20); PREMIUM_EXPIRE đưa NCT về Free (giữ dữ liệu, gỡ phân công, báo Admin thu hồi vòng tay).
-SYS-12|Firmware vòng tay ElderCare (nRF52840)|Vòng tay & chỉ số|3|FR-40, FR-41, FR-42, NFR-09|firmware/band|Sketch Arduino (lõi Adafruit nRF52, Bluefruit) cho nRF52840 SuperMini + MAX30102 + MPU6050: GATT Heart Rate 0x180D, Pulse Oximeter 0x1822, Battery 0x180F và dịch vụ riêng ElderCare (deviceCode, wornState, fallAlert, activity, config). Mục tiêu pin ≥ 3 ngày.
-SYS-13|Thu chỉ số BLE, ngưỡng cục bộ & cảnh báo vòng tay|Vòng tay & chỉ số|3|FR-41, FR-42, FR-43, NFR-04|bands, jobs|Máy NCT tổng hợp nhịp tim, SpO2, phút vận động theo phút, gửi lô POST /elder/vitals (thêm giá trị mới nhất mỗi 5 giây khi có người xem). Ngưỡng CFG-11..13 đánh giá ngay trên máy NCT; job BAND_CHECK báo mất kết nối/không đeo/pin yếu.
-SYS-14|Leo thang ca sự cố chưa có người nhận|Trung tâm theo dõi & xử lý sự cố|3|FR-55, NFR-03|incidents, jobs|Job CASE_ESCALATE: ca quá CFG-18 = 2 phút chưa nhân viên nào nhận → ESCALATED, đổ chuông lặp tới người thân như Free và báo Admin. Nhân viên nhận ca hoặc người thân xác nhận thì dừng chuông.
-SYS-15|Sinh báo cáo sức khỏe tuần & tự phát hành|Sức khỏe|4|FR-62|health, jobs|Job WEEKLY_REPORT (CFG-30, thứ Hai 07:00) tổng hợp nhịp tim, SpO2, thời gian đeo, phút vận động, sự cố, số lần vượt ngưỡng thành báo cáo DRAFT; quá 72 giờ chưa có nhận xét thì REPORT_AUTOPUBLISH tự phát hành kèm ghi chú.
-SYS-16|Hạn mức lượt chăm sóc & lượt trả phí|Chăm sóc tại nhà|4|FR-73|homecare, billing|Mỗi tháng CFG-27 = 2 lượt miễn phí/NCT; vượt hạn mức trả về VISIT_QUOTA_EXCEEDED kèm giá, người thân thanh toán lượt nháp qua VNPay/MoMo — lượt chỉ được tạo khi PAID. Hủy lượt trả phí → Admin hoàn tiền ngoài hệ thống.
-SYS-17|Xóa dữ liệu hết hạn (PURGE)|Nền tảng|4|FR-07, NFR-20|jobs, files|Job PURGE hằng ngày xóa vĩnh viễn hồ sơ/tài khoản chờ xóa quá CFG-24, ảnh/clip quá CFG-07, nhật ký quá CFG-26. Chỉ số theo phút (CFG-17), mã mời / mã QR gắn máy dùng TTL index.
+SYS-01|Hạ tầng triển khai (Docker Compose, Tailscale Funnel)|Nền tảng|1|NFR-08, NFR-19|deploy|Docker Compose 4 service (backend Express, mongo replica set rs0, ai, mediamtx) trên PC RTX 5060 Ti; Funnel map cổng 3000 và /live, cổng 3001 (/internal) chỉ trong mạng Docker; healthcheck /health, mongodump hằng ngày giữ 7 bản.
+SYS-02|Xác thực, phân quyền & mã hóa trường|Nền tảng|1|FR-02, FR-03, NFR-12, NFR-13|auth, utils/access|Middleware requireUser / requireDevice / requireService, JWT một token (app 30 ngày, CMS 12 giờ) thu hồi bằng tokenVersion; canAccessElder / Incident / Mission (QT-02); AES-256-GCM cho rtspUrl, hồ sơ y tế, totpSecret.
+SYS-03|Lưu media trên Cloudinary|Nền tảng|1|FR-11, FR-30, QT-16|utils/media|Tải tệp hồ sơ y tế và ảnh / clip sự cố chế độ authenticated, URL tải có chữ ký 1 giờ (CFG-15); tải nền 3 lần cho media sự cố.
+SYS-04|Thanh toán VNPay / MoMo & IPN|Gói & thanh toán|2|FR-21, FR-22, NFR-07|billing|Tạo đơn PENDING và payUrl; IPN kiểm chữ ký HMAC, số tiền; Payment PENDING → PAID có điều kiện trong transaction (idempotent), kích hoạt gói cộng dồn QT-04; activePlan() là định nghĩa gói còn hiệu lực duy nhất.
+SYS-05|Xem trực tiếp MediaMTX|Camera|2|FR-41|cameras, internal|Backend khai path cam_<id> qua Control API; token xem 5 phút; MediaMTX hỏi /internal/live-auth ở mỗi yêu cầu HLS.
+SYS-06|Dịch vụ AI phát hiện ngã bằng camera|Sự cố & SOS|3|FR-30, NFR-04, NFR-05|ai (Python), internal|Đọc RTSP từng camera của NCT có gói, YOLO26-pose mỗi 0,2 s, nằm ≥ 0,6 liên tục ≥ 10 s (CFG-07) → POST /internal/detections kèm ảnh + clip 10 s; báo trạng thái camera ONLINE / OFFLINE.
+SYS-07|Tạo / gộp sự cố (incidents.raise)|Sự cố & SOS|3|FR-30, FR-31, FR-32, QT-05, QT-11|incidents|Cửa duy nhất tạo sự cố từ camera, nhịp tim, SOS; unique partial index một sự cố mở / NCT, E11000 → gộp; không có gói: SOS chỉ báo người thân.
+SYS-08|Push FCM & Socket.IO CMS|Thông báo|3|FR-43, FR-55, QT-15|notifications, socket|Một hàm utils/push.js gửi FCM không PII, lưu notifications; Socket.IO namespace /cms phòng user:<id> và monitors, sự kiện incident.new / incident.updated / elder.updated.
+SYS-09|Điều nhân viên hiện trường & nhiệm vụ|Cứu hộ hiện trường|3|FR-44, FR-52, QT-07, QT-08|missions|AVAILABLE → BUSY bằng một lệnh có điều kiện; unique partial index một nhiệm vụ đang chạy / người và / sự cố; COMPLETED đóng sự cố RESCUED; người thân tự xử lý hủy nhiệm vụ.
+SYS-10|Firmware vòng tay ElderCare (nRF52840)|Vòng tay & nhịp tim|4|FR-14, FR-31, NFR-06|firmware/band|Sketch Arduino cho nRF52840 SuperMini + MAX30102: GATT Heart Rate 0x180D, Battery 0x180F, dịch vụ riêng wearableCode, wornState; quảng bá tên EC-<mã vòng>.
+SYS-11|Dịch vụ nền máy NCT & gửi nhịp tim|Vòng tay & nhịp tim|4|FR-31, FR-33, NFR-10|device, heartRate|Foreground service: GET /device/me mỗi 60 s, nối BLE vòng tay, đệm nhịp tim RAM ≤ 360 bản ghi, gửi mỗi 10 s (CFG-04); backend lưu time-series TTL 30 ngày, isAbnormal() → raise(HEART_RATE).
+SYS-12|Giám sát thiết bị mất kết nối (deviceMonitor)|Vòng tay & nhịp tim|4|FR-33, QT-10|jobs, notifications|setInterval 60 s: vòng tay / máy NCT im quá CFG-05 (2 phút) → DEVICE_OFFLINE một lần; pin < CFG-06 → WEARABLE_LOW_BATTERY tối đa 1 lần / ngày.
 """
 
 ITEMS = []
 for s in SCREENS:
     frs = FSD_FR[s["code"]]
-    mods = ", ".join(dict.fromkeys(module_of(f) for f in frs.split(", ")))
+    mods = ", ".join(dict.fromkeys(m for f in frs.split(", ") for m in module_of(f).split(", ")))
     ITEMS.append(dict(code=s["code"], name=s["name"], label=f"{s['code']} {s['name']}", feat=s["feature"],
                       actor=", ".join(s["roles"]), iter=ITER_OF[s["code"]], frs=frs, mod=mods, desc=s["description"]))
 for line in SYS_TXT.strip().splitlines():
     code, name, feat, it, frs, mod, desc = line.split("|")
     ITEMS.append(dict(code=code, name=name, label=f"{code} {name}", feat=feat, actor="Hệ thống",
                       iter=int(it), frs=frs, mod=mod, desc=desc))
-assert len(SCREENS) == 52 and len(ITER_OF) == 52 and len(ITEMS) == 69
-assert len({i["code"] for i in ITEMS}) == 69
+assert len(SCREENS) == 41 and len(ITER_OF) == 41 and len(ITEMS) == 53
+assert len({i["code"] for i in ITEMS}) == 53
 
-# Hạn iteration — GIẢ ĐỊNH (chưa có hạn chót): 3 tuần/iteration, iter3 4 tuần (thanh toán + vòng tay + trung tâm).
-ITER_END = {1: datetime(2026, 12, 24, 17), 2: datetime(2027, 1, 14, 17),
-            3: datetime(2027, 2, 11, 17), 4: datetime(2027, 3, 4, 17)}
-DOC_DONE = datetime(2026, 12, 3, 17)   # bộ tài liệu v1.0 (CR-02) hoàn tất
+# Hạn iteration — GIẢ ĐỊNH (chưa có hạn chót): 3 tuần/iteration.
+ITER_END = {1: datetime(2026, 12, 28, 17), 2: datetime(2027, 1, 18, 17),
+            3: datetime(2027, 2, 15, 17), 4: datetime(2027, 3, 8, 17)}
+DOC_DONE = datetime(2026, 12, 7, 17)   # bộ tài liệu v2.1.1 (CR-03) hoàn tất
 OLD_DONE = datetime(2026, 12, 2, 17)   # mốc các issue của phạm vi cũ
 
-RDS_APP = {"E": "III.1 Chế độ NCT", "F": "III.2 Chế độ người thân", "C": "III.3 Web CMS"}
+RDS_APP = {"E": "III.1 Chế độ NCT", "F": "III.2 Chế độ người thân", "R": "III.3 Chế độ nhân viên hiện trường", "C": "III.4 Web CMS"}
 
 
 def uc_of(frs):
@@ -104,8 +144,8 @@ def rds_ref(it):
 
 
 def notes(it):
-    fsd = "HLD §3–6" if it["code"].startswith("SYS") else f"FSD SCR-{it['code']}"
-    return f"{rds_ref(it)}; SDS II module {it['mod']}; {fsd} ({it['frs']})"
+    fsd = "HLD / LLD v2.1" if it["code"].startswith("SYS") else f"FSD SCR-{it['code']}"
+    return f"{rds_ref(it)}; SDS II nhóm {it['mod']}; {fsd} ({it['frs']})"
 
 
 # ---------------------------------------------------------------- tiện ích định dạng
@@ -224,71 +264,85 @@ def build_tracking():
 # ---------------------------------------------------------------- 2. Issues Report
 REAL_ISSUES = [
     # title, description, state, assignee, milestone, labels, functions, due
-    # Các Change Request của phạm vi cũ giữ lại làm lịch sử (như Record of Changes), đã ghi rõ bị CR-02 thay thế.
+    # Các Change Request của phạm vi cũ giữ lại làm lịch sử (như Record of Changes), đã ghi rõ bị CR sau thay thế.
     ("Q1–Q8: câu hỏi mở của BRD v0.1",
      "BRD v0.1 có 8 câu hỏi mở (loại camera, nền tảng, hình thức báo động, không ai phản hồi, SMS, quy mô, phạm vi). "
-     "Chủ dự án trả lời ngày 02/12/2026 → chốt D-01..D-08; D-01 (camera RTSP), D-02 (lặp 5 phút, không tự gọi 115), D-04 (chỉ Android), "
-     "D-05 (không SMS), D-07 (demo đồ án) vẫn hiệu lực ở v1.0.",
+     "Chủ dự án trả lời ngày 02/12/2026 → chốt D-01..D-08; D-01 (camera RTSP), D-04 (chỉ Android), D-05 (không SMS), D-07 (demo đồ án) "
+     "vẫn hiệu lực ở v2.1.",
      "Closed", "BA", 1, "Issue, 3_Done", "Toàn hệ thống", OLD_DONE),
     ("CR D-09..D-15: đổi phạm vi sau GATE-1 (lịch sử)",
-     "Chủ dự án đổi phạm vi ngày 02/12/2026 (tách 3 app, ghép QR, thiết bị đeo của hãng, đặt lịch khám…); BA cập nhật BRD v0.3, SRS v0.2. "
-     "Toàn bộ các quyết định này đã bị CR-02 (D-19..D-38) thay thế.",
+     "Chủ dự án đổi phạm vi ngày 02/12/2026 (tách 3 app, ghép QR, thiết bị đeo của hãng, đặt lịch khám…). Đã bị CR-02 rồi CR-03 thay thế.",
      "Closed", "BA", 1, "Change Request, 3_Done", "Toàn hệ thống", OLD_DONE),
     ("CR T-07: Bỏ OTP ở bản demo",
-     "Chủ dự án chốt bỏ OTP (techstack T-07, vẫn hiệu lực ở v1.0): đăng ký chỉ SĐT + mật khẩu, quên mật khẩu do Admin đặt lại (FR-03). "
-     "Rủi ro RT-09 (không xác thực quyền sở hữu SĐT) được chấp nhận cho demo.",
-     "Closed", "BA", 1, "Change Request, 3_Done", "F02 Đăng ký, F01 Đăng nhập, C08 Người dùng & hồ sơ NCT", OLD_DONE),
+     "Bỏ OTP (vẫn hiệu lực ở v2.1, D-47): đăng ký chỉ SĐT + mật khẩu, quên mật khẩu gọi số hỗ trợ để Admin đặt lại (FR-04, CFG-16). "
+     "Rủi ro RT-09 được chấp nhận cho demo; Admin dùng TOTP (FR-03).",
+     "Closed", "BA", 1, "Change Request, 3_Done", "F02 Đăng ký, F01 Đăng nhập, C09 Người dùng", OLD_DONE),
     ("CR-01 (D-16..D-18): Gộp actor 13 → 10",
-     "Chủ dự án chốt ngày 03/12/2026: mọi người thân ngang quyền (D-16 — vẫn hiệu lực ở v1.0); D-17, D-18 về vai trò bác sĩ/quản trị "
-     "đã bị CR-02 thay thế (CMS 3 vai trò Admin, Nhân viên theo dõi, Chuyên viên y tế). Đóng cùng CR-02.",
-     "Closed", "BA", 1, "Change Request, 3_Done", "F10 Người thân của NCT, F28 Cài đặt NCT", datetime(2026, 12, 3, 12)),
+     "Chủ dự án chốt ngày 03/12/2026. Các vai trò bác sĩ / quản trị đã bị CR-02 rồi CR-03 thay thế (CMS 2 vai trò Admin, Nhân viên theo dõi).",
+     "Closed", "BA", 1, "Change Request, 3_Done", "Toàn hệ thống", datetime(2026, 12, 3, 12)),
     ("CR-02 (D-19..D-38): Đổi phạm vi theo góp ý giáo viên hướng dẫn",
-     "Bỏ bác sĩ, cơ sở y tế, đặt lịch khám, bệnh án, nhắc thuốc; một app Android 2 chế độ (Chế độ NCT không đăng nhập / Chế độ người thân); "
-     "gói Free (ngã qua điện thoại + camera + SOS, chuông lặp tới người thân, thống kê sự cố) và Premium (vòng tay nRF52840, trung tâm theo dõi "
-     "nhận & xử lý ca sự cố, điều đội hiện trường, hồ sơ sức khỏe, báo cáo tuần, chăm sóc tại nhà) mua qua VNPay/MoMo; Web CMS 3 vai trò. "
-     "Đã viết lại BRD, SRS, FSD, HLD, LLD, api-spec, design v1.0 và bộ SWP391 (RDS v2.0); chờ duyệt GATE-CR-2.",
-     "Open", "BA", 1, "Change Request, 2_Doing", "Toàn hệ thống (54 UC, 52 màn hình, 35 collection)", DOC_DONE),
+     "Gói Free / Premium, ngã qua điện thoại, \"Tôi ổn\", hồ sơ sức khỏe, báo cáo tuần, chăm sóc tại nhà, Web CMS 3 vai trò; viết lại bộ tài liệu "
+     "v1.0 (RDS v2.0). Đã bị CR-03 thay thế (bản lưu ở docs/_archive/cr02/).",
+     "Closed", "BA", 1, "Change Request, 3_Done", "Toàn hệ thống", datetime(2026, 12, 6, 12)),
+    ("CR T-02: Backend Express 5 + JavaScript chia lớp thay NestJS 11 + TypeScript",
+     "Chủ dự án đổi ngày 05/12/2026 để nhóm tự giải thích code trước hội đồng (ADR-19): routes → middlewares → controllers → services → models, "
+     "Swagger tự sinh ở /api/docs. Rủi ro RT-18 (không kiểu tĩnh) giảm bằng utils/enums.js, Mongoose enum, express-validator.",
+     "Closed", "SA", 1, "Change Request, 3_Done", "SYS-01 Hạ tầng triển khai, SYS-02 Xác thực, phân quyền & mã hóa trường", datetime(2026, 12, 5, 17)),
+    ("CR-03 (D-39..D-55): Đồng bộ phạm vi theo RDS Google Docs của nhóm",
+     "12 actor (thêm Response Staff dùng app, Guest, Cloudinary, IP Camera, FCM); app Android 3 chế độ, CMS 2 vai trò; gói Basic / Advanced đều trả phí; "
+     "không OTP, Admin TOTP; bỏ \"Tôi ổn\", ngã qua điện thoại, báo cáo tuần, chăm sóc tại nhà, trực / leo thang; swimlane Incident Handling mới "
+     "(người thân phản hồi, nhiệm vụ ASSIGNED → HANDLING → COMPLETED). Đã viết lại BRD, SRS (35 FR), FSD (41 màn), HLD, LLD (14 collection), "
+     "api-spec (81 endpoint), design v2.1.1 và bộ SWP391 (RDS v2.1, SDS v2.1, Final Release v2.1); chờ duyệt GATE-CR-2.",
+     "Open", "BA", 1, "Change Request, 2_Doing", "Toàn hệ thống (35 UC, 41 màn hình, 14 collection)", DOC_DONE),
+    ("Chốt 4 điểm treo của tài liệu v2.1",
+     "IncidentSummary thêm startedAt, familyRespondedAt (F19); Subscription thêm payment {provider, status} (F15); C07 cho Đóng — không cần xử lý "
+     "cả ở NEW (khớp FR-44); thêm CFG-16 SĐT hỗ trợ là hằng số trong app / CMS. Tài liệu lên v2.1.1.",
+     "Closed", "SA", 1, "Issue, 3_Done", "F15 Gói dịch vụ, F19 Chi tiết sự cố & phản hồi, C07 Xử lý sự cố, F01 Đăng nhập", DOC_DONE),
     ("OQ-01: Kênh gửi OTP",
      "Câu hỏi mở trong SRS v0.1, chuyển SA chốt. Đã đóng: bỏ OTP ở bản demo (T-07).",
      "Closed", "SA", 1, "Issue, 3_Done", "F02 Đăng ký, F01 Đăng nhập", OLD_DONE),
     ("OQ-02: Máy xử lý AI đặt ở đâu",
      "Câu hỏi mở trong SRS v0.1, chuyển SA chốt. Đã đóng: toàn bộ hệ thống chạy trên PC RTX 5060 Ti cùng mạng LAN với camera (T-06).",
      "Closed", "SA", 1, "Issue, 3_Done", "SYS-06 Dịch vụ AI phát hiện ngã bằng camera", OLD_DONE),
-    ("Xác nhận các dòng techstack ⏳ của CR-02 (T-10, T-11, gói Flutter mới)",
-     "Socket.IO, VNPay/MoMo sandbox, sensors_plus, sqflite_sqlcipher, socket_io_client, linh kiện vòng tay… đang chờ chủ dự án xác nhận cùng GATE-CR-2.",
-     "Open", "SA", 1, "Issue, 1_To Do", "SYS-04 Push FCM & Socket.IO gateway, SYS-10 Thanh toán VNPay / MoMo & xử lý IPN", ITER_END[1]),
+    ("Xác nhận các dòng techstack ⏳ của CR-03 (T-12 Cloudinary, T-13 FCM, TOTP, Socket.IO, gói Flutter)",
+     "Cloudinary (media authenticated), FCM qua một hàm utils/push.js, otplib + qrcode, Socket.IO /cms, multer, hls.js, bỏ MPU6050 khỏi vòng tay… "
+     "đang chờ chủ dự án xác nhận cùng GATE-CR-2.",
+     "Open", "SA", 1, "Issue, 1_To Do", "SYS-03 Lưu media trên Cloudinary, SYS-08 Push FCM & Socket.IO CMS", ITER_END[1]),
     ("Mua linh kiện & lắp thử vòng tay ElderCare",
-     "nRF52840 SuperMini + MAX30102 + MPU6050 (GY-521) + pin LiPo 502030 có PCM (xem vong-tay-linh-kien.html). Cần có ≥ 2 vòng (NFR-22) "
+     "nRF52840 SuperMini + MAX30102 + pin LiPo 502030 có PCM (xem vong-tay-linh-kien.html; không cần MPU6050 từ CR-03). Cần ≥ 2 vòng "
      "trước khi code ghép BLE và firmware.",
-     "Open", "Dev", 3, "Task, 1_To Do", "SYS-12 Firmware vòng tay ElderCare (nRF52840), E07 Kết nối vòng tay", ITER_END[2]),
+     "Open", "Dev", 4, "Task, 1_To Do", "SYS-10 Firmware vòng tay ElderCare (nRF52840), F13 Vòng tay", ITER_END[3]),
     ("RT-13: Thời lượng pin vòng tay chỉ là ước lượng",
-     "NFR-09 yêu cầu ≥ 3 ngày/lần sạc; bản clone SuperMini có thể tốn ~1 mA khi chờ. Đo dòng thật khi có hàng; tắt gyro MPU6050, "
-     "giảm tần suất đo khi NCT nằm yên; báo pin yếu theo CFG-16.",
-     "Open", "Dev", 3, "Issue, 1_To Do", "SYS-12 Firmware vòng tay ElderCare (nRF52840)", ITER_END[3]),
+     "Ước lượng 3–5 ngày với 250 mAh; bản clone SuperMini có thể tốn ~1 mA khi chờ. Đo dòng thật khi có hàng; báo pin yếu theo CFG-06.",
+     "Open", "Dev", 4, "Issue, 1_To Do", "SYS-10 Firmware vòng tay ElderCare (nRF52840)", ITER_END[4]),
     ("RT-16: Đăng ký tài khoản merchant sandbox VNPay và MoMo",
-     "Cần tài khoản test của 2 cổng và khai IPN URL cố định https://<<tên-máy>>.<<tailnet>>.ts.net/api/v1/payments/... trước khi demo thanh toán; "
+     "Cần tài khoản test của 2 cổng và IPN URL cố định https://<<tên-máy>>.<<tailnet>>.ts.net/api/v1/payments/... trước khi demo thanh toán; "
      "kèm công cụ giả IPN ký bằng secret test cho kiểm thử tự động.",
-     "Open", "Dev", 3, "Task, 1_To Do", "SYS-10 Thanh toán VNPay / MoMo & xử lý IPN, F20 Thanh toán", ITER_END[2]),
-    ("RT-12: Cảm biến và BLE trong isolate của foreground service",
-     "Android 14+ bắt buộc khai foregroundServiceType; sensors_plus / flutter_blue_plus có thể dừng khi tắt màn hình. Spike trên máy thật đầu iteration; "
-     "dự phòng viết phần cảm biến + BLE bằng Kotlin native.",
-     "Open", "Dev", 1, "Issue, 1_To Do", "SYS-05 Dịch vụ nền Chế độ NCT & hàng đợi offline, SYS-07 Phát hiện ngã bằng điện thoại NCT", ITER_END[1]),
+     "Open", "Dev", 2, "Task, 1_To Do", "SYS-04 Thanh toán VNPay / MoMo & IPN, F16 Đăng ký gói", ITER_END[1]),
+    ("RT-10, RT-11: Cloudinary là bên thứ ba, hạn mức gói miễn phí",
+     "Ảnh trong nhà và tệp y tế rời PC; dùng chế độ authenticated + URL có chữ ký 1 giờ, nêu trong điều khoản; clip 10 s nén H.264 để ở dưới "
+     "25 credit/tháng. Tạo tài khoản Cloudinary riêng cho dự án.",
+     "Open", "SA", 1, "Issue, 1_To Do", "SYS-03 Lưu media trên Cloudinary, F09 Thêm / sửa hồ sơ y tế", ITER_END[1]),
+    ("RT-12: BLE trong foreground service trên Android 14+",
+     "Android 14+ bắt buộc foregroundServiceType=connectedDevice; flutter_blue_plus có thể dừng khi tắt màn hình. Spike trên máy thật đầu iter4; "
+     "dự phòng phần BLE bằng Kotlin native.",
+     "Open", "Dev", 4, "Issue, 1_To Do", "SYS-11 Dịch vụ nền máy NCT & gửi nhịp tim", ITER_END[3]),
     ("RT-01: Giấy phép AGPL-3.0 của YOLO26",
      "Thương mại hóa phải mở mã nguồn hoặc mua giấy phép. Đồ án phi thương mại → chấp nhận; nếu thương mại chuyển MediaPipe/RTMPose.",
-     "Open", "SA", 2, "Issue, 1_To Do", "SYS-06 Dịch vụ AI phát hiện ngã bằng camera", ITER_END[2]),
+     "Open", "SA", 3, "Issue, 1_To Do", "SYS-06 Dịch vụ AI phát hiện ngã bằng camera", ITER_END[3]),
     ("RT-02: Kiểm tra giấy phép flutter_blue_plus khi scaffold",
      "Các bản gần đây đổi điều khoản cho tổ chức thương mại. Kiểm tra khi dựng mã nguồn; dự phòng flutter_reactive_ble.",
-     "Open", "Dev", 1, "Issue, 1_To Do", "E07 Kết nối vòng tay, SYS-13 Thu chỉ số BLE, ngưỡng cục bộ & cảnh báo vòng tay", ITER_END[1]),
+     "Open", "Dev", 1, "Issue, 1_To Do", "SYS-11 Dịch vụ nền máy NCT & gửi nhịp tim", ITER_END[1]),
     ("RT-07: GPU trong Docker trên Windows (WSL2) có thể lỗi driver",
      "Dịch vụ AI có thể không chạy được trong container. Chốt driver NVIDIA + CUDA 12.8 khi scaffold; dự phòng chạy ai/ bằng venv trên Windows.",
      "Open", "Dev", 1, "Issue, 1_To Do", "SYS-01 Hạ tầng triển khai (Docker Compose, Tailscale Funnel), SYS-06 Dịch vụ AI phát hiện ngã bằng camera", ITER_END[1]),
     ("RT-08: Hãng điện thoại chặn chạy nền và thông báo",
-     "Có thể không đổ chuông báo động, mất phát hiện ngã điện thoại, mất dữ liệu vòng tay. Giảm thiểu: màn kiểm tra quyền (FR-08), "
-     "foreground service; thử trên Samsung/Xiaomi/Oppo/Vivo (NFR-22).",
-     "Open", "Dev", 1, "Issue, 1_To Do", "E03 Kiểm tra quyền trên máy NCT, F04 Kiểm tra sẵn sàng", ITER_END[1]),
+     "Có thể mất dữ liệu vòng tay, không nhận push sự cố / nhiệm vụ. Giảm thiểu: màn Kiểm tra quyền (E02), foreground service, kênh thông báo "
+     "ưu tiên cao; thử trên Samsung / Xiaomi / Oppo / Vivo.",
+     "Open", "Dev", 1, "Issue, 1_To Do", "E02 Kiểm tra quyền, SYS-11 Dịch vụ nền máy NCT & gửi nhịp tim", ITER_END[1]),
     ("Dựng scaffold mã nguồn trước GATE-3",
-     "Sau khi duyệt GATE-CR-2: dựng khung backend (15 module), ai, 1 app Flutter apps/mobile (2 chế độ), Web CMS, firmware/band, deploy; "
-     "sau đó trình GATE-3 (đóng băng thiết kế).",
+     "Sau khi duyệt GATE-CR-2: dựng khung backend Express chia lớp (12 nhóm service, 14 model), ai, 1 app Flutter apps/mobile (3 chế độ), Web CMS, "
+     "firmware/band, deploy; sau đó trình GATE-3 (đóng băng thiết kế).",
      "Open", "Dev", 1, "Task, 1_To Do", "SYS-01 Hạ tầng triển khai (Docker Compose, Tailscale Funnel)", ITER_END[1]),
 ]
 
@@ -309,7 +363,7 @@ def build_issues(rows):
              f"Viết đặc tả yêu cầu chi tiết (use case, business rules, mô tả {kind}) cho {it['label']} — {rds_ref(it)}",
              "Closed", "BA", DOC_DONE, ms, "Task, 3_Done"),
             (f"Write SDS for {it['label']}",
-             f"Viết thiết kế chi tiết (class diagram, class specifications, sequence diagram, truy vấn MongoDB) cho {it['label']} — SDS II module {it['mod']}",
+             f"Viết thiết kế chi tiết (class diagram, class specifications, sequence diagram, truy vấn MongoDB) cho {it['label']} — SDS II nhóm {it['mod']}",
              "Closed", "SA", DOC_DONE, ms, "Task, 3_Done"),
             (f"Write Code for {it['label']}", f"Code & unit test cho {kind} {it['label']}",
              "Open", "Dev", due, ms, "Task, 1_To Do"),
@@ -427,6 +481,37 @@ def build_ai(n_items, n_issues):
          "docs/swp391/out/ElderCare1_Project_Tracking.xlsx\ndocs/swp391/out/ElderCare4_Issues_Report.xlsx\ndocs/swp391/out/ElderCare0_AI_Usage_Report.xlsx",
          f"{n_items} hạng mục, {n_issues} issue", 4,
          "Hạn iteration là giả định (chưa có hạn chót); nhóm cần điều chỉnh theo lịch học kỳ"),
+        ("Design", "Đổi backend sang Express 5 + JavaScript chia lớp (CR T-02)",
+         "Cập nhật techstack v1.1, HLD v1.1 (ADR-19, Guard → middleware), LLD v1.1 (cây thư mục, 6 quy tắc gọi nhau, middleware), api-spec v1.1 (Swagger tự sinh), architecture.html",
+         "Chủ dự án chọn Express để nhóm tự giải thích code trước hội đồng; giữ nguyên data model, API, sequence",
+         "docs/sa/techstack.md\ndocs/sa/HLD.md\ndocs/sa/LLD.md\nPROJECT_STATE.md (05/12)\n" + E, "1 ADR mới, 4 tài liệu SA", 4,
+         "Không có kiểu tĩnh (RT-18) → phải dựa vào enums dùng chung và validate đầu vào"),
+        ("Requirement", "Áp dụng CR-03 theo RDS Google Docs của nhóm: viết lại toàn bộ tài liệu đặc tả lên v2.0 / v2.1 / v2.1.1",
+         "Viết lại BRD (BR-01..28), SRS (35 FR, CFG-01..16, QT-01..17), FSD (41 màn E01–E04 / F01–F20 / R01–R03 / C01–C14), design.md, techstack "
+         "(T-12 Cloudinary, T-13 FCM), HLD (ADR-20..27), LLD (14 collection, E-1..E-8), api-spec (81 endpoint), function-map, architecture; "
+         "bổ sung swimlane Incident Handling (người thân phản hồi, nhiệm vụ 3 bước) và chốt 4 điểm treo",
+         "Chủ dự án chốt D-39..D-55 qua nhiều đợt hỏi đáp; đối chiếu chéo mã lỗi, endpoint, loại thông báo giữa SRS / FSD / LLD / api-spec; "
+         "bản CR-02 lưu ở docs/_archive/cr02/; chờ duyệt GATE-CR-2",
+         "docs/ba/SRS.md\ndocs/ba/FSD.md\ndocs/sa/LLD.md\ndocs/sa/api-spec.md\nPROJECT_STATE.md (CR-03)\n" + E,
+         "17 quyết định, 35 FR, 41 màn hình, 14 collection, 81 endpoint", 4,
+         "Đổi phạm vi lần thứ ba; AI tự chọn nhiều chi tiết (unique partial index thay khóa, tính khi đọc thay job) → chủ dự án cần đọc ghi chú v2.x trước khi duyệt"),
+        ("Reporting", "RDS v2.1 theo CR-03 (ghép từng phần vào bản Google Docs của nhóm)",
+         "Viết lại §1.4.2 UC descriptions, §2.1 screen flow (6 hình), §2.2–2.4 mô tả màn / phân quyền / chức năng nền, §3.1–3.2 DB + package, "
+         "phần II (35 UC, 42 BR), phần III (41 màn kèm mockup v2.1), phần IV phụ lục; giữ phần nhóm đã sửa tay",
+         "Mỗi phần ghép bằng script splice riêng, giữ bản trước khi sửa; render PDF kiểm tra bảng / hình; chủ dự án tự tải lên Drive",
+         "docs/swp391/out/ElderCare2_RDS_Document.docx (+ .pdf)\ndocs/swp391/build/splice_rds_cr03_*.py",
+         "RDS 148 trang, 41 mockup, 6 screen flow, 3 ERD", 4,
+         "Ghép XML trực tiếp vào docx dễ vỡ định dạng → phải mở PDF soát từng phần"),
+        ("Reporting", "SDS v2.1, Final Release v2.1 và 3 file Excel theo CR-03",
+         f"SDS: Code Packages + Database Design dùng lại dữ liệu RDS; Code Designs 12 nhóm service + dịch vụ AI (class diagram, đặc tả, 24 sequence, "
+         f"truy vấn Mongoose). Final Release: bàn giao, cài đặt (Express, Cloudinary, FCM, cổng 3000/3001), 10 quy trình sử dụng có mockup. "
+         f"Project Tracking {n_items} hạng mục (41 màn + 12 chức năng nền), Issues Report {n_issues} issue",
+         "Đối chiếu từng lớp / hàm / mã lỗi với LLD và api-spec v2.1.1; soát mã màn với FSD; render hình và PDF kiểm tra; grep đầu ra không còn "
+         "nội dung CR-02 ngoài lịch sử",
+         "docs/swp391/out/ElderCare3_SDS_Document.docx\ndocs/swp391/out/ElderCare5_Final_Release_Document.docx\ndocs/swp391/out/ElderCare1_Project_Tracking.xlsx\n"
+         "docs/swp391/out/ElderCare4_Issues_Report.xlsx",
+         "SDS 68 trang, Final Release 28 trang", 4,
+         "SDS mô tả code chưa có → phải cập nhật khi code lệch thiết kế; hạn iteration vẫn là giả định"),
     ]
 
     wb = openpyxl.load_workbook(TPL + "/Template0_AI_Usage_Report.xlsx")

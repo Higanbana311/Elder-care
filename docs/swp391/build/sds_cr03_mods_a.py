@@ -139,7 +139,7 @@ AUTH = dict(
           ("m", "S", "M", "updateOne($inc failedLogins)"), ("r", "S", "C", "AUTH_TOTP_INVALID"), ("r", "C", "U", "401"),
           ("else", "đúng"),
           ("m", "S", "M", "updateOne({ totpEnabled: true, failedLogins: 0 })"),
-          ("r", "S", "C", "{ token (12 giờ), me }"), ("r", "C", "U", "200 → C08 Tổng quan"), ("end",)]),
+          ("r", "S", "C", "{ token (12 giờ), me }"), ("r", "C", "U", "200 → C09 Người dùng"), ("end",)]),
     ],
     queries=[
         ("Tìm tài khoản khi đăng nhập (index unique phone)", "const user = await User.findOne({ phone: normalizePhone(phone) });"),
@@ -521,7 +521,7 @@ CAMERAS = dict(
            ("CamerasService", "NotificationsService", "dep", "bt", dict(oa=40))],
     seqs=[
         ("Thêm camera (FR-13)",
-         "Người thân thêm camera ở F10. Backend không thử kết nối khi lưu; dịch vụ AI lấy danh sách camera mỗi 60 s và báo ONLINE / "
+         "Người thân thêm camera ở F11. Backend không thử kết nối khi lưu; dịch vụ AI lấy danh sách camera mỗi 60 s và báo ONLINE / "
          "OFFLINE. Path MediaMTX được khai ngay để xem trực tiếp được khi camera lên.",
          [("U", "Người thân", True), ("C", "CamerasController", False), ("S", "CamerasService", False), ("K", "Camera", False),
           ("X", "MediamtxUtil", False), ("MM", "MediaMTX", False)],
@@ -536,7 +536,7 @@ CAMERAS = dict(
           ("r", "MM", "X", "200 (lỗi chỉ ghi log)"),
           ("r", "S", "C", "Camera (không có rtspUrl)"), ("r", "C", "U", "201 → F10"), ("end",)]),
         ("Xem trực tiếp camera (FR-41)",
-         "Người thân (F11) hoặc nhân viên theo dõi (C07) xin token xem 5 phút; app / CMS mở luồng HLS từ MediaMTX. MediaMTX hỏi "
+         "Người thân (F12) hoặc nhân viên theo dõi (C05, C07) xin token xem 5 phút; app / CMS mở luồng HLS từ MediaMTX. MediaMTX hỏi "
          "backend /internal/live-auth ở mỗi yêu cầu, nên hết CFG-11 là luồng dừng.",
          [("U", "Người xem", True), ("C", "CamerasController", False), ("S", "CamerasService", False), ("K", "Camera", False),
           ("MM", "MediaMTX", False), ("IC", "InternalController", False)],
