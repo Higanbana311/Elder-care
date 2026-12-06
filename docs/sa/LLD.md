@@ -3,6 +3,8 @@
 | Phiên bản | v2.1 | Ngày | 2026-12-06 | Trạng thái | DONE — chờ duyệt CR-03 |
 |-----------|------|------|------------|-----------|------------------------|
 
+> **v2.1.1 (2026-12-07 — chốt 4 điểm treo):** *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (dòng thời gian F19); *Subscription* thêm `payment: {provider, status}` (lịch sử đăng ký F15); C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44); thêm **CFG-16** SĐT hỗ trợ (hằng số trong app / CMS, số mẫu `1900 0000`).
+>
 > **v2.1 (2026-12-06 — swimlane "Incident Handling" mới):** người thân phản hồi sự cố (`familyResponse`, kết quả
 > `FAMILY_HANDLED`, endpoint #81), nhiệm vụ `ASSIGNED → HANDLING → COMPLETED`, bỏ push `INCIDENT_EXTERNAL`,
 > `INCIDENT_NEW` gửi thêm người thân khi tạo sự cố.
@@ -278,7 +280,7 @@ Chỉ mục: `{userId:1, createdAt:-1}`.
 src/
   app.js                 # tạo express app, gắn middleware chung, routes, error handler
   server.js              # kết nối Mongo, http server, socket, deviceMonitor, lắng nghe cổng
-  config/  env.js · db.js · constants.js (CFG-01..15) · swagger.js
+  config/  env.js · db.js · constants.js (CFG-01..15; CFG-16 chỉ ở app / CMS) · swagger.js
   routes/  auth · me · elders · medicalRecords · cameras · wearables · heartRate · billing · payments
            incidents · missions · monitor · notifications · device · admin · internal   (.routes.js)
   middlewares/  auth.js (requireUser, requireDevice, requireService) · validate.js · upload.js (multer) · error.js
@@ -332,7 +334,7 @@ async function canAccessMission(user, missionId) { ... }    // RESPONDER: respon
 | `cameras` | `list`, `create`, `update`, `remove`, `startLive`, `listForAi`, `setStatus`, `syncLivePaths` | `create/update/remove` gọi `utils/mediamtx.js` (§2.4) |
 | `wearables` | `pair`, `unpair`, `adminList`, `adminCreate`, `adminUpdate` | `pair`: `findOneAndUpdate({code, status:'IN_STOCK'}, {status:'ASSIGNED', elderId})` |
 | `heartRate` | `ingest`, `series`, `latest`, `isAbnormal` | `isAbnormal` là **hàm thuần**, có `heartRate.test.js` |
-| `billing` | `listPackages`, `listSubscriptions`, `subscribe`, `getPayment`, `handleVnpayIpn`, `handleMomoIpn`, `activePlan`, admin CRUD gói | `activePlan(elderId)` dùng chung toàn hệ thống (§3) |
+| `billing` | `listPackages`, `listSubscriptions` (ghép `payments` lấy `provider`, `status`), `subscribe`, `getPayment`, `handleVnpayIpn`, `handleMomoIpn`, `activePlan`, admin CRUD gói | `activePlan(elderId)` dùng chung toàn hệ thống (§3) |
 | `incidents` | `raise`, `list`, `get`, `createManual`, `start`, `recordExternal`, `close`, `reassign`, `familyRespond` | `raise` là **cửa duy nhất** tạo / gộp sự cố (§4.2) |
 | `missions` | `dispatch`, `cancel`, `updateStatus`, `listForResponder`, `get`, `setAvailability`, `listAvailable` | §4.4 |
 | `notifications` | `notify(userIds, type, refId)`, `notifyDevice(elder, type, refId)`, `list`, `markRead` | Lưu bản ghi → `push.send` |

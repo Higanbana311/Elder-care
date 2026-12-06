@@ -6,6 +6,8 @@
 Căn cứ: [SRS v2.0](../ba/SRS.md) · [techstack v2.0](techstack.md). Chi tiết dữ liệu / API ở [LLD v2.0](LLD.md),
 [api-spec v2.0](api-spec.md). Sơ đồ trực quan: [architecture.html](architecture.html).
 
+> **v2.1.1 (2026-12-07 — chốt 4 điểm treo):** *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (dòng thời gian F19); *Subscription* thêm `payment: {provider, status}` (lịch sử đăng ký F15); C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44); thêm **CFG-16** SĐT hỗ trợ (hằng số trong app / CMS, số mẫu `1900 0000`).
+>
 > **v2.1 (2026-12-06 — swimlane "Incident Handling" mới):** người thân phản hồi sự cố (`familyResponse`, kết quả
 > `FAMILY_HANDLED`, endpoint #81), nhiệm vụ `ASSIGNED → HANDLING → COMPLETED`, bỏ push `INCIDENT_EXTERNAL`,
 > `INCIDENT_NEW` gửi thêm người thân khi tạo sự cố.
@@ -256,7 +258,7 @@ now − CFG-05` và `offlineNotified=false` → push `DEVICE_OFFLINE` người t
 - Healthcheck `GET /health` (backend + Mongo) cho Docker.
 
 ### 7.4 Cấu hình
-- Hằng số nghiệp vụ CFG-01..15 trong `config/constants.js` (không có màn cấu hình — D-41); bí mật trong `.env`.
+- Hằng số nghiệp vụ CFG-01..15 trong `config/constants.js` (CFG-16 SĐT hỗ trợ là hằng số của app / CMS) (không có màn cấu hình — D-41); bí mật trong `.env`.
 
 ## 8. Quyết định kiến trúc (ADR ngắn)
 

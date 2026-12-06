@@ -3,6 +3,8 @@
 | Phiên bản | v2.1 | Ngày | 2026-12-06 | Trạng thái | DONE — chờ duyệt CR-03 |
 |-----------|------|------|------------|-----------|------------------------|
 
+**v2.1.1 (2026-12-07):** *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (dòng thời gian F19); *Subscription* thêm `payment: {provider, status}` (lịch sử đăng ký F15); C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44); thêm **CFG-16** SĐT hỗ trợ (hằng số trong app / CMS, số mẫu `1900 0000`).
+
 **v2.1 (2026-12-06 — swimlane "Incident Handling" mới, BP 1.2.2):** người thân nhận thông báo sự cố và chọn **"Tôi tự xử lý được"**
 (đóng sự cố `FAMILY_HANDLED`, hủy nhiệm vụ nếu có) hoặc **"Cần trung tâm hỗ trợ"**; nhiệm vụ cứu hộ rút còn 3 bước
 `ASSIGNED → HANDLING → COMPLETED`; gọi xe ngoài chỉ gửi thông báo hoàn tất (`INCIDENT_CLOSED`) — D-53..D-55.
@@ -263,6 +265,7 @@ C07 Xử lý sự cố
 │ Bệnh nền: THA    │ │        video HLS             │    │ [Điều NV hiện trường]        │
 │ Dị ứng: penicillin│ └──────────────────────────────┘    │ [Ghi nhận gọi xe bên ngoài]  │
 │ Thuốc: amlodipin │ Nhịp tim quanh thời điểm (nếu có)   │ [Đóng — không cần xử lý]     │
+│                  │                                    │ (khi NEW: [Xử lý] [Đóng…])    │
 │                  │                                    │ LỊCH SỬ THAO TÁC              │
 │                  │                                    │ 09:12 AI phát hiện ngã        │
 │                  │                                    │ 09:13 Mai bắt đầu xử lý       │

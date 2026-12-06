@@ -3,6 +3,8 @@
 | Phiên bản | v2.1 | Ngày | 2026-12-06 | Trạng thái | DONE — chờ duyệt CR-03 |
 |-----------|------|------|------------|-----------|------------------------|
 
+> **v2.1.1 (2026-12-07 — chốt 4 điểm treo):** *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (dòng thời gian F19); *Subscription* thêm `payment: {provider, status}` (lịch sử đăng ký F15); C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44); thêm **CFG-16** SĐT hỗ trợ (hằng số trong app / CMS, số mẫu `1900 0000`).
+>
 > **v2.1 (2026-12-06 — swimlane "Incident Handling" mới):** người thân phản hồi sự cố (`familyResponse`, kết quả
 > `FAMILY_HANDLED`, endpoint #81), nhiệm vụ `ASSIGNED → HANDLING → COMPLETED`, bỏ push `INCIDENT_EXTERNAL`,
 > `INCIDENT_NEW` gửi thêm người thân khi tạo sự cố.
@@ -57,9 +59,9 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 | *Camera* | `id, elderId, name, roomLocation, enabled, state: "ONLINE"\|"OFFLINE"\|"DISABLED", lastSeenAt` (không có `rtspUrl`) |
 | *Wearable* | `id, code, model, status, battery, worn, lastSeenAt, state: "ONLINE"\|"OFFLINE"\|"NEVER"` |
 | *Package* | `id, name, tier, durationDays, price, description, active` |
-| *Subscription* | `id, elderId, packageId, packageName, tier, durationDays, amount, status, startDate, endDate, createdAt` |
+| *Subscription* | `id, elderId, packageId, packageName, tier, durationDays, amount, status, startDate, endDate, createdAt, payment: {provider, status}` (`payment.status` như *Payment*, gồm `EXPIRED`) |
 | *Payment* | `id, subscriptionId, provider, orderId, amount, status: "PENDING"\|"PAID"\|"FAILED"\|"EXPIRED", paidAt` |
-| *IncidentSummary* | `id, elderId, elderName, source, sources: [source], status, result, familyResponse, handledBy: {id, fullName}\|null, createdAt, closedAt` |
+| *IncidentSummary* | `id, elderId, elderName, source, sources: [source], status, result, familyResponse, handledBy: {id, fullName}\|null, familyRespondedAt, createdAt, startedAt, closedAt` |
 | *Incident* | *IncidentSummary* + `elder: {id, fullName, age, address, phone}`, `location`, `heartRateSeries`, `externalCall`, `media: [{id, type, status, url\|null}]`, `missions: [Mission]`, `timeline: [{at, actor: {fullName}\|null, action, detail}]`, `note`, `medicalRecords: [MedicalRecord]` (chỉ `MON`) — người thân **không** nhận `note`, `timeline`, `medicalRecords` |
 | *Mission* | `id, incidentId, status, responder: {id, fullName, phone}, assignedBy: {fullName, phone}, assignedAt, handlingAt, completedAt, cancelledAt, cancelledBy, cancelReason, note` |
 | *MissionDetail* | *Mission* + `elder: {fullName, age, address, phone}`, `location`, `incidentSource`, `medicalNotes: [{type, medicalHistory}]` (chỉ `ALLERGY`, `CHRONIC`) |

@@ -3,6 +3,8 @@
 | Phiên bản | v2.1 | Ngày | 2026-12-06 | Trạng thái | DONE — chờ duyệt CR-03 |
 |-----------|------|------|------------|-----------|------------------------|
 
+> **v2.1.1 (2026-12-07 — chốt 4 điểm treo):** *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (dòng thời gian F19); *Subscription* thêm `payment: {provider, status}` (lịch sử đăng ký F15); C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44); thêm **CFG-16** SĐT hỗ trợ (hằng số trong app / CMS, số mẫu `1900 0000`).
+>
 > **v2.1 (2026-12-06 — swimlane "Incident Handling" mới, BP 1.2.2):** người thân nhận thông báo sự cố và chọn **"Tôi tự xử lý được"**
 > (đóng sự cố `FAMILY_HANDLED`, hủy nhiệm vụ nếu có) hoặc **"Cần trung tâm hỗ trợ"**; nhiệm vụ cứu hộ rút còn 3 bước
 > `ASSIGNED → HANDLING → COMPLETED`; gọi xe ngoài chỉ gửi thông báo hoàn tất (`INCIDENT_CLOSED`) — D-53..D-55.
@@ -188,7 +190,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 ### SCR-F01 — Đăng nhập *(FR-02, FR-04)*
 - **Element:** SĐT, Mật khẩu (ẩn/hiện), nút **Đăng nhập**, link "Quên mật khẩu", link "Đăng ký" (→ F02), link "Quay lại" (→ E01).
 - **Luồng:** `POST /auth/login` (#2, `channel=APP`) → lưu token → `PUT /me/push-token` (#9) → F04 hoặc R01 theo `user.role`.
-- **Quên mật khẩu:** dialog câu FR-04 + số hỗ trợ (nút gọi).
+- **Quên mật khẩu:** dialog câu FR-04 + số hỗ trợ CFG-16 (nút gọi).
 - **Ngoại lệ:** `AUTH_INVALID`, `AUTH_TEMP_LOCKED`, `AUTH_LOCKED` → dòng đỏ dưới nút; `FORBIDDEN` (tài khoản CMS) → dialog.
 
 ### SCR-F02 — Đăng ký *(FR-01)*
@@ -334,7 +336,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 ## 7. Đặc tả màn hình — Web CMS
 
 ### SCR-C01 — Đăng nhập CMS *(FR-02, FR-04)*
-- **Element:** SĐT, Mật khẩu, nút **Đăng nhập**, link "Quên mật khẩu" (dialog câu FR-04).
+- **Element:** SĐT, Mật khẩu, nút **Đăng nhập**, link "Quên mật khẩu" (dialog câu FR-04 + số hỗ trợ CFG-16).
 - **Luồng:** `POST /auth/login` (#2, `channel=CMS`) → `MONITOR` → C04; `ADMIN` (`totpRequired`) → C02 kèm `tempToken`.
 
 ### SCR-C02 — Xác thực TOTP *(FR-03)* — ADMIN
@@ -382,7 +384,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 
   | Trạng thái | Nút hiện |
   |-----------|----------|
-  | `NEW` | **Xử lý** (`POST /incidents/:id/start` #53) |
+  | `NEW` | **Xử lý** (`POST /incidents/:id/start` #53) · **Đóng — không cần xử lý** (báo nhầm, chưa cần nhận) |
   | `IN_PROGRESS`, không có nhiệm vụ đang chạy | **Điều nhân viên hiện trường** · **Ghi nhận gọi xe bên ngoài** · **Đóng — không cần xử lý** |
   | `IN_PROGRESS`, có nhiệm vụ đang chạy | **Hủy nhiệm vụ** (chỉ hiện trạng thái nhiệm vụ cập nhật realtime) |
   | `CLOSED` | Không có nút — chế độ chỉ đọc (người thân tự xử lý → banner "Người thân đã tự xử lý lúc {giờ}") |

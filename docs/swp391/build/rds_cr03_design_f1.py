@@ -65,7 +65,7 @@ SCREENS.append(dict(
               + '<p class="c" style="font:15px Arial;margin:14px 0 6px">Chưa có tài khoản? <a style="font-size:15px">Đăng ký</a></p>'
               + dash("Hộp thoại Quên mật khẩu",
                      '<p style="font:14px Arial;margin:4px 0">Vui lòng liên hệ trung tâm ElderCare để đặt lại mật khẩu.</p>'
-                     + row('<b class=grow style="font:bold 17px Arial">1900 xxxx</b>', btn("Gọi"), btn("Đóng")))),
+                     + row('<b class=grow style="font:bold 17px Arial">1900 0000</b>', btn("Gọi"), btn("Đóng")))),
     desc="Màn đăng nhập bằng số điện thoại + mật khẩu dùng chung cho người thân và nhân viên hiện trường; mở từ nút \"Đăng nhập\" "
          "của E01 (máy chưa gắn, chưa có phiên) hoặc khi phiên hết hạn (AUTH_TOKEN_INVALID). Đăng nhập thành công → lưu token "
          "(hạn CFG-13: 30 ngày), gửi push token rồi vào F04 (FAMILY) hoặc R01 (RESPONDER); có cờ mustChangePassword → phần đổi mật "

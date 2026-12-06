@@ -6,6 +6,8 @@
 Tài liệu gốc: [BRD v2.0](BRD.md). SRS đặc tả **cái gì** hệ thống phải làm, đủ để dev code và tester viết test case.
 Công nghệ do SA chốt ở `techstack.md` / `HLD.md`.
 
+> **v2.1.1 (2026-12-07 — chốt 4 điểm treo):** *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (dòng thời gian F19); *Subscription* thêm `payment: {provider, status}` (lịch sử đăng ký F15); C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44); thêm **CFG-16** SĐT hỗ trợ (hằng số trong app / CMS, số mẫu `1900 0000`).
+>
 > **v2.1 (2026-12-06 — swimlane "Incident Handling" mới, BP 1.2.2):** người thân nhận thông báo sự cố và chọn **"Tôi tự xử lý được"**
 > (đóng sự cố `FAMILY_HANDLED`, hủy nhiệm vụ nếu có) hoặc **"Cần trung tâm hỗ trợ"**; nhiệm vụ cứu hộ rút còn 3 bước
 > `ASSIGNED → HANDLING → COMPLETED`; gọi xe ngoài chỉ gửi thông báo hoàn tất (`INCIDENT_CLOSED`) — D-53..D-55.
@@ -190,6 +192,7 @@ tương ứng trong app / dịch vụ AI); đổi bằng cách sửa file và kh
 | CFG-13 | Hạn phiên đăng nhập | App: 30 ngày · CMS: 12 giờ | FR-02 |
 | CFG-14 | Số camera tối đa / NCT | 4 | FR-13 |
 | CFG-15 | Hạn URL media có chữ ký | 1 giờ | FR-30, FR-11 |
+| CFG-16 | SĐT hỗ trợ (dialog "Quên mật khẩu" F01 / C01) — hằng số trong app và CMS, không có ở backend | `1900 0000` (số mẫu bản demo) | FR-04 |
 
 ### 3.4 Loại thông báo
 
@@ -318,7 +321,7 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
   Then không qua C02.
 
 #### FR-04 — Quên / đổi mật khẩu
-- **Quên:** F01 / C01 có "Quên mật khẩu" → hiện "Vui lòng liên hệ trung tâm ElderCare để đặt lại mật khẩu" + SĐT hỗ trợ
+- **Quên:** F01 / C01 có "Quên mật khẩu" → hiện "Vui lòng liên hệ trung tâm ElderCare để đặt lại mật khẩu" + SĐT hỗ trợ (CFG-16, nút gọi)
   (hằng số). Admin đặt lại ở FR-60 / FR-61 sau khi gọi xác minh → QT-13.
 - **Đổi** (F03, C03): mật khẩu hiện tại + mới + nhập lại → đổi → các phiên khác hết hiệu lực (QT-14), giữ phiên hiện tại.
 - **Ngoại lệ / validate:** sai mật khẩu hiện tại → `AUTH_WRONG_PASSWORD` (tính vào CFG-10) · mới trùng cũ → "Mật khẩu mới phải
@@ -710,5 +713,5 @@ Màn hình ↔ FR: FSD §5. API ↔ FR: api-spec. Collection ↔ FR: LLD §7.
 - [x] Mọi use case trong 6 sơ đồ RDS có FR (cột UC RDS), trừ `VerifyOTP` (D-46).
 - [x] Mọi FR có luồng chính, ngoại lệ, validate, AC; mọi thông báo lỗi là câu tiếng Việt.
 - [x] Thực thể khớp ERD mới nhất (§6.1); chỗ ERD thiếu ghi rõ cách bổ sung.
-- [x] NFR đo được; quy tắc dùng chung QT-01..QT-16; hằng số CFG-01..CFG-15.
+- [x] NFR đo được; quy tắc dùng chung QT-01..QT-16; hằng số CFG-01..CFG-16.
 - [ ] Chủ dự án duyệt CR-03 và duyệt lại GATE-2.
