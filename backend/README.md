@@ -25,6 +25,10 @@ Cần: **Node.js 24** và **Docker Desktop** (để chạy MongoDB).
 
    Mở `.env`, thay `JWT_SECRET` và `FIELD_ENC_KEY` bằng chuỗi ngẫu nhiên (lệnh tạo có ghi trong file).
 
+   **Dùng MongoDB Atlas của nhóm thay cho bước 1:** xin chuỗi kết nối (gửi riêng, không dán vào nhóm chat), dán vào `MONGO_URI`
+   trong `.env`, nhớ có `/eldercare` trước dấu `?`. Nhờ chủ project Atlas thêm IP máy mình ở **Network Access**
+   (xem IP tại https://api.ipify.org). `npm test` vẫn dùng MongoDB local vì test xóa sạch database mỗi lần chạy.
+
 3. Chạy:
 
    ```
