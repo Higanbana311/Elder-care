@@ -3,11 +3,11 @@
 > File điều phối trung tâm (theo `training-skill-software/software-development-skills/WORKFLOW.md`).
 > Không xoá lịch sử; chỉ thêm/đổi trạng thái.
 
-- **Dự án:** ElderCare — Theo dõi sức khỏe realtime, cảnh báo & xử lý sự cố cho người cao tuổi (1 app Android 2 chế độ + Web CMS trung tâm theo dõi; gói Free/Premium)
+- **Dự án:** ElderCare — Theo dõi sức khỏe realtime, cảnh báo & xử lý sự cố cho người cao tuổi (1 app Android 3 chế độ NCT / người thân / nhân viên hiện trường + Web CMS trung tâm theo dõi; gói Basic/Advanced)
 - **Ngày khởi tạo:** 2026-12-02
 - **Loại dự án:** Mới (Track A)
-- **Giai đoạn hiện tại:** B3
-- **Cổng đang chờ:** GATE-CR-2 (duyệt đổi phạm vi CR-02 = duyệt lại GATE-1 + GATE-2), sau đó GATE-3
+- **Giai đoạn hiện tại:** B4 (Code + Test)
+- **Cổng đang chờ:** GATE-4 (nghiệm thu chức năng)
 - **GATE-3 (đóng băng thiết kế):** BẬT
 - **GATE-4 (nghiệm thu chức năng):** BẬT
 
@@ -16,16 +16,16 @@ Trạng thái: `NOT_STARTED` → `IN_PROGRESS` → `DONE` → `APPROVED` (hoặc
 
 | Artifact          | Role        | Trạng thái   | Cập nhật   |
 |-------------------|-------------|--------------|------------|
-| BRD.md            | BA          | DONE v2.0 (CR-03, chờ duyệt) | 2026-12-06 |
-| SRS.md            | BA          | DONE v2.0 (CR-03, chờ duyệt) | 2026-12-06 |
-| function-map.html | BA          | DONE (SRS v2.0) | 2026-12-06 |
-| techstack.md      | SA          | DONE v2.0 (T-12 Cloudinary, T-13 FCM; chờ duyệt CR-03) | 2026-12-06 |
-| HLD.md            | SA          | DONE v2.0 (ADR-20..27, chờ duyệt CR-03) | 2026-12-06 |
-| architecture.html | SA          | DONE (HLD v2.0) | 2026-12-06 |
-| FSD.md            | BA          | DONE v2.0 (41 màn, chờ duyệt CR-03) | 2026-12-06 |
-| LLD.md            | SA          | DONE v2.0 (14 collection, chờ duyệt CR-03) | 2026-12-06 |
-| api-spec.md       | SA          | DONE v2.0 (80 endpoint, chờ duyệt CR-03) | 2026-12-06 |
-| design.md         | Designer    | DONE v2.0 (CR-03, chờ duyệt) | 2026-12-06 |
+| BRD.md            | BA          | APPROVED v2.1.1 | 2026-12-07 |
+| SRS.md            | BA          | APPROVED v2.1.1 | 2026-12-07 |
+| function-map.html | BA          | APPROVED (SRS v2.1.1) | 2026-12-07 |
+| techstack.md      | SA          | APPROVED v2.1.1 | 2026-12-07 |
+| HLD.md            | SA          | APPROVED v2.1.1 | 2026-12-07 |
+| architecture.html | SA          | APPROVED (HLD v2.1.1) | 2026-12-07 |
+| FSD.md            | BA          | APPROVED v2.1.1 | 2026-12-07 |
+| LLD.md            | SA          | APPROVED v2.1.1 | 2026-12-07 |
+| api-spec.md       | SA          | APPROVED v2.1.1 | 2026-12-07 |
+| design.md         | Designer    | APPROVED v2.1.1 | 2026-12-07 |
 | src (code)        | Dev         | NOT_STARTED  |            |
 | test-plan / test-cases / test-report | Tester | NOT_STARTED | |
 | pentest-report.md | Security    | NOT_STARTED  |            |
@@ -36,7 +36,8 @@ Trạng thái: `NOT_STARTED` → `IN_PROGRESS` → `DONE` → `APPROVED` (hoặc
 |--------|---------|-------------|------|---------|
 | GATE-1 | APPROVED | Chủ dự án | 2026-12-02 | BRD v0.2; duyệt lại v0.3 cùng ngày |
 | GATE-2 | APPROVED | Chủ dự án | 2026-12-02 | SRS v0.3, techstack v0.1, HLD v0.1 + architecture.html |
-| GATE-3 | —       |             |      |         |
+| GATE-CR-2 | APPROVED | Chủ dự án | 2026-12-07 | Phạm vi CR-03, tài liệu v2.1.1 (BRD, SRS, FSD, techstack, HLD, LLD, api-spec, design) = duyệt lại GATE-1 + GATE-2 |
+| GATE-3 | APPROVED | Chủ dự án | 2026-12-07 | Đóng băng thiết kế v2.1.1. Scaffold chưa có → làm đầu B4 |
 | GATE-4 | —       |             |      |         |
 | GATE-5 | —       |             |      |         |
 | GATE-6 | —       |             |      |         |
@@ -44,9 +45,9 @@ Trạng thái: `NOT_STARTED` → `IN_PROGRESS` → `DONE` → `APPROVED` (hoặc
 ## Hàng đợi thay đổi & sự cố
 | Mã | Loại | Sev/Ưu tiên | Mô tả | Trạng thái | Cổng chờ | Cập nhật |
 |----|------|-------------|-------|------------|----------|----------|
-| CR-01 | Change Request | Cao | Gộp actor 13 → 10 để thu hẹp phạm vi (D-16 người thân ngang quyền, bỏ người thân chính & chuyển quyền; D-17 một vai trò Bác sĩ, giữ Admin gán, bỏ bác sĩ khám/QT-13/CFG-27; D-18 một vai trò Admin, bỏ SUPER_ADMIN/OPERATOR). Nguồn: bản RDS Google Docs do Vinh Hoàng sửa | Tài liệu đã cập nhật, chờ duyệt | GATE-CR-1 | 2026-12-03 |
-| CR-02 | Change Request | Rất cao | Đổi phạm vi theo góp ý GV (D-19..D-38): bỏ bác sĩ/cơ sở y tế/đặt lịch khám/bệnh án/nhắc thuốc; 1 app Android 2 chế độ (NCT không đăng nhập / người thân); gói Free (ngã qua điện thoại + camera + SOS, báo người thân) và Premium (vòng tay nRF52840, trung tâm theo dõi chịu trách nhiệm xử lý sự cố, hồ sơ sức khỏe, báo cáo tuần, chăm sóc tại nhà) qua VNPay/MoMo; CMS 3 vai trò Admin / Nhân viên theo dõi / Chuyên viên y tế. Thay thế CR-01 ở phần bác sĩ/admin | Tài liệu v1.0 đã viết lại, chờ duyệt | GATE-CR-2 | 2026-12-03 |
-| CR-03 | Change Request | Rất cao | Đồng bộ phạm vi theo RDS Google Docs của nhóm: 12 actor (thêm Response Staff dùng app Android, Guest, Cloudinary, IP Camera, FCM; bỏ Chuyên viên y tế, Bộ hẹn giờ), phạm vi = 6 sơ đồ UC + ERD mới (Profile, Medical_record, camera thuộc NCT); gói Basic/Advanced đều trả phí; không OTP khi đăng ký (bỏ VerifyOTP), TOTP cho Admin; FCM giữ cho push; bỏ "Tôi ổn", ngã qua điện thoại, báo cáo tuần, chăm sóc tại nhà, trực/leo thang | Tài liệu v2.0 đã viết lại, chờ duyệt | GATE-CR-2 | 2026-12-06 |
+| CR-01 | Change Request | Cao | Gộp actor 13 → 10 để thu hẹp phạm vi (D-16 người thân ngang quyền, bỏ người thân chính & chuyển quyền; D-17 một vai trò Bác sĩ, giữ Admin gán, bỏ bác sĩ khám/QT-13/CFG-27; D-18 một vai trò Admin, bỏ SUPER_ADMIN/OPERATOR). Nguồn: bản RDS Google Docs do Vinh Hoàng sửa | Đã thay thế bởi CR-02/CR-03 | — | 2026-12-03 |
+| CR-02 | Change Request | Rất cao | Đổi phạm vi theo góp ý GV (D-19..D-38): bỏ bác sĩ/cơ sở y tế/đặt lịch khám/bệnh án/nhắc thuốc; 1 app Android 2 chế độ (NCT không đăng nhập / người thân); gói Free (ngã qua điện thoại + camera + SOS, báo người thân) và Premium (vòng tay nRF52840, trung tâm theo dõi chịu trách nhiệm xử lý sự cố, hồ sơ sức khỏe, báo cáo tuần, chăm sóc tại nhà) qua VNPay/MoMo; CMS 3 vai trò Admin / Nhân viên theo dõi / Chuyên viên y tế. Thay thế CR-01 ở phần bác sĩ/admin | Đã thay thế bởi CR-03 | — | 2026-12-03 |
+| CR-03 | Change Request | Rất cao | Đồng bộ phạm vi theo RDS Google Docs của nhóm: 12 actor (thêm Response Staff dùng app Android, Guest, Cloudinary, IP Camera, FCM; bỏ Chuyên viên y tế, Bộ hẹn giờ), phạm vi = 6 sơ đồ UC + ERD mới (Profile, Medical_record, camera thuộc NCT); gói Basic/Advanced đều trả phí; không OTP khi đăng ký (bỏ VerifyOTP), TOTP cho Admin; FCM giữ cho push; bỏ "Tôi ổn", ngã qua điện thoại, báo cáo tuần, chăm sóc tại nhà, trực/leo thang | APPROVED (v2.1.1) | — | 2026-12-07 |
 
 ## Nhật ký (append-only)
 - 2026-12-02 — Khởi tạo dự án (Track A). BA viết `docs/ba/BRD.md` v0.1, chờ chủ dự án trả lời câu hỏi mở Q1–Q8 và duyệt GATE-1.
@@ -75,3 +76,4 @@ Trạng thái: `NOT_STARTED` → `IN_PROGRESS` → `DONE` → `APPROVED` (hoặc
 - 2026-12-07 — Chốt 4 điểm treo (tài liệu lên v2.1.1): api-spec *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (F19); *Subscription* thêm `payment: {provider, status}` (F15, LLD `listSubscriptions` ghép `payments`); FSD C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44, api-spec #58, LLD); thêm **CFG-16** SĐT hỗ trợ = hằng số trong app / CMS (chủ dự án chốt không làm màn cấu hình, số mẫu `1900 0000`). Sửa SRS, FSD, design, HLD, LLD, api-spec. RDS sửa tại chỗ bằng `build/patch_rds_fix4_v2_1.py` (C07, UC-04, hàng CFG-16 phụ lục, mockup F01); bản trước: `ElderCare2_RDS_Document_before-fix4-v2.1.docx`; PDF 148 trang. Chủ dự án đã tự tải lên Drive (2026-12-07).
 - 2026-12-07 — SDS lên v2.1 theo CR-03 (`docs/swp391/out/ElderCare3_SDS_Document.docx` + .pdf, 68 trang): I. Overview dùng lại Code Packages / Database Design của RDS v2.1 (14 collection, backend Express chia lớp); II. Code Designs viết lại 12 nhóm (auth, elders, device, medicalRecords, cameras, wearables + heartRate, billing, incidents, missions, notifications + socket + deviceMonitor, admin, internal + dịch vụ AI Python), mỗi nhóm có class diagram, đặc tả class, 1–3 sequence, truy vấn Mongoose theo LLD / api-spec v2.1.1. Dựng bằng `build/build_sds_cr03.py` (dữ liệu `sds_cr03_mods_a.py`, `sds_cr03_mods_b.py`); bỏ `build_sds_a.py`, `build_sds_b.py` và hình sds_* của module cũ; Record of changes thêm dòng CR-03.
 - 2026-12-07 — Final Release lên v2.1 theo CR-03 (`docs/swp391/out/ElderCare5_Final_Release_Document.docx` + .pdf, 28 trang; bản sao `docs/swp391/pdf/`): bàn giao (gói Basic / Advanced, Known Issues mới), cài đặt (Express, Cloudinary, FCM, cổng 3000 / 3001, `scripts/seed.js`), 10 quy trình sử dụng dùng mockup v21 và tên màn đọc thẳng từ FSD v2.1. Ba file Excel theo CR-03 (`build/build_xlsx.py`): Project Tracking 53 hạng mục (41 màn + 12 chức năng nền, 4 iteration giả định), Issues Report 286 issue (thêm CR T-02, CR-03 Open, 4 điểm treo Closed, RT-10/11 Cloudinary; CR-02 Closed — bị CR-03 thay thế), AI Usage thêm 4 dòng (Express, CR-03, RDS v2.1, SDS / Final Release / Excel). SDS sửa 3 mã màn sai (C08 → C09 sau TOTP, F11 → F12 xem trực tiếp). Bộ SWP391 hết nội dung CR-02 (trừ lịch sử). Chưa tải SDS / Final Release / Excel lên Drive.
+- 2026-12-07 — Chủ dự án duyệt **GATE-CR-2** (phạm vi CR-03, tài liệu v2.1.1; CR-01/CR-02 đóng vì bị CR-03 thay thế) và **GATE-3** (đóng băng thiết kế). Sửa thiết kế từ giờ = Change Request. Scaffold mã nguồn (DoD GATE-3) chưa làm, chuyển thành việc đầu tiên của B4. Sang B4: dựng scaffold backend Express (healthcheck + README chạy local), rồi code theo api-spec v2.1.1.
