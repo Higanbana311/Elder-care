@@ -11,6 +11,9 @@ CR02 = ("CR-02 đổi phạm vi theo góp ý GV (D-19..D-38): bỏ bác sĩ, cơ
         "một app Android 2 chế độ (Chế độ NCT / Chế độ người thân); gói Free/Premium thanh toán VNPay/MoMo; "
         "vòng tay ElderCare nRF52840; trung tâm theo dõi & xử lý sự cố; Web CMS 3 vai trò (Admin, Nhân viên theo dõi, "
         "Chuyên viên y tế)")
+CR03 = ("CR-03 (D-39..D-55) theo RDS của nhóm: viết lại toàn bộ theo HLD / LLD / api-spec v2.1.1 — backend Express 5 + "
+        "JavaScript chia lớp (ADR-19), 14 collection, 81 endpoint, 12 nhóm service + dịch vụ AI; app 3 chế độ (NCT / người thân "
+        "/ nhân viên hiện trường), CMS 2 vai trò; bỏ module events, bands, health, homecare, config, audit, jobs, files")
 
 
 def fill_changes(doc, rows, has_version=True):
@@ -93,8 +96,9 @@ def sds():
                      ["", "03/12/2026", "M, D", "SA", "CR-01 gộp actor (D-16..D-18): bỏ người thân chính, bác sĩ khám (QT-13, CFG-27), "
                       "vai trò SUPER_ADMIN / OPERATOR; theo HLD v0.2, LLD v0.2, api-spec v0.2"],
                      ["", "03/12/2026", "A, M, D", "SA", CR02 + ". Thiết kế lại theo HLD v1.0 (15 module + dịch vụ AI), "
-                      "LLD v1.0 (35 collection), api-spec v1.0"]], has_version=False)
-    miss = merge(d, ["sds_1_overview.docx", "sds_2_code_a.docx", "sds_2_code_b.docx"])
+                      "LLD v1.0 (35 collection), api-spec v1.0"],
+                     ["", "07/12/2026", "A, M, D", "SA", CR03]], has_version=False)
+    miss = merge(d, ["sds_1_overview.docx", "sds_2_code.docx"])   # dựng bằng build_sds_cr03.py
     d.save(f"{OUT}/ElderCare3_SDS_Document.docx")
     return miss
 
