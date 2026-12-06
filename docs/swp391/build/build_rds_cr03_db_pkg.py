@@ -230,7 +230,7 @@ FIG_ERD = [("erd_cr03_1_account", "Hình: ERD nhóm 1 – " + G1 + " (users, pro
            ("erd_cr03_3_incident", "Hình: ERD nhóm 3 – " + G3 + " (incidents, media, rescue_missions, notifications)")]
 FIG_PKG = [("pkg_cr03_1_system", "Hình: Package diagram tổng thể hệ thống ElderCare — mũi tên nét đứt = phụ thuộc (gọi / dùng); app và CMS phát luồng HLS từ mediamtx"),
            ("pkg_cr03_2_backend", "Hình: Package diagram backend Express (backend/src) — gọi một chiều routes → middlewares → controllers → services → models")]
-DB_INTRO = ("CSDL vận hành là MongoDB 8 (replica set 1 node rs0 để dùng transaction), gồm 14 collection; mỗi \"table\" trong tài liệu này "
+DB_INTRO = ("CSDL vận hành là MongoDB 8 (chạy trên MongoDB Atlas M0, replica set có sẵn để dùng transaction), gồm 14 collection; mỗi \"table\" trong tài liệu này "
             "là một collection. Sơ đồ tách 3 hình theo nhóm nghiệp vụ; collection thuộc nhóm khác vẽ thu gọn (đầu bảng màu xám, chỉ "
             "khóa và vài trường) để nối quan hệ. ERD khái niệm của nhóm ở mục 2.5; các chỗ đã chuẩn hóa so với ERD khái niệm ghi ở LLD §1.1 (E-1..E-8).")
 DB_LEGEND = [
@@ -263,7 +263,7 @@ PKG_ROWS = [("Tổng thể hệ thống", [
     ("ai_service", "Python 3.12 + YOLO26-pose + OpenCV: đọc RTSP, phát hiện ngã, gửi ảnh + clip, báo trạng thái camera qua /internal."),
     ("mediamtx", "MediaMTX: chuyển RTSP → HLS cho xem trực tiếp (path cam_<id> do backend khai), hỏi backend live-auth mỗi lần mở luồng."),
     ("eldercare_band", "Firmware vòng tay (nRF52840 + MAX30102, firmware/band): BLE GATT nhịp tim, pin, trạng thái đeo, mã vòng."),
-    ("mongo_db", "MongoDB 8 replica set rs0, 14 collection (mục 3.1)."),
+    ("mongo_db", "MongoDB 8 trên MongoDB Atlas M0, 14 collection (mục 3.1)."),
     ("cloudinary", "Lưu ảnh / clip sự cố và tệp hồ sơ y tế (authenticated, URL có chữ ký 1 giờ)."),
     ("fcm", "Firebase Cloud Messaging: push tới app người thân, nhân viên hiện trường, máy NCT."),
     ("vnpay_momo", "Cổng thanh toán (sandbox): tạo giao dịch, IPN server-to-server."),
@@ -288,7 +288,7 @@ NAMING = [
     "App ở apps/mobile (1 APK): lib/elder_mode, lib/family_mode, lib/responder_mode, lib/shared, dịch vụ nền trong elder_mode/background; "
     "định dạng dart format + flutter_lints.",
     "CMS ở cms/ (React + Vite + Ant Design); dịch vụ AI ở ai/ (Python); firmware vòng tay ở firmware/band/; docker-compose "
-    "(backend, mongo, ai, mediamtx) ở deploy/.",
+    "(backend, ai, mediamtx; CSDL ở MongoDB Atlas) ở deploy/.",
 ]
 
 

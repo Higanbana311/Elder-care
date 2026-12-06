@@ -97,7 +97,7 @@ for k, codes in {1: "E01 E02 F01 F02 F03 F04 F05 F06 F07 F08 F09 C01 C02 C03 C09
 
 # Chức năng không UI: code | tên | feature | iteration | FR / NFR | nhóm service | mô tả (nguồn: HLD / LLD v2.1, RDS §2.4)
 SYS_TXT = """
-SYS-01|Hạ tầng triển khai (Docker Compose, Tailscale Funnel)|Nền tảng|1|NFR-08, NFR-19|deploy|Docker Compose 4 service (backend Express, mongo replica set rs0, ai, mediamtx) trên PC RTX 5060 Ti; Funnel map cổng 3000 và /live, cổng 3001 (/internal) chỉ trong mạng Docker; healthcheck /health, mongodump hằng ngày giữ 7 bản.
+SYS-01|Hạ tầng triển khai (Docker Compose, Tailscale Funnel)|Nền tảng|1|NFR-08, NFR-19|deploy|Docker Compose 3 service (backend Express, ai, mediamtx) trên PC RTX 5060 Ti, CSDL trên MongoDB Atlas M0 (CR-04); Funnel map cổng 3000 và /live, cổng 3001 (/internal) chỉ trong mạng Docker; healthcheck /health, mongodump từ Atlas hằng ngày giữ 7 bản.
 SYS-02|Xác thực, phân quyền & mã hóa trường|Nền tảng|1|FR-02, FR-03, NFR-12, NFR-13|auth, utils/access|Middleware requireUser / requireDevice / requireService, JWT một token (app 30 ngày, CMS 12 giờ) thu hồi bằng tokenVersion; canAccessElder / Incident / Mission (QT-02); AES-256-GCM cho rtspUrl, hồ sơ y tế, totpSecret.
 SYS-03|Lưu media trên Cloudinary|Nền tảng|1|FR-11, FR-30, QT-16|utils/media|Tải tệp hồ sơ y tế và ảnh / clip sự cố chế độ authenticated, URL tải có chữ ký 1 giờ (CFG-15); tải nền 3 lần cho media sự cố.
 SYS-04|Thanh toán VNPay / MoMo & IPN|Gói & thanh toán|2|FR-21, FR-22, NFR-07|billing|Tạo đơn PENDING và payUrl; IPN kiểm chữ ký HMAC, số tiền; Payment PENDING → PAID có điều kiện trong transaction (idempotent), kích hoạt gói cộng dồn QT-04; activePlan() là định nghĩa gói còn hiệu lực duy nhất.
@@ -292,8 +292,13 @@ REAL_ISSUES = [
      "12 actor (thêm Response Staff dùng app, Guest, Cloudinary, IP Camera, FCM); app Android 3 chế độ, CMS 2 vai trò; gói Basic / Advanced đều trả phí; "
      "không OTP, Admin TOTP; bỏ \"Tôi ổn\", ngã qua điện thoại, báo cáo tuần, chăm sóc tại nhà, trực / leo thang; swimlane Incident Handling mới "
      "(người thân phản hồi, nhiệm vụ ASSIGNED → HANDLING → COMPLETED). Đã viết lại BRD, SRS (35 FR), FSD (41 màn), HLD, LLD (14 collection), "
-     "api-spec (81 endpoint), design v2.1.1 và bộ SWP391 (RDS v2.1, SDS v2.1, Final Release v2.1); chờ duyệt GATE-CR-2.",
-     "Open", "BA", 1, "Change Request, 2_Doing", "Toàn hệ thống (35 UC, 41 màn hình, 14 collection)", DOC_DONE),
+     "api-spec (81 endpoint), design v2.1.1 và bộ SWP391 (RDS v2.1, SDS v2.1, Final Release v2.1); chủ dự án duyệt GATE-CR-2 và GATE-3 ngày 07/12/2026.",
+     "Closed", "BA", 1, "Change Request, 3_Done", "Toàn hệ thống (35 UC, 41 màn hình, 14 collection)", DOC_DONE),
+    ("CR-04: CSDL dùng MongoDB Atlas M0 thay container mongo trên PC",
+     "Cả nhóm dùng chung một CSDL khi lập trình, không phụ thuộc PC demo bật (ADR-28). Code không đổi: transaction, time-series + TTL đã thử "
+     "trên M0. Sửa techstack v2.2 (T-03, T-06, RT-19), HLD v2.2, architecture, RDS / SDS V2.2, Final Release v2.2 (cài đặt, sao lưu "
+     "mongodump từ Atlas). Rủi ro: dữ liệu sức khỏe ở cloud, giới hạn 512 MB, phải cho phép từng IP. Duyệt 07/12/2026.",
+     "Closed", "SA", 1, "Change Request, 3_Done", "SYS-01 Hạ tầng triển khai (Docker Compose, Tailscale Funnel)", datetime(2026, 12, 7, 23)),
     ("Chốt 4 điểm treo của tài liệu v2.1",
      "IncidentSummary thêm startedAt, familyRespondedAt (F19); Subscription thêm payment {provider, status} (F15); C07 cho Đóng — không cần xử lý "
      "cả ở NEW (khớp FR-44); thêm CFG-16 SĐT hỗ trợ là hằng số trong app / CMS. Tài liệu lên v2.1.1.",
@@ -306,8 +311,8 @@ REAL_ISSUES = [
      "Closed", "SA", 1, "Issue, 3_Done", "SYS-06 Dịch vụ AI phát hiện ngã bằng camera", OLD_DONE),
     ("Xác nhận các dòng techstack ⏳ của CR-03 (T-12 Cloudinary, T-13 FCM, TOTP, Socket.IO, gói Flutter)",
      "Cloudinary (media authenticated), FCM qua một hàm utils/push.js, otplib + qrcode, Socket.IO /cms, multer, hls.js, bỏ MPU6050 khỏi vòng tay… "
-     "đang chờ chủ dự án xác nhận cùng GATE-CR-2.",
-     "Open", "SA", 1, "Issue, 1_To Do", "SYS-03 Lưu media trên Cloudinary, SYS-08 Push FCM & Socket.IO CMS", ITER_END[1]),
+     "chủ dự án đã xác nhận cùng GATE-CR-2 ngày 07/12/2026.",
+     "Closed", "SA", 1, "Issue, 3_Done", "SYS-03 Lưu media trên Cloudinary, SYS-08 Push FCM & Socket.IO CMS", DOC_DONE),
     ("Mua linh kiện & lắp thử vòng tay ElderCare",
      "nRF52840 SuperMini + MAX30102 + pin LiPo 502030 có PCM (xem vong-tay-linh-kien.html; không cần MPU6050 từ CR-03). Cần ≥ 2 vòng "
      "trước khi code ghép BLE và firmware.",
@@ -512,6 +517,14 @@ def build_ai(n_items, n_issues):
          "docs/swp391/out/ElderCare4_Issues_Report.xlsx",
          "SDS 68 trang, Final Release 28 trang", 4,
          "SDS mô tả code chưa có → phải cập nhật khi code lệch thiết kế; hạn iteration vẫn là giả định"),
+        ("Design", "CR-04: chuyển CSDL sang MongoDB Atlas M0 và cập nhật tài liệu",
+         "Thử kết nối Atlas, thử transaction / time-series + TTL trên M0; sửa techstack v2.2, HLD v2.2 (ADR-28), architecture; vá tại chỗ "
+         "RDS / SDS (giới thiệu CSDL, package, DE-7, DE-8, Record of Changes V2.2); dựng lại Final Release v2.2 (cài đặt Atlas, sao lưu)",
+         "Chủ dự án tự tạo cluster và user database (AI không đặt mật khẩu); chuỗi kết nối chỉ ở backend/.env; test tự động vẫn chạy Mongo "
+         "local; grep đầu ra không còn container mongo; mở PDF soát trang cài đặt và Record of Changes",
+         "docs/sa/techstack.md\ndocs/sa/HLD.md\ndocs/swp391/build/patch_rds_sds_cr04_atlas.py\ndocs/swp391/build/build_final_release.py\nPROJECT_STATE.md (CR-04)",
+         "1 ADR, 1 rủi ro mới, 3 tài liệu SWP391", 4,
+         "Mật khẩu database từng lộ trong nhóm chat (cluster cũ của Vinh) → không dùng cluster đó; vùng của cluster mới chưa ghi vào tài liệu"),
     ]
 
     wb = openpyxl.load_workbook(TPL + "/Template0_AI_Usage_Report.xlsx")

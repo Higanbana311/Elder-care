@@ -23,8 +23,8 @@ DEPEND = [
     ("DE-4", "Cổng thanh toán VNPay / MoMo — môi trường sandbox, IPN server-to-server (D-25)."),
     ("DE-5", "Cloudinary lưu ảnh / clip sự cố và tệp hồ sơ y tế (chế độ authenticated, URL có chữ ký)."),
     ("DE-6", "GPS và engine giọng nói tiếng Việt trên điện thoại Android của NCT."),
-    ("DE-7", "Một PC (GPU RTX 5060 Ti 16GB) chạy toàn bộ hệ thống bằng Docker Compose (backend, mongo, ai, mediamtx), ra Internet qua Tailscale Funnel, kể cả IPN (T-06)."),
-    ("DE-8", "Nền tảng công nghệ: Node.js 24 + Express 5 (JavaScript) + Mongoose 8 + Socket.IO; MongoDB 8 (replica set 1 node); Python 3.12 + YOLO26-pose; MediaMTX; Flutter 3.50 (Android minSdk 26); React 19 + Vite + Ant Design."),
+    ("DE-7", "Một PC (GPU RTX 5060 Ti 16GB) chạy backend, AI, MediaMTX bằng Docker Compose (CSDL trên MongoDB Atlas M0 — CR-04), ra Internet qua Tailscale Funnel, kể cả IPN (T-06)."),
+    ("DE-8", "Nền tảng công nghệ: Node.js 24 + Express 5 (JavaScript) + Mongoose 8 + Socket.IO; MongoDB 8 trên MongoDB Atlas M0; Python 3.12 + YOLO26-pose; MediaMTX; Flutter 3.50 (Android minSdk 26); React 19 + Vite + Ant Design."),
     ("DE-9", "Ứng dụng xác thực TOTP (Google / Microsoft Authenticator) trên điện thoại của Admin (D-47)."),
     ("DE-10", "Ứng dụng bản đồ bên ngoài (Google Maps) để mở vị trí GPS / chỉ đường tới địa chỉ NCT."),
     ("DE-11", "Giấy phép AGPL-3.0 của YOLO26 — chấp nhận cho đồ án phi thương mại (RT-01)."),
@@ -50,7 +50,8 @@ LIMITS = [
     "Tailscale Funnel giới hạn băng thông → mỗi phiên xem camera trực tiếp tối đa CFG-11 = 5 phút (RT-06).",
     "Hãng điện thoại có thể dừng app chạy nền → mất dữ liệu vòng tay; giảm thiểu bằng dịch vụ nền + màn kiểm tra quyền E02, CMS hiện vòng tay mất kết nối (R-04).",
     "Vòng tay tự chế không phải thiết bị y tế; số đo chỉ để tham khảo, cảnh báo (A-04).",
-    "MongoDB Community không mã hóa khi lưu → mã hóa AES-256-GCM tầng ứng dụng cho RTSP, hồ sơ y tế, TOTP secret.",
+    "CSDL trên MongoDB Atlas M0 (CR-04): dữ liệu ở cloud bên thứ ba, giới hạn 512 MB, không tự sao lưu (chạy mongodump hằng ngày), "
+    "chỉ IP được cho phép mới kết nối; Atlas mã hóa ổ đĩa, thêm AES-256-GCM tầng ứng dụng cho RTSP, hồ sơ y tế, TOTP secret.",
     "Không phát hiện ngã ở phòng tắm / nhà vệ sinh (không đặt camera) — dựa vào SOS và nhịp tim.",
     "Thanh toán chỉ chạy sandbox; hiệu năng, độ chính xác chỉ kiểm chứng ở quy mô demo (D-07).",
 ]

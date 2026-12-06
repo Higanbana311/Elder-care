@@ -1,4 +1,4 @@
-"""Dựng ElderCare5_Final_Release_Document.docx (v2.1, CR-03) từ Template5. Chạy: python -I -X utf8 build_final_release.py
+"""Dựng ElderCare5_Final_Release_Document.docx (v2.2, CR-03 + CR-04 MongoDB Atlas) từ Template5. Chạy: python -I -X utf8 build_final_release.py
 Hình mockup lấy từ docs/swp391/mockups/v21/<MÃ>.png nếu có; chưa có thì ghi dòng "[Hình <MÃ> <tên>]" -> chạy lại sau.
 Hai lượt: lượt 1 dựng + xuất PDF để lấy số trang của heading, lượt 2 ghi số trang vào mục lục."""
 import copy, os, re, subprocess, sys
@@ -129,12 +129,15 @@ def rebuild_toc(doc, heads, pages):
         content.append(p)
 
 
-# ---------------------------------------------------------------- content (CR-03 v2.1.1)
-KNOWN = [  # (vấn đề, ảnh hưởng / cách xử lý) — nguồn: techstack v2.0 §5, BRD v2.0, SRS v2.1
-    ("Chưa có bản build", "Dự án đang ở giai đoạn thiết kế (bộ tài liệu v2.1.1 theo CR-03 chờ duyệt); mã nguồn, APK, bản build CMS và firmware "
+# ---------------------------------------------------------------- content (CR-03 v2.1.1 + CR-04)
+KNOWN = [  # (vấn đề, ảnh hưởng / cách xử lý) — nguồn: techstack v2.2 §5, BRD v2.0, SRS v2.1
+    ("Chưa có bản build", "Bộ tài liệu v2.1.1 (CR-03) và CR-04 đã duyệt; backend đang lập trình, APK, bản build CMS và firmware chưa có, "
                           "sẽ được đóng gói khi phát hành. Hình ở phần III là mockup thiết kế v2.1."),
-    ("Toàn hệ thống chạy trên 1 PC", "PC tắt / mất điện / mất mạng thì hệ thống dừng (RT-05). Docker tự khởi động lại; VNPay / MoMo gửi lại IPN "
+    ("Backend, AI, MediaMTX chạy trên 1 PC", "PC tắt / mất điện / mất mạng thì hệ thống dừng (RT-05). Docker tự khởi động lại; VNPay / MoMo gửi lại IPN "
                                      "và IPN hợp lệ tới muộn vẫn kích hoạt gói."),
+    ("CSDL trên MongoDB Atlas M0 (CR-04)", "Dữ liệu, kể cả dữ liệu sức khỏe, lưu trên dịch vụ cloud bên thứ ba; gói miễn phí giới hạn 512 MB, "
+                                           "không tự sao lưu (tự chạy mongodump hằng ngày – mục II.13); chỉ IP có trong Network Access mới "
+                                           "kết nối được; PC mất Internet thì backend không đọc / ghi được dữ liệu (RT-19)."),
     ("Thanh toán chỉ ở môi trường sandbox", "Bản demo dùng tài khoản merchant test của VNPay và MoMo, không thu tiền thật; giá gói do Admin đặt (C11)."),
     ("Vòng tay là sản phẩm tự chế", "Nhịp tim từ MAX30102 đeo cổ tay chỉ là chỉ số tham khảo, có thể nhiễu khi cử động (RT-14); thời lượng pin "
                                     "3–5 ngày là ước lượng (RT-13). ElderCare không chẩn đoán bệnh và không thay thế 115."),
@@ -153,16 +156,16 @@ KNOWN = [  # (vấn đề, ảnh hưởng / cách xử lý) — nguồn: techsta
 
 def part1(doc):
     K.H(doc, "I. Deliverable Package", 1)
-    note(doc, "Ghi chú phát hành: tại thời điểm lập tài liệu (07/12/2026) dự án ElderCare đang ở giai đoạn thiết kế; bộ đặc tả v2.1.1 "
-              "(đổi phạm vi CR-03) đang chờ duyệt, mã nguồn và bản build chưa có. Bảng dưới là bộ bàn giao dự kiến của bản phát hành v2.1; "
+    note(doc, "Ghi chú phát hành: tại thời điểm lập tài liệu (07/12/2026) bộ đặc tả v2.1.1 (đổi phạm vi CR-03) và CR-04 (CSDL trên "
+              "MongoDB Atlas) đã được duyệt; backend đang được lập trình, các bản build chưa có. Bảng dưới là bộ bàn giao dự kiến của bản phát hành v2.1; "
               "các tệp build (.apk, bản build CMS, firmware vòng tay, mã nguồn) sẽ được đóng gói khi phát hành.")
     rows = [
         [f"{GC}_seed.js", "Script khởi tạo CSDL (backend/scripts/seed.js): tạo collection time-series heart_rate_readings, 14 collection và chỉ mục "
                           "(unique, unique một phần, TTL 30 ngày), tài khoản Admin đầu tiên, gói Basic / Advanced mẫu, vòng tay mẫu EC-0001…"],
-        [f"{GC}_RDS_Document.docx", "Final RDS (Requirement & Design Specification) – bản hiện tại: ElderCare2_RDS_Document.docx (Version 2.1)"],
-        [f"{GC}_SDS_Document.docx", "Final SDS (Software Design Specification) – bản hiện tại: ElderCare3_SDS_Document.docx (v2.1)"],
+        [f"{GC}_RDS_Document.docx", "Final RDS (Requirement & Design Specification) – bản hiện tại: ElderCare2_RDS_Document.docx (Version 2.2)"],
+        [f"{GC}_SDS_Document.docx", "Final SDS (Software Design Specification) – bản hiện tại: ElderCare3_SDS_Document.docx (v2.2)"],
         [f"{GC}_Project_Tracking.xlsx", "Final Product Backlog / theo dõi tiến độ: 41 màn hình + chức năng không UI, 4 iteration"],
-        [f"{GC}_Issues_Report.xlsx", "Danh sách issue (task, change request CR-01/CR-02/CR-03, rủi ro) cuối cùng trong quá trình thực hiện dự án"],
+        [f"{GC}_Issues_Report.xlsx", "Danh sách issue (task, change request CR-01..CR-04, rủi ro) cuối cùng trong quá trình thực hiện dự án"],
         [f"{GC}_AI_Usage_Report.xlsx", "Báo cáo sử dụng công cụ AI trong quá trình làm dự án"],
         [f"{GC}_Final_Release_Document.docx", "Tài liệu này: danh mục bàn giao, hướng dẫn cài đặt, hướng dẫn sử dụng"],
         [f"{GC}_eldercare_v2.1.apk", "App ElderCare – một APK ba chế độ: Chế độ NCT (máy NCT, không đăng nhập), Chế độ người thân và Chế độ "
@@ -171,7 +174,7 @@ def part1(doc):
                                     "Admin, Nhân viên theo dõi. Trạng thái: chưa build"],
         [f"{GC}_band_firmware_v2.1.zip", "Firmware vòng tay ElderCare (sketch Arduino firmware/band, tệp UF2 đã build, README khóa version lõi "
                                          "Adafruit nRF52 và thư viện MAX3010x). Trạng thái: chưa build"],
-        [f"{GC}_deploy_v2.1.zip", "Thư mục deploy/: docker-compose.yml (4 service backend, mongo, ai, mediamtx), .env.example (tên biến, không "
+        [f"{GC}_deploy_v2.1.zip", "Thư mục deploy/: docker-compose.yml (3 service backend, ai, mediamtx — CSDL ở MongoDB Atlas), .env.example (tên biến, không "
                                   "chứa giá trị bí mật), mediamtx.yml"],
         [f"{GC}_source_v2.1.zip", "Mã nguồn monorepo: backend/ (Express 5 + JavaScript chia lớp), ai/ (Python), apps/mobile/ (Flutter, 1 app), "
                                   "cms/ (React + Vite), firmware/band/ (Arduino), deploy/, docs/. Trạng thái: chưa có (giai đoạn thiết kế)"],
@@ -201,34 +204,34 @@ def part1(doc):
 
 def part2(doc):
     K.H(doc, "II. Installation Guides", 1)
-    K.P(doc, "Hệ thống chạy toàn bộ trên một PC Windows có GPU RTX 5060 Ti 16GB, đặt cùng mạng LAN với camera, đóng gói bằng "
-             "Docker Compose (4 container) và ra Internet qua Tailscale Funnel (HTTPS cổng 443: API, Socket.IO, Web CMS, IPN thanh "
+    K.P(doc, "Backend, dịch vụ AI và MediaMTX chạy trên một PC Windows có GPU RTX 5060 Ti 16GB, đặt cùng mạng LAN với camera, đóng gói bằng "
+             "Docker Compose (3 container) và ra Internet qua Tailscale Funnel (HTTPS cổng 443: API, Socket.IO, Web CMS, IPN thanh "
              "toán, HLS). App ElderCare và Web CMS kết nối tới backend qua địa chỉ Funnel; vòng tay chỉ nói chuyện Bluetooth LE với "
-             "điện thoại của người cao tuổi. Ảnh / clip sự cố và tệp hồ sơ y tế lưu trên Cloudinary, push qua Firebase Cloud Messaging. "
-             "Tên biến môi trường, tên lệnh dưới đây theo thiết kế (techstack v2.0, HLD / LLD v2.1); đối chiếu lại với README và "
+             "điện thoại của người cao tuổi. CSDL nằm trên MongoDB Atlas (cluster M0, CR-04). Ảnh / clip sự cố và tệp hồ sơ y tế lưu trên Cloudinary, push qua Firebase Cloud Messaging. "
+             "Tên biến môi trường, tên lệnh dưới đây theo thiết kế (techstack v2.2, HLD v2.2, LLD v2.1); đối chiếu lại với README và "
              ".env.example trong bản phát hành.")
 
     K.H(doc, "1. Yêu cầu phần cứng & phần mềm", 2)
     table(doc, ["Thành phần", "Yêu cầu"], [
-        ["Máy chủ (PC)", "PC Windows 64-bit hỗ trợ WSL2, GPU NVIDIA RTX 5060 Ti 16GB (driver hỗ trợ CUDA 12.8), nối mạng LAN cùng camera; "
-                         "nên bật BitLocker cho ổ chứa dữ liệu (RT-03)"],
+        ["Máy chủ (PC)", "PC Windows 64-bit hỗ trợ WSL2, GPU NVIDIA RTX 5060 Ti 16GB (driver hỗ trợ CUDA 12.8), nối mạng LAN cùng camera và có Internet ổn định "
+                         "(backend kết nối CSDL trên Atlas)"],
         ["Docker", "Docker Desktop (WSL2 + NVIDIA GPU) bản hiện hành, Docker Compose v2"],
         ["Tailscale", "Tailscale cho Windows bản hiện hành; tailnet được bật tính năng Funnel"],
         ["Camera", "Camera IP hỗ trợ RTSP trong LAN; không đặt trong phòng tắm / nhà vệ sinh"],
         ["Vòng tay ElderCare (Advanced)", "nRF52840 SuperMini + MAX30102 + pin LiPo 3.7 V 250–300 mAh có mạch bảo vệ; sạc qua cổng USB-C của board"],
         ["Điện thoại", "Android 8.0 trở lên (minSdk 26), có Bluetooth LE và camera (quét QR). Máy người cao tuổi bật định vị để gửi vị trí khi SOS"],
         ["Trình duyệt CMS", "Chrome hoặc Edge bản mới, màn hình rộng ≥ 1366 px"],
-        ["Dịch vụ ngoài", "Tài khoản Cloudinary (gói miễn phí); một project Firebase (google-services.json cho app, service account JSON cho "
+        ["Dịch vụ ngoài", "Tài khoản MongoDB Atlas (cluster M0 miễn phí); tài khoản Cloudinary (gói miễn phí); một project Firebase (google-services.json cho app, service account JSON cho "
                           "backend); tài khoản merchant sandbox VNPay và tài khoản test MoMo"],
         ["Máy build", "Git; Flutter 3.50.x stable + Android SDK; Node.js 24.x LTS + npm (CMS); Python 3.12 (chỉ khi chạy dịch vụ ai ngoài "
                       "Docker); Arduino IDE 2.3.x + lõi Adafruit nRF52 (firmware vòng tay)"],
     ], widths_cm=[3.8, 12.2])
-    K.P(doc, "Phiên bản thành phần trong các container:")
+    K.P(doc, "Phiên bản thành phần trong các container và CSDL:")
     table(doc, ["Container", "Công nghệ / phiên bản", "Vai trò"], [
         ["backend", "Node.js 24.x LTS, JavaScript (CommonJS), Express 5, Mongoose 8, Socket.IO 4.8, firebase-admin 13, cloudinary 2",
          "REST API cổng 3000 (app + CMS + IPN, Swagger /api/docs), /internal cổng 3001 (chỉ mạng Docker), Socket.IO /cms, deviceMonitor 60 s, "
          "phục vụ file tĩnh CMS"],
-        ["mongo", "MongoDB 8.0, replica set 1 node rs0", "CSDL 14 collection (transaction, TTL, time-series nhịp tim)"],
+        ["(ngoài PC) MongoDB Atlas", "MongoDB 8.0, cluster M0, replica set có sẵn", "CSDL 14 collection (transaction, TTL, time-series nhịp tim)"],
         ["ai", "Python 3.12, PyTorch 2.9 cu128, YOLO26-pose (Ultralytics), OpenCV 4", "Đọc RTSP, phát hiện ngã, gửi ảnh + clip 10 giây"],
         ["mediamtx", "MediaMTX 1.x", "Chuyển RTSP → HLS khi người thân hoặc nhân viên theo dõi xem trực tiếp"],
         ["(CMS, build vào backend)", "React 19, Vite 8, Ant Design 5, React Router 7, TanStack Query 5, socket.io-client 4.8, hls.js 1.x",
@@ -248,7 +251,8 @@ git checkout <<release tag>>""")
         "Sinh giá trị bí mật ngẫu nhiên, ví dụ: openssl rand -base64 32 (mỗi biến một giá trị riêng). Bản demo **chỉ dùng khóa sandbox/test** của VNPay, MoMo.",
     ])
     table(doc, ["Biến", "Ý nghĩa"], [
-        ["MONGO_URI", "Chuỗi kết nối MongoDB trong mạng Docker, có replicaSet=rs0 (vd mongodb://mongo:27017/eldercare?replicaSet=rs0)"],
+        ["MONGO_URI", "Chuỗi kết nối MongoDB Atlas, có tên database eldercare (vd mongodb+srv://<user>:<mật khẩu>@<cluster>.mongodb.net/"
+                      "eldercare?retryWrites=true&w=majority) – bí mật"],
         ["JWT_SECRET", "Khóa ký JWT một token cho mọi vai trò (app 30 ngày, CMS 12 giờ – CFG-13), token tạm TOTP 5 phút và token xem trực tiếp – bí mật"],
         ["FIELD_ENC_KEY", "Khóa AES-256-GCM 32 byte mã hóa rtspUrl, nội dung hồ sơ y tế, totpSecret – bí mật, không được mất"],
         ["AI_SERVICE_TOKEN", "Token dịch vụ cho /internal/* (header X-Service-Token) giữa ai và backend – bí mật"],
@@ -261,16 +265,17 @@ git checkout <<release tag>>""")
         ["TZ", "Asia/Ho_Chi_Minh"],
     ], widths_cm=[5.5, 10.5])
 
-    K.H(doc, "4. Khởi động CSDL và khởi tạo dữ liệu", 2)
-    K.P(doc, "MongoDB chạy replica set 1 node để dùng transaction (IPN → kích hoạt gói, điều nhân viên hiện trường); cần khởi tạo "
-             "replica set một lần trước khi chạy backend.")
+    K.H(doc, "4. Chuẩn bị CSDL trên MongoDB Atlas và khởi tạo dữ liệu", 2)
+    K.P(doc, "CSDL dùng MongoDB Atlas (CR-04). Cluster Atlas có sẵn replica set nên dùng được transaction (IPN → kích hoạt gói, điều "
+             "nhân viên hiện trường) mà không phải khởi tạo gì thêm. Làm một lần trên trang cloud.mongodb.com:")
+    steps(doc, [
+        "Database → Clusters → Create: chọn M0 (Free), MongoDB 8.0.",
+        "Security → Database Access → Add New Database User: kiểu Password, tên ví dụ eldercare_app, quyền \"Read and write to any database\".",
+        "Security → Network Access → Add IP Address: thêm IP công khai của PC chạy hệ thống (và máy của thành viên cần truy cập).",
+        "Cluster → Connect → Drivers: sao chép chuỗi kết nối, thay <db_username>, <db_password>, thêm /eldercare trước dấu ? rồi ghi vào MONGO_URI (mục 3).",
+    ])
     code(doc, """
 cd deploy
-docker compose up -d mongo
-docker compose exec mongo mongosh
-  > rs.initiate({_id: "rs0", members: [{_id: 0, host: "mongo:27017"}]})
-  > rs.status().members[0].stateStr          // phải trả về "PRIMARY"
-  > exit
 docker compose run --rm backend node scripts/seed.js""")
     K.bullets(doc, [
         "seed.js tạo collection time-series heart_rate_readings (TTL 30 ngày – CFG-08), chỉ mục của 14 collection, tài khoản Admin đầu tiên "
@@ -284,8 +289,8 @@ docker compose build
 docker compose up -d
 docker compose ps""")
     K.bullets(doc, [
-        "Bốn service backend, mongo, ai, mediamtx ở trạng thái running/healthy (healthcheck GET /health); restart: unless-stopped nên tự chạy lại khi PC khởi động.",
-        "Cổng 3000 (backend) và 8888 (HLS của mediamtx) chỉ mở trên 127.0.0.1 cho Tailscale; Mongo, cổng 3001 (/internal/*) và API điều khiển MediaMTX không mở ra ngoài.",
+        "Ba service backend, ai, mediamtx ở trạng thái running/healthy (healthcheck GET /health); restart: unless-stopped nên tự chạy lại khi PC khởi động.",
+        "Cổng 3000 (backend) và 8888 (HLS của mediamtx) chỉ mở trên 127.0.0.1 cho Tailscale; cổng 3001 (/internal/*) và API điều khiển MediaMTX không mở ra ngoài. CSDL Atlas chỉ nhận kết nối TLS từ IP trong Network Access.",
         "Kiểm tra GPU trong container ai: docker compose exec ai nvidia-smi (phải thấy RTX 5060 Ti). Nếu GPU trong WSL2 lỗi driver, "
         "chạy dự phòng thư mục ai/ bằng venv Python 3.12 trực tiếp trên Windows (RT-07).",
     ])
@@ -380,8 +385,8 @@ npm run build          # kết quả dist/ được đóng vào image backend kh
 
     K.H(doc, "12. Kiểm tra sau cài đặt", 2)
     table(doc, ["#", "Kiểm tra", "Kết quả mong đợi"], [
-        ["1", "docker compose ps", "4 service running/healthy"],
-        ["2", f"Mở {HOST}/health và {HOST}/api/docs", "Phản hồi OK (backend + Mongo); trang Swagger liệt kê endpoint"],
+        ["1", "docker compose ps", "3 service running/healthy"],
+        ["2", f"Mở {HOST}/health và {HOST}/api/docs", "Phản hồi OK (backend + kết nối Atlas); trang Swagger liệt kê endpoint"],
         ["3", "docker compose logs -f ai", "Đọc được luồng của từng camera, không lỗi CUDA"],
         ["4", "Người thân: F06 → \"Gắn máy người cao tuổi\" (F07), máy NCT quét QR (E01)", "F07 báo \"Đã gắn máy\"; máy NCT vào E02 → E03"],
         ["5", "Gói dịch vụ → mua gói bằng sandbox VNPay và MoMo", "F17 \"Đăng ký thành công\"; NCT hiện ở C13 tab \"Chưa phân công\""],
@@ -393,12 +398,12 @@ npm run build          # kết quả dist/ được đóng vào image backend kh
 
     K.H(doc, "13. Sao lưu và vận hành", 2)
     K.bullets(doc, [
-        "Sao lưu CSDL hằng ngày bằng Windows Task Scheduler chạy lệnh dưới (thư mục /backup của container mongo gắn volume ra ổ PC), "
-        "giữ 7 bản gần nhất; cất riêng FIELD_ENC_KEY (mất khóa là mất RTSP, hồ sơ y tế, TOTP). Media nằm trên Cloudinary.",
+        "Sao lưu CSDL hằng ngày bằng Windows Task Scheduler chạy lệnh dưới (Atlas M0 không tự sao lưu; lệnh dùng image mongo:8.0 "
+        "chỉ để chạy mongodump, tệp lưu ở D:/backup trên PC), giữ 7 bản gần nhất; cất riêng FIELD_ENC_KEY (mất khóa là mất RTSP, hồ sơ y tế, TOTP). Media nằm trên Cloudinary.",
         "Log JSON của backend (pino, đã che SĐT, mật khẩu, rtspUrl, nội dung hồ sơ y tế) xem bằng docker compose logs.",
-        "Toàn hệ thống chạy trên 1 PC – nên đặt BIOS tự bật khi có điện (xem Known Issues ở mục I).",
+        "Backend, AI, MediaMTX chạy trên 1 PC – nên đặt BIOS tự bật khi có điện (xem Known Issues ở mục I).",
     ])
-    code(doc, 'docker compose exec mongo mongodump --gzip --archive=/backup/eldercare_<<yyyyMMdd>>.gz')
+    code(doc, 'docker run --rm -v D:/backup:/backup mongo:8.0 mongodump --uri "<<MONGO_URI>>" --gzip --archive=/backup/eldercare_<<yyyyMMdd>>.gz')
 
 
 WF = [  # (tiêu đề, mục đích, [(loại, nội dung)])
@@ -567,7 +572,7 @@ def build(pages=None):
     doc = K.open_template("Template5_Final_Release_Document.docx")
     K.replace_text(doc, "<<Project name>>", NAME)
     K.replace_text(doc, "Hanoi, Jul 2022", "Hanoi, December 2026")
-    add_footer(doc, "ElderCare-FRD_v2.1")
+    add_footer(doc, "ElderCare-FRD_v2.2")
     # tên dự án dài hơn mẫu (3 dòng) -> bớt 3 dòng trống trên bìa để ngày vẫn nằm ở trang 1
     title = next(p for p in doc.paragraphs if p.text == "Final Release Document")._p
     for _ in range(3):
