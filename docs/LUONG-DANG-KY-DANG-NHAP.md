@@ -87,6 +87,8 @@ cd cms && npm install && npm run dev
 cd apps/mobile && flutter run
 ```
 
+Thử API không cần app / CMS: mở **Swagger** http://localhost:3000/api/docs (cách dùng: `backend/README.md`).
+
 Tài khoản mẫu (`npm run seed` trong `backend/`), mật khẩu `Demo12345`:
 `0900000001` Admin (CMS, có TOTP) · `0900000002` NV theo dõi (CMS) · `0900000003` NV hiện trường (app).
 Người thân tự đăng ký trên app.
