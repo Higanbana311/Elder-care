@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 ~$*
 Thumbs.db
+
+# RDS working backups (large, local only)
+docs/swp391/out/*_before-*.docx
