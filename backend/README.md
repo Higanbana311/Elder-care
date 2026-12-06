@@ -43,8 +43,7 @@ Cần: **Node.js 24** và **Docker Desktop** (để chạy MongoDB).
 src/
   server.js        # điểm khởi động: kết nối MongoDB rồi mở cổng
   app.js           # tạo Express app, gắn routes và middleware lỗi
-  config/          # env.js (biến môi trường), db.js (kết nối MongoDB)
-  config/          # + constants.js (hằng số CFG-xx)
+  config/          # env.js (biến môi trường), db.js (kết nối MongoDB), constants.js (hằng số CFG-xx)
   routes/          # khai báo URL → middleware → controller
   middlewares/     # auth.js (kiểm token), validate.js (kiểm dữ liệu), rateLimit.js, error.js
   controllers/     # đọc req, gọi service, trả { data }
