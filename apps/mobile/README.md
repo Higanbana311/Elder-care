@@ -1,0 +1,13 @@
+# ElderCare — app Android (Flutter)
+
+1 app, 3 chế độ (FSD §3.1): `lib/elder_mode/` (E01–E04) · `lib/family_mode/` (F04–F19) · `lib/responder_mode/` (R01–R03) ·
+`lib/shared/` (F01–F03, gọi API). Tên file mở đầu bằng mã màn hình FSD, vd `f01_login_screen.dart`.
+Mọi lời gọi API đi qua `lib/shared/api_client.dart` → `callApi()`.
+
+```bash
+flutter pub get
+flutter run                                                    # emulator: backend ở http://10.0.2.2:3000
+flutter run --dart-define=API_URL=http://<IP máy tính>:3000/api/v1   # điện thoại thật cùng mạng
+```
+
+Luồng đăng ký / đăng nhập: xem `docs/LUONG-DANG-KY-DANG-NHAP.md`.

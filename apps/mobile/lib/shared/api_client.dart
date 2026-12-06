@@ -1,0 +1,58 @@
+// Gọi backend. Mọi màn hình dùng hàm callApi() ở file này.
+// Backend trả { "data": ... } khi thành công, { "error": { code, message, details } } khi lỗi (api-spec §1.3).
+import 'package:dio/dio.dart';
+
+import 'session.dart';
+
+// Emulator Android: 10.0.2.2 chính là localhost của máy tính.
+// Chạy trên máy thật: flutter run --dart-define=API_URL=http://<IP máy tính>:3000/api/v1
+const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:3000/api/v1');
+
+final dio = Dio(BaseOptions(
+  baseUrl: apiUrl,
+  connectTimeout: const Duration(seconds: 10),
+  receiveTimeout: const Duration(seconds: 15),
+));
+
+// Lỗi trả về từ backend
+class ApiError implements Exception {
+  ApiError(this.code, this.message, this.details);
+
+  final String code; // vd: AUTH_INVALID
+  final String message; // câu hiển thị cho người dùng
+  final dynamic details; // VALIDATION_ERROR: [{ field, message }]
+
+  // Lấy câu lỗi của một ô nhập, vd fieldError('phone')
+  String? fieldError(String field) {
+    if (details is! List) return null;
+    for (final item in details) {
+      if (item['field'] == field) return item['message'];
+    }
+    return null;
+  }
+
+  @override
+  String toString() => message;
+}
+
+// method: 'GET', 'POST', 'PUT'... Trả về phần "data" (null nếu không có).
+Future<dynamic> callApi(String method, String path, [Object? body]) async {
+  final headers = <String, String>{};
+  if (session.token != null) {
+    headers['Authorization'] = 'Bearer ${session.token}';
+  }
+
+  try {
+    final res = await dio.request(path, data: body, options: Options(method: method, headers: headers));
+    if (res.data is Map) return res.data['data'];
+    return null;
+  } on DioException catch (e) {
+    final body = e.response?.data;
+    if (body is Map && body['error'] is Map) {
+      final err = body['error'];
+      throw ApiError(err['code'], err['message'], err['details']);
+    }
+    // Không có phản hồi từ server → mất mạng hoặc server tắt
+    throw ApiError('NETWORK', 'Không có kết nối mạng. Vui lòng thử lại.', null);
+  }
+}

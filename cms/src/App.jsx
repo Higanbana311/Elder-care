@@ -1,0 +1,75 @@
+// Bản đồ trang của CMS (FSD §3) và khung trang có menu trái (FSD §3.2).
+import { Layout, Menu } from 'antd'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { getMe } from './api.js'
+import C09UsersPage from './pages/admin/C09UsersPage.jsx'
+import C01LoginPage from './pages/auth/C01LoginPage.jsx'
+import C02TotpPage from './pages/auth/C02TotpPage.jsx'
+import C03AccountPage from './pages/auth/C03AccountPage.jsx'
+import C04MonitorPage from './pages/monitor/C04MonitorPage.jsx'
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Chưa đăng nhập */}
+        <Route path="/login" element={<C01LoginPage />} />
+        <Route path="/totp" element={<C02TotpPage />} />
+
+        {/* Đã đăng nhập: có menu trái */}
+        <Route element={<MainLayout />}>
+          <Route path="/" element={<HomeRedirect />} />
+          <Route path="/monitor" element={<C04MonitorPage />} />
+          <Route path="/admin/users" element={<C09UsersPage />} />
+          <Route path="/account" element={<C03AccountPage />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  )
+}
+
+// Trang chủ theo vai trò: NV theo dõi → C04, Admin → C09
+function HomeRedirect() {
+  const me = getMe()
+  return <Navigate to={me.role === 'ADMIN' ? '/admin/users' : '/monitor'} replace />
+}
+
+// Menu trái theo vai trò. TODO: thêm C05–C08 (NV theo dõi), C10–C14 (Admin) khi làm các trang đó
+const MENU = {
+  MONITOR: [
+    { key: '/monitor', label: 'Bảng theo dõi' },
+    { key: '/account', label: 'Tài khoản' },
+  ],
+  ADMIN: [
+    { key: '/admin/users', label: 'Người dùng' },
+    { key: '/account', label: 'Tài khoản' },
+  ],
+}
+
+function MainLayout() {
+  const me = getMe()
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  // Chưa đăng nhập → C01
+  if (!me) return <Navigate to="/login" replace />
+  // Mật khẩu tạm (QT-13) → chỉ được ở trang đổi mật khẩu
+  if (me.mustChangePassword && location.pathname !== '/account') return <Navigate to="/account" replace />
+
+  return (
+    <Layout style={{ minHeight: '100vh' }}>
+      <Layout.Sider theme="light" width={220}>
+        <div style={{ padding: 16, fontWeight: 'bold', fontSize: 18 }}>ElderCare</div>
+        <Menu
+          mode="inline"
+          selectedKeys={[location.pathname]}
+          items={MENU[me.role]}
+          onClick={(item) => navigate(item.key)}
+        />
+      </Layout.Sider>
+      <Layout.Content style={{ padding: 24 }}>
+        <Outlet />
+      </Layout.Content>
+    </Layout>
+  )
+}
