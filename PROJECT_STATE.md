@@ -19,9 +19,9 @@ Trạng thái: `NOT_STARTED` → `IN_PROGRESS` → `DONE` → `APPROVED` (hoặc
 | BRD.md            | BA          | APPROVED v2.1.1 | 2026-12-07 |
 | SRS.md            | BA          | APPROVED v2.1.1 | 2026-12-07 |
 | function-map.html | BA          | APPROVED (SRS v2.1.1) | 2026-12-07 |
-| techstack.md      | SA          | APPROVED v2.1.1 | 2026-12-07 |
-| HLD.md            | SA          | APPROVED v2.1.1 | 2026-12-07 |
-| architecture.html | SA          | APPROVED (HLD v2.1.1) | 2026-12-07 |
+| techstack.md      | SA          | APPROVED v2.2 (CR-04) | 2026-12-07 |
+| HLD.md            | SA          | APPROVED v2.2 (CR-04, ADR-28) | 2026-12-07 |
+| architecture.html | SA          | APPROVED (HLD v2.2) | 2026-12-07 |
 | FSD.md            | BA          | APPROVED v2.1.1 | 2026-12-07 |
 | LLD.md            | SA          | APPROVED v2.1.1 | 2026-12-07 |
 | api-spec.md       | SA          | APPROVED v2.1.1 | 2026-12-07 |
@@ -38,6 +38,7 @@ Trạng thái: `NOT_STARTED` → `IN_PROGRESS` → `DONE` → `APPROVED` (hoặc
 | GATE-2 | APPROVED | Chủ dự án | 2026-12-02 | SRS v0.3, techstack v0.1, HLD v0.1 + architecture.html |
 | GATE-CR-2 | APPROVED | Chủ dự án | 2026-12-07 | Phạm vi CR-03, tài liệu v2.1.1 (BRD, SRS, FSD, techstack, HLD, LLD, api-spec, design) = duyệt lại GATE-1 + GATE-2 |
 | GATE-3 | APPROVED | Chủ dự án | 2026-12-07 | Đóng băng thiết kế v2.1.1. Scaffold chưa có → làm đầu B4 |
+| GATE-CR-1 (CR-04) | APPROVED | Chủ dự án | 2026-12-07 | CSDL dùng MongoDB Atlas M0 — techstack v2.2, HLD v2.2 (ADR-28) |
 | GATE-4 | —       |             |      |         |
 | GATE-5 | —       |             |      |         |
 | GATE-6 | —       |             |      |         |
@@ -48,7 +49,7 @@ Trạng thái: `NOT_STARTED` → `IN_PROGRESS` → `DONE` → `APPROVED` (hoặc
 | CR-01 | Change Request | Cao | Gộp actor 13 → 10 để thu hẹp phạm vi (D-16 người thân ngang quyền, bỏ người thân chính & chuyển quyền; D-17 một vai trò Bác sĩ, giữ Admin gán, bỏ bác sĩ khám/QT-13/CFG-27; D-18 một vai trò Admin, bỏ SUPER_ADMIN/OPERATOR). Nguồn: bản RDS Google Docs do Vinh Hoàng sửa | Đã thay thế bởi CR-02/CR-03 | — | 2026-12-03 |
 | CR-02 | Change Request | Rất cao | Đổi phạm vi theo góp ý GV (D-19..D-38): bỏ bác sĩ/cơ sở y tế/đặt lịch khám/bệnh án/nhắc thuốc; 1 app Android 2 chế độ (NCT không đăng nhập / người thân); gói Free (ngã qua điện thoại + camera + SOS, báo người thân) và Premium (vòng tay nRF52840, trung tâm theo dõi chịu trách nhiệm xử lý sự cố, hồ sơ sức khỏe, báo cáo tuần, chăm sóc tại nhà) qua VNPay/MoMo; CMS 3 vai trò Admin / Nhân viên theo dõi / Chuyên viên y tế. Thay thế CR-01 ở phần bác sĩ/admin | Đã thay thế bởi CR-03 | — | 2026-12-03 |
 | CR-03 | Change Request | Rất cao | Đồng bộ phạm vi theo RDS Google Docs của nhóm: 12 actor (thêm Response Staff dùng app Android, Guest, Cloudinary, IP Camera, FCM; bỏ Chuyên viên y tế, Bộ hẹn giờ), phạm vi = 6 sơ đồ UC + ERD mới (Profile, Medical_record, camera thuộc NCT); gói Basic/Advanced đều trả phí; không OTP khi đăng ký (bỏ VerifyOTP), TOTP cho Admin; FCM giữ cho push; bỏ "Tôi ổn", ngã qua điện thoại, báo cáo tuần, chăm sóc tại nhà, trực/leo thang | APPROVED (v2.1.1) | — | 2026-12-07 |
-| CR-04 | Change Request | Trung bình | CSDL dùng **MongoDB Atlas** (M0, cluster của tài khoản Duy) thay container `mongo` trên PC (techstack §3.1/§3.6, HLD §6). Code không đổi (Atlas 8.0 có replica set → transaction, time-series, TTL). Ảnh hưởng: dữ liệu sức khỏe NCT nằm trên cloud; phải thêm IP từng máy ở Network Access; Docker Compose bỏ container `mongo`. Chưa sửa techstack / HLD / Final Release | Đang dùng ở môi trường dev, chờ duyệt | GATE-CR-1 | 2026-12-07 |
+| CR-04 | Change Request | Trung bình | CSDL dùng **MongoDB Atlas** (M0, cluster của tài khoản Duy) thay container `mongo` trên PC (techstack §3.1/§3.6, HLD §6). Code không đổi (Atlas 8.0 có replica set → transaction, time-series, TTL). Ảnh hưởng: dữ liệu sức khỏe NCT nằm trên cloud; phải thêm IP từng máy ở Network Access; Docker Compose bỏ container `mongo`. Đã sửa techstack v2.2, HLD v2.2 (ADR-28), architecture.html; bộ SWP391 chưa sửa | APPROVED | — | 2026-12-07 |
 
 ## Nhật ký (append-only)
 - 2026-12-02 — Khởi tạo dự án (Track A). BA viết `docs/ba/BRD.md` v0.1, chờ chủ dự án trả lời câu hỏi mở Q1–Q8 và duyệt GATE-1.
@@ -81,3 +82,4 @@ Trạng thái: `NOT_STARTED` → `IN_PROGRESS` → `DONE` → `APPROVED` (hoặc
 - 2026-12-07 — Dev dựng scaffold `backend/` (DoD GATE-3 còn thiếu): Express 5 + Mongoose 8, CommonJS; `src/server.js`, `src/app.js`, `config/env.js` + `db.js`, `utils/errors.js` (bảng mã lỗi SRS §3.6 + `AppError`), `middlewares/error.js` (envelope api-spec §1.3), `GET /health` (200 db up / 503 db down), 3 test Jest (không cần Mongo), README chạy local (Mongo 8 replica set `rs0` bằng Docker). Đã chạy thử với Mongo thật: health 200, 404 và JSON hỏng đúng envelope. Chưa làm (thêm khi viết tính năng đầu tiên): routes / controllers / services / models, Swagger, pino, ESLint + Prettier, Docker Compose. Tiếp theo: nhóm `auth`.
 - 2026-12-07 — Dev làm nhóm `auth` (FR-01..FR-05, api-spec #1–#9): models `User`, `Profile`; `middlewares/auth.js` (`requireUser`, `requireTotpToken`, chặn theo `tokenVersion`, `mustChangePassword`), `validate.js` (express-validator, luật V-PHONE/V-PASS/V-NAME/V-DOB/V-TOTP), `rateLimit.js` (đăng ký 5/giờ, API 300/phút); `auth.service.js` (argon2id, JWT theo kênh CFG-13, khóa tạm CFG-10 tính cả TOTP và đổi mật khẩu, TOTP `otplib` 12 + secret AES-GCM `utils/crypto.js`); `config/constants.js`, `utils/enums.js`; `scripts/seed.js` (Admin / NV theo dõi / NV hiện trường mẫu), `scripts/reset-totp.js`. Bắt buộc `.env` có `JWT_SECRET`, `FIELD_ENC_KEY`. 13 test Jest qua (test auth dùng Mongo thật, DB `eldercare_test`). Chưa làm: `requireDevice` / `requireService` (làm cùng nhóm `device` / `internal`), Swagger, pino. Tiếp theo: nhóm `elders`.
 - 2026-12-07 — Chuyển CSDL dev sang MongoDB Atlas (CR-04): cluster `cluster0.uwmtsed` trong project của Duy, database `eldercare`, user `eldercare_app` (chuỗi kết nối chỉ ở `backend/.env`, không commit). Kết nối được (MongoDB 8.0, replica set), đã chạy `npm run seed` (3 tài khoản mẫu), thử health / đăng nhập / đăng ký qua server thật đều đúng. Cluster của Vinh (`dslurjh`) không dùng nữa. `npm test` vẫn chạy trên Mongo local (DB `eldercare_test`). README thêm cách dùng Atlas.
+- 2026-12-07 — Chủ dự án duyệt **CR-04** (MongoDB Atlas M0). Đã thử trên Atlas: transaction, time-series + TTL chạy được. Sửa techstack v2.2 (T-03, T-06, §3.1, §3.6 — PC còn 3 container, sao lưu `mongodump --uri` về PC, §4 thêm `MONGO_URI`, RT-03, thêm RT-19 rủi ro Atlas M0), HLD v2.2 (sơ đồ §2 đưa CSDL ra ngoài PC, §3, §5, §6, ADR-28), architecture.html. Không ghi vùng của cluster (chưa xác minh). Chưa sửa bộ SWP391 (`build_final_release.py` phần cài đặt / sao lưu, RDS phụ lục DE-7 + giới thiệu CSDL §3.1, Excel SYS-01) — các file docx / xlsx trong `out/` vẫn ghi container `mongo`.

@@ -1,10 +1,14 @@
 # Techstack — ElderCare
 
-| Phiên bản | v2.0 | Ngày | 2026-12-06 | Người viết | SA | Trạng thái | DONE — chờ duyệt CR-03 |
-|-----------|------|------|------------|------------|----|-----------|------------------------|
+| Phiên bản | v2.2 | Ngày | 2026-12-07 | Người viết | SA | Trạng thái | APPROVED (CR-04) |
+|-----------|------|------|------------|------------|----|-----------|------------------|
 
 Căn cứ: [BRD v2.0](../ba/BRD.md) · [SRS v2.0](../ba/SRS.md) (CR-03, D-39..D-52). Kiến trúc ở [HLD v2.0](HLD.md).
 
+> **v2.2 (CR-04, 2026-12-07):** CSDL chuyển từ container `mongo` trên PC sang **MongoDB Atlas M0** (miễn phí,
+> MongoDB 8.0, replica set có sẵn). Code không đổi: transaction, time-series + TTL chạy được trên M0 (đã thử). PC còn 3 container.
+> Đổi: T-03, T-06, §3.1 CSDL, §3.6, §4 bí mật (`MONGO_URI`), RT-03, thêm RT-19.
+>
 > **v2.0 (CR-03):** phạm vi theo RDS Google Docs của nhóm. **Thêm:** Cloudinary (lưu ảnh/clip sự cố, tệp hồ sơ y tế — actor
 > trong RDS), `otplib` (TOTP cho Admin), `multer` (nhận tệp), chế độ **nhân viên hiện trường** trong app. **Bỏ:** bộ hẹn giờ
 > `jobs` + `node-cron` (không còn đếm ngược, leo thang, báo cáo tuần — hạn gói tính khi đọc), Socket.IO trong app (chỉ CMS
@@ -18,10 +22,10 @@ Căn cứ: [BRD v2.0](../ba/BRD.md) · [SRS v2.0](../ba/SRS.md) (CR-03, D-39..D-
 |---|----------|-----------|
 | T-01 | Kiểu kiến trúc | **Monolith** (1 backend chia theo lớp) + **1 dịch vụ AI** tách riêng (Python, GPU). Không microservices |
 | T-02 | Backend | **Node.js + Express 5** (JavaScript), chia lớp route / middleware / controller / service / model; **Swagger tự sinh** |
-| T-03 | CSDL | **MongoDB** (replica set 1 node để có transaction) |
+| T-03 | CSDL | **MongoDB Atlas M0** (cloud, miễn phí; replica set có sẵn nên có transaction) — CR-04 |
 | T-04 ⏳ | Mobile | **Flutter** — **1 app Android**, **3 chế độ**: NCT (không đăng nhập) / người thân / nhân viên hiện trường (theo vai trò tài khoản) — CR-03, D-45 |
 | T-05 ⏳ | Web CMS | **React + Vite** + Ant Design; 2 vai trò `ADMIN` / `MONITOR` |
-| T-06 | Nơi chạy demo | **Toàn bộ trên PC RTX 5060 Ti 16GB**, Docker Compose; ra Internet qua **Tailscale Funnel** |
+| T-06 | Nơi chạy demo | **PC RTX 5060 Ti 16GB**, Docker Compose (backend, AI, MediaMTX); ra Internet qua **Tailscale Funnel**. CSDL trên **MongoDB Atlas** (CR-04) |
 | T-07 ⏳ | OTP / 2FA | **Không OTP** khi đăng ký / quên mật khẩu (D-46). **TOTP** (RFC 6238) cho Admin bằng `otplib` (D-47) |
 | T-08 | Version | Bảng §3: ✅ đã xác nhận trước; ⏳ chờ xác nhận cùng CR-03 |
 | T-09 ⏳ | Vòng tay ElderCare | **nRF52840 SuperMini + MAX30102** + pin LiPo; firmware Arduino (lõi Adafruit nRF52, Bluefruit); BLE GATT tới điện thoại NCT. **Bỏ MPU6050** (không còn phát hiện ngã / vận động bằng vòng) |
@@ -43,7 +47,7 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 | Runtime | Node.js | **24.x LTS** | LTS tới 04/2028 | Node 26 LTS; Java + Spring Boot | NFR-08 | ✅ |
 | Ngôn ngữ | JavaScript (CommonJS) | theo Node 24 | Ít khái niệm nhất; enum khai một chỗ `utils/enums.js` + `enum` trong Mongoose | TypeScript | NFR-20 | ✅ |
 | Framework API | Express | **5.x** | Phổ biến, luồng đọc được: route → middleware → controller → service → model; lỗi `async` tự tới middleware lỗi | NestJS 11; Fastify 5 | NFR-08, NFR-20 | ✅ |
-| CSDL | MongoDB | **8.0.x** | Replica set 1 node → **transaction** (IPN → kích hoạt gói); **time-series** cho nhịp tim + **TTL** 30 ngày; `findOneAndUpdate` có điều kiện cho điều nhân viên hiện trường | PostgreSQL 18 | NFR-07, NFR-09 | ✅ |
+| CSDL | **MongoDB Atlas M0** | **8.0.x** | Cả nhóm dùng chung một CSDL không cần PC bật; replica set có sẵn → **transaction** (IPN → kích hoạt gói); **time-series** cho nhịp tim + **TTL** 30 ngày; `findOneAndUpdate` có điều kiện cho điều nhân viên hiện trường | PostgreSQL 18; container MongoDB trên PC (trước CR-04) | NFR-07, NFR-09 | ✅ |
 | ODM | Mongoose | **8.x** | Mỗi collection một file `models/<tên>.model.js` | Driver thuần | — | ✅ |
 | Xác thực | `jsonwebtoken` + **argon2id** (`argon2`) | mới nhất (khóa `package-lock.json`) | **Một access token** (app 30 ngày, CMS 12 giờ — CFG-13), thu hồi bằng `tokenVersion` trong user → không cần refresh token / bảng phiên. Máy NCT dùng **khóa thiết bị** (`X-Device-Key`, lưu băm SHA-256) | Access + refresh xoay vòng (v1.x — thêm 1 collection và 1 luồng); session cookie | NFR-12 | ⏳ |
 | TOTP ⏳ | `otplib` (`authenticator`) + `qrcode` (tạo ảnh QR data URL) | **12.x / 1.5.x** | 2 hàm: `generateSecret`, `verify`; cửa sổ ±1 bước 30 s; secret mã hóa AES-GCM | `speakeasy` (ngừng bảo trì) | FR-03, NFR-12 | ⏳ |
@@ -112,10 +116,10 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 | Lớp | Lựa chọn | Lý do | Xác nhận |
 |-----|----------|-------|:--------:|
 | Máy chạy | PC Windows, RTX 5060 Ti, cùng LAN với camera | GPU; RTSP trong LAN | ✅ |
-| Đóng gói | Docker Desktop (WSL2 + GPU) + Compose v2 — **4 container**: `backend` (Express + Socket.IO + file tĩnh CMS), `mongo`, `ai`, `mediamtx` | Tái lập được | ✅ |
+| Đóng gói | Docker Desktop (WSL2 + GPU) + Compose v2 — **3 container**: `backend` (Express + Socket.IO + file tĩnh CMS), `ai`, `mediamtx` — CSDL ở Atlas (CR-04) | Tái lập được | ✅ |
 | Ra Internet | **Tailscale Funnel** (HTTPS, tên cố định `*.ts.net` cho IPN) | Miễn phí | ✅ |
-| Dịch vụ ngoài | Cloudinary (free), Firebase project (chỉ FCM), VNPay/MoMo sandbox | — | ⏳ |
-| Sao lưu | `mongodump` hằng ngày giữ 7 bản (media nằm trên Cloudinary) | NFR-19 | ✅ |
+| Dịch vụ ngoài | MongoDB Atlas M0 (CR-04), Cloudinary (free), Firebase project (chỉ FCM), VNPay/MoMo sandbox | — | ⏳ |
+| Sao lưu | `mongodump --uri <Atlas>` hằng ngày về PC, giữ 7 bản (M0 không có sao lưu tự động; media nằm trên Cloudinary) | NFR-19 | ✅ |
 | Kiểm thử | Jest (backend — có test chữ ký VNPay/MoMo, QT-07 điều người đồng thời, quy tắc nhịp tim) · `flutter_test` · Vitest (CMS) · pytest (AI) | Mặc định framework | ✅ |
 
 ## 4. Chuẩn dự án
@@ -128,7 +132,7 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 | `cms/src` | `pages/monitor/` (C04–C08) · `pages/admin/` (C09–C14) · `pages/auth/` (C01–C03) · `api/` · `socket.js` · `theme.js` |
 | Định dạng mã | ESLint + Prettier (JS) · `dart format` + `flutter_lints` · `ruff` |
 | Mã ứng dụng Android | `vn.eldercare.app` |
-| Bí mật (`.env`, không commit) | `JWT_SECRET`, `FIELD_ENC_KEY` (AES), `FIREBASE_SERVICE_ACCOUNT`, `CLOUDINARY_URL`, `AI_SERVICE_TOKEN`, `VNP_TMN_CODE`, `VNP_HASH_SECRET`, `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY` — bản demo chỉ khóa sandbox/test |
+| Bí mật (`.env`, không commit) | `MONGO_URI` (chứa mật khẩu user Atlas), `JWT_SECRET`, `FIELD_ENC_KEY` (AES), `FIREBASE_SERVICE_ACCOUNT`, `CLOUDINARY_URL`, `AI_SERVICE_TOKEN`, `VNP_TMN_CODE`, `VNP_HASH_SECRET`, `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY` — bản demo chỉ khóa sandbox/test |
 
 ## 5. Ràng buộc & rủi ro công nghệ
 
@@ -136,7 +140,7 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 |---|--------|-----------|------------|
 | RT-01 | YOLO26 giấy phép AGPL-3.0 | Thương mại phải mở mã | Đồ án phi thương mại → chấp nhận |
 | RT-02 | Giấy phép `flutter_blue_plus` cho tổ chức thương mại | — | Dự phòng `flutter_reactive_ble` |
-| RT-03 | MongoDB Community không mã hóa khi lưu | NFR-13 | AES-GCM tầng ứng dụng cho trường nhạy cảm + BitLocker ổ PC |
+| RT-03 | Mã hóa khi lưu | NFR-13 | Atlas mã hóa ổ đĩa sẵn; thêm AES-GCM tầng ứng dụng cho trường nhạy cảm (CR-04) |
 | RT-04 | MongoDB thiếu khóa ngoại | Dữ liệu mồ côi, điều trùng người | Kiểm tra trong service; unique index; cập nhật có điều kiện; transaction cho IPN |
 | RT-05 | Một PC chạy tất cả; IPN tới lúc PC tắt | Mất IPN | Cổng gửi lại IPN; IPN hợp lệ tới muộn vẫn kích hoạt |
 | RT-06 | Tailscale Funnel giới hạn băng thông | Xem trực tiếp chậm | Phiên xem ≤ 5 phút |
@@ -152,6 +156,7 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 | RT-16 | Sandbox VNPay/MoMo cần đăng ký merchant test | Không demo được | Đăng ký sớm B4; công cụ giả IPN cho test |
 | RT-17 | BLE "Just Works" | Nghe lén cự ly gần | Chỉ nhận vòng có mã khớp; dữ liệu BLE không chứa danh tính |
 | RT-18 | JavaScript không kiểu tĩnh | Sai tên trường chỉ lộ khi chạy | `utils/enums.js`; Mongoose `enum`/`required`; `express-validator` |
+| RT-19 | **Atlas M0 (CR-04):** dữ liệu sức khỏe NCT ra cloud; giới hạn 512 MB, CPU dùng chung, không sao lưu tự động; chỉ IP trong Network Access mới kết nối được | Lộ dữ liệu; đầy dung lượng; mất dữ liệu; máy mới không chạy được | User riêng `eldercare_app` quyền readWrite, mật khẩu chỉ ở `.env`; Network Access chỉ IP máy nhóm + PC demo; TLS bắt buộc; nhịp tim TTL 30 ngày, demo vài NCT; `mongodump` hằng ngày; `npm test` dùng Mongo local (test xóa CSDL) |
 
 ---
 
@@ -160,4 +165,5 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 - [x] Mỗi actor ngoài của RDS có công nghệ tương ứng: Cloudinary (T-12), FCM (T-13), VNPay/MoMo (T-11), Camera IP + AI (§3.2), Vòng tay (§3.5).
 - [x] Bỏ thành phần không còn trong phạm vi (jobs, node-cron, sensors_plus, sqlcipher, socket trong app, MPU6050).
 - [x] FCM gói trong 1 hàm (D-50); TOTP 2 hàm (`otplib`).
-- [ ] Chủ dự án xác nhận các dòng ⏳ cùng CR-03.
+- [x] Chủ dự án xác nhận các dòng ⏳ cùng CR-03 (GATE-CR-2, 2026-12-07).
+- [x] CR-04 MongoDB Atlas: T-03, T-06, §3.1, §3.6, §4, RT-03, RT-19 (duyệt 2026-12-07).

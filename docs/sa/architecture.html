@@ -115,7 +115,7 @@ const DATA = {
       {id:"mtx", name:"MediaMTX", status:"change", techs:["RTSP → HLS","sourceOnDemand","auth hook"], serves:"FR-41", desc:"Backend khai path cam_<id> qua API điều khiển; người thân và NV theo dõi được giao xem 5 phút / phiên; mỗi yêu cầu được backend xác thực."}
     ]},
     { id:"L4", name:"Dữ liệu", note:"trên PC + Cloudinary", blocks:[
-      {id:"mongo", name:"MongoDB 8.0", status:"change", techs:["Replica set rs0","Time-series","TTL index"], desc:"14 collection theo ERD RDS; transaction cho IPN, điều người, hoàn tất nhiệm vụ; trường nhạy cảm mã hóa AES-256-GCM."},
+      {id:"mongo", name:"MongoDB Atlas M0 (MongoDB 8.0)", status:"change", techs:["Atlas M0 (cloud)","Replica set","Time-series","TTL index"], desc:"CR-04: CSDL trên Atlas, ngoài PC; chỉ IP trong Network Access kết nối được. 14 collection theo ERD RDS; transaction cho IPN, điều người, hoàn tất nhiệm vụ; trường nhạy cảm mã hóa AES-256-GCM."},
       {id:"cld", name:"Cloudinary", status:"new", techs:["authenticated","URL ký 1 giờ"], desc:"Ảnh / clip sự cố và tệp hồ sơ y tế; chỉ backend giữ khóa (thay kho tệp mã hóa trên volume)."}
     ]},
     { id:"L5", name:"Tích hợp ngoài", note:"bên ngoài hệ thống", blocks:[
@@ -125,9 +125,9 @@ const DATA = {
       {id:"ext", name:"Xe cứu thương ngoài (115 / bệnh viện)", status:"na", techs:["Điện thoại"], desc:"Ngoài hệ thống: NV theo dõi gọi rồi ghi nhận trên CMS (đóng sự cố EXTERNAL)."}
     ]},
     { id:"L6", name:"Xuyên suốt", note:"cross-cutting", blocks:[
-      {id:"docker", name:"Docker Compose", status:"keep", techs:["WSL2","NVIDIA GPU"], desc:"4 container: backend, mongo, ai, mediamtx; restart unless-stopped; healthcheck /health."},
+      {id:"docker", name:"Docker Compose", status:"keep", techs:["WSL2","NVIDIA GPU"], desc:"3 container: backend, ai, mediamtx (CSDL ở Atlas — CR-04); restart unless-stopped; healthcheck /health."},
       {id:"log", name:"Log", status:"keep", techs:["pino JSON"], desc:"Không PII, không dữ liệu sức khỏe."},
-      {id:"backup", name:"Sao lưu", status:"keep", techs:["mongodump"], desc:"Hằng ngày, giữ 7 bản."},
+      {id:"backup", name:"Sao lưu", status:"keep", techs:["mongodump"], desc:"Hằng ngày từ Atlas về PC, giữ 7 bản (M0 không tự sao lưu)."},
       {id:"secret", name:"Bí mật", status:"change", techs:[".env trên PC","BitLocker"], desc:"JWT, khóa AES, service account Firebase, CLOUDINARY_URL, token AI, khóa VNPay / MoMo sandbox — ngoài repo."}
     ]}
   ],

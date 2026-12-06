@@ -1,11 +1,13 @@
 # HLD — ElderCare
 
-| Phiên bản | v2.1 | Ngày | 2026-12-06 | Người viết | SA | Trạng thái | DONE — chờ duyệt CR-03 |
-|-----------|------|------|------------|------------|----|-----------|------------------------|
+| Phiên bản | v2.2 | Ngày | 2026-12-07 | Người viết | SA | Trạng thái | APPROVED (CR-04) |
+|-----------|------|------|------------|------------|----|-----------|------------------|
 
 Căn cứ: [SRS v2.0](../ba/SRS.md) · [techstack v2.0](techstack.md). Chi tiết dữ liệu / API ở [LLD v2.0](LLD.md),
 [api-spec v2.0](api-spec.md). Sơ đồ trực quan: [architecture.html](architecture.html).
 
+> **v2.2 (CR-04, 2026-12-07):** CSDL ra khỏi PC, dùng **MongoDB Atlas M0** (ADR-28). Sửa §2 sơ đồ, §3 bảng thành phần, §5, §6.
+>
 > **v2.1.1 (2026-12-07 — chốt 4 điểm treo):** *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (dòng thời gian F19); *Subscription* thêm `payment: {provider, status}` (lịch sử đăng ký F15); C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44); thêm **CFG-16** SĐT hỗ trợ (hằng số trong app / CMS, số mẫu `1900 0000`).
 >
 > **v2.1 (2026-12-06 — swimlane "Incident Handling" mới):** người thân phản hồi sự cố (`familyResponse`, kết quả
@@ -39,10 +41,8 @@ flowchart LR
   end
   subgraph PC["PC dự án — Docker Compose"]
     BE["backend<br/>Express 5 + Socket.IO<br/>+ file tĩnh CMS"]
-    DB[("mongo 8<br/>rs0")]
     AI["ai<br/>Python + YOLO26-pose"]
     MTX["mediamtx<br/>RTSP → HLS"]
-    BE --- DB
     AI -- REST nội bộ --> BE
     MTX -- hook xác thực --> BE
   end
@@ -55,6 +55,7 @@ flowchart LR
   F["Tailscale Funnel<br/>*.ts.net"] --> BE
   F --> MTX
   BE -- push --> FCM["FCM"] -.-> EPH & FAM & RES
+  BE -- TLS (IP được cho phép) --> DB[("MongoDB Atlas M0<br/>MongoDB 8")]
   BE <-- tệp / URL ký --> CLD["Cloudinary"]
   BE <-- tạo GD / IPN --> PG["VNPay / MoMo"]
   PG -- IPN --> F
@@ -65,7 +66,7 @@ flowchart LR
 | Thành phần | Trách nhiệm | Công nghệ |
 |-----------|-------------|-----------|
 | `backend` | Mọi API, phân quyền, sự cố, nhiệm vụ, thanh toán, push, Socket.IO CMS, phục vụ file tĩnh CMS, vòng kiểm thiết bị 60 s | Express 5, Mongoose 8 |
-| `mongo` | Dữ liệu (14 collection — LLD §1) | MongoDB 8 replica set 1 node |
+| MongoDB Atlas (ngoài PC — CR-04) | Dữ liệu (14 collection — LLD §1) | Atlas M0, MongoDB 8, replica set có sẵn |
 | `ai` | Lấy danh sách camera cần phân tích mỗi 60 s, đọc RTSP, phát hiện ngã, gửi ảnh + clip; báo trạng thái camera | Python 3.12, YOLO26-pose, OpenCV |
 | `mediamtx` | Chuyển RTSP → HLS cho xem trực tiếp; hỏi backend mỗi lần mở luồng | MediaMTX 1.x |
 | App Android | 3 chế độ; dịch vụ nền máy NCT (BLE + gửi nhịp tim) | Flutter |
@@ -227,16 +228,18 @@ now − CFG-05` và `offlineNotified=false` → push `DEVICE_OFFLINE` người t
 | Cloudinary | backend ↔ Cloudinary | `CLOUDINARY_URL` | `utils/media.js` — upload / signedUrl / destroy; thư mục `eldercare/incidents/<id>`, `eldercare/medical/<elderId>` |
 | VNPay / MoMo | 2 chiều | HMAC-SHA512 / HMAC-SHA256 | IPN qua Funnel; return URL chỉ hiện trang "Quay lại ứng dụng" |
 | Vòng tay | BLE GATT → máy NCT | Just Works | techstack §3.5, LLD §2.5 |
+| MongoDB Atlas | backend → Atlas | `MONGO_URI` (`mongodb+srv`, TLS, user `eldercare_app` quyền readWrite) | Network Access chỉ cho IP máy nhóm + PC demo (ADR-28) |
 
 ## 6. Hạ tầng & môi trường
 
 | Hạng mục | Giá trị |
 |----------|---------|
-| Container | `backend` (3000 ra Funnel; 3001 chỉ `/internal/*` trong mạng Docker), `mongo` (27017, chỉ mạng nội bộ), `ai` (GPU, không mở cổng), `mediamtx` (8888 HLS, 8554 RTSP nội bộ) |
+| Container | `backend` (3000 ra Funnel; 3001 chỉ `/internal/*` trong mạng Docker), `ai` (GPU, không mở cổng), `mediamtx` (8888 HLS, 8554 RTSP nội bộ) |
 | Ra ngoài | Tailscale Funnel: `https://<máy>.ts.net/` → backend 3000 (API, CMS, Socket.IO); `/live/` → mediamtx 8888 |
 | Môi trường | Chỉ 1 môi trường demo (= UAT); dữ liệu seed giả; khóa sandbox |
 | Khởi động | `docker compose up -d`; `restart: unless-stopped`; script seed tạo Admin đầu tiên + gói mẫu + vòng tay mẫu |
-| Sao lưu | `mongodump` hằng ngày (Task Scheduler) giữ 7 bản |
+| CSDL | MongoDB Atlas M0, database `eldercare`. Test tự động chạy trên Mongo local (`eldercare_test`) |
+| Sao lưu | `mongodump --uri <Atlas>` hằng ngày về PC (Task Scheduler) giữ 7 bản — M0 không có sao lưu tự động |
 
 ## 7. Xuyên suốt (cross-cutting)
 
@@ -262,7 +265,7 @@ now − CFG-05` và `offlineNotified=false` → push `DEVICE_OFFLINE` người t
 
 ## 8. Quyết định kiến trúc (ADR ngắn)
 
-**Giữ:** ADR-01 (monolith + AI riêng), ADR-02 (Mongo replica set 1 node), ADR-05 (AI ↔ backend REST nội bộ), ADR-07 (xem trực
+**Giữ:** ADR-01 (monolith + AI riêng), ADR-02 (Mongo replica set — từ CR-04 do Atlas cung cấp), ADR-05 (AI ↔ backend REST nội bộ), ADR-07 (xem trực
 tiếp MediaMTX + hook — mở rộng: nhân viên theo dõi xem camera NCT được giao, D-44), ADR-08 (1 PC + Tailscale Funnel), ADR-10 (push
 chỉ mang mã), ADR-13 (VNPay/MoMo trực tiếp, chỉ IPN kích hoạt), ADR-14 (vòng tay tự chế qua BLE máy NCT — rút gọn GATT),
 ADR-19 (Express 5 + JavaScript chia lớp).
@@ -288,6 +291,9 @@ ADR-12 (thay bằng ADR-24), ADR-15, ADR-16 (bỏ ngưỡng trên máy NCT và n
 - **ADR-26 — Media trên Cloudinary, backend là nơi duy nhất giữ khóa.** Bối cảnh: Cloudinary là actor trong RDS. → `ai` gửi tệp
   cho backend, backend tải lên; tạo sự cố không chờ tải lên xong (§4.2). → Ảnh trong nhà ra khỏi PC (RT-10), giảm bằng
   `authenticated` + URL ký.
+- **ADR-28 — CSDL trên MongoDB Atlas M0 (CR-04, 2026-12-07).** Bối cảnh: cả nhóm cần dùng chung một CSDL khi lập trình, không
+  phụ thuộc PC demo bật. → Backend nối Atlas qua `MONGO_URI`; Compose bỏ container `mongo`. Code không đổi (transaction,
+  time-series + TTL đã thử trên M0). → Dữ liệu sức khỏe ra cloud, giới hạn 512 MB, tự sao lưu bằng `mongodump` (techstack RT-19).
 - **ADR-27 — Quy tắc nhịp tim ở backend.** Bối cảnh: RDS ghi "AI Detection Service" nhận nhịp tim; dịch vụ AI là Python GPU
   cho camera. → Hàm thuần `isAbnormal` trong `heartRate.service`, có unit test; máy NCT chỉ chuyển dữ liệu. → Cảnh báo phụ
   thuộc mạng máy NCT (chấp nhận; đệm 1 giờ gửi bù).
@@ -309,4 +315,5 @@ ADR-12 (thay bằng ADR-24), ADR-15, ADR-16 (bỏ ngưỡng trên máy NCT và n
 - [x] Sơ đồ có đủ 12 actor của Context Diagram RDS (NCT/máy NCT, người thân, NV theo dõi, NV hiện trường, Admin, khách qua app, AI, vòng tay, cổng thanh toán, Cloudinary, camera, FCM).
 - [x] Luồng chính: gắn máy QR, phát hiện → sự cố, nhịp tim, điều người → hoàn tất, thanh toán → IPN, xem trực tiếp, TOTP, kiểm thiết bị.
 - [x] ADR giữ / hết hiệu lực / mới (ADR-20..27) ghi rõ.
-- [ ] Chủ dự án duyệt CR-03.
+- [x] Chủ dự án duyệt CR-03 (GATE-CR-2, 2026-12-07).
+- [x] CR-04 MongoDB Atlas (ADR-28) duyệt 2026-12-07.
