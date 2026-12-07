@@ -1,11 +1,14 @@
 # HLD — ElderCare
 
-| Phiên bản | v2.2 | Ngày | 2026-12-07 | Người viết | SA | Trạng thái | APPROVED (CR-04) |
+| Phiên bản | v2.3 | Ngày | 2026-12-07 | Người viết | SA | Trạng thái | DONE — chờ duyệt CR-05 |
 |-----------|------|------|------------|------------|----|-----------|------------------|
 
 Căn cứ: [SRS v2.0](../ba/SRS.md) · [techstack v2.0](techstack.md). Chi tiết dữ liệu / API ở [LLD v2.0](LLD.md),
 [api-spec v2.0](api-spec.md). Sơ đồ trực quan: [architecture.html](architecture.html).
 
+> **v2.3 (CR-05, 2026-12-07):** vòng tay thêm SpO2, nút SOS, phát hiện ngã (ADR-29). Sửa §3 bảng thành phần, §3.2 dịch vụ nền,
+> §4.2 nguồn `WEARABLE_FALL`, §4.3 SpO2. Không thêm module, không thêm endpoint.
+>
 > **v2.2 (CR-04, 2026-12-07):** CSDL ra khỏi PC, dùng **MongoDB Atlas M0** (ADR-28). Sửa §2 sơ đồ, §3 bảng thành phần, §5, §6.
 >
 > **v2.1.1 (2026-12-07 — chốt 4 điểm treo):** *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (dòng thời gian F19); *Subscription* thêm `payment: {provider, status}` (lịch sử đăng ký F15); C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44); thêm **CFG-16** SĐT hỗ trợ (hằng số trong app / CMS, số mẫu `1900 0000`).
@@ -71,7 +74,7 @@ flowchart LR
 | `mediamtx` | Chuyển RTSP → HLS cho xem trực tiếp; hỏi backend mỗi lần mở luồng | MediaMTX 1.x |
 | App Android | 3 chế độ; dịch vụ nền máy NCT (BLE + gửi nhịp tim) | Flutter |
 | Web CMS | 2 vai trò; realtime qua Socket.IO | React + Vite + Ant Design |
-| Vòng tay | Đo nhịp tim, đeo, pin; BLE GATT | nRF52840 + MAX30102 |
+| Vòng tay | Đo nhịp tim, SpO2, đeo, pin; phát hiện ngã; nút SOS; BLE GATT | nRF52840 + MAX30102 + MPU6050 |
 
 ### 3.1 Nhóm nghiệp vụ backend & dữ liệu sở hữu
 
@@ -98,6 +101,7 @@ không phải thư mục (ADR-19). Model chỉ được service cùng nhóm ghi;
 - **Chọn chế độ khi mở** (FSD §3.1): có khóa thiết bị → Chế độ NCT; có phiên → theo vai trò `FAMILY` / `RESPONDER`; không → E01.
 - **Dịch vụ nền** (`flutter_foreground_task`) **chỉ chạy trên máy NCT**: kết nối vòng tay có tên `EC-<mã vòng>` (mã lấy từ
   `GET /device/me` mỗi 60 s), gửi `POST /device/heart-rate` mỗi CFG-04 (lô gồm các bản ghi chưa gửi, đệm RAM ≤ 1 giờ).
+  Nhận notify `sosButton` / `fallAlert` từ vòng → lấy GPS → `POST /device/sos` với `cause` `SOS` / `FALL` → mở E04 (CR-05).
 - Máy người thân / hiện trường **không** có dịch vụ nền; nhận việc qua FCM.
 
 ## 4. Luồng dữ liệu chính
@@ -120,7 +124,7 @@ sequenceDiagram
   B-->>F: {paired: true}
 ```
 
-### 4.2 Phát hiện → sự cố → cảnh báo CMS (FR-30, FR-31, FR-32, FR-43) — luồng quan trọng nhất
+### 4.2 Phát hiện → sự cố → cảnh báo CMS (FR-30, FR-31, FR-32, FR-34, FR-43) — luồng quan trọng nhất
 ```mermaid
 sequenceDiagram
   participant S as Nguồn (ai / máy NCT / NV)
@@ -139,13 +143,15 @@ sequenceDiagram
     B->>B: chỉ khi TẠO mới: push INCIDENT_NEW → người thân (FR-46)
   end
 ```
-- `ai`: `POST /internal/detections` (multipart). Máy NCT: `POST /device/sos`; nhịp tim: §4.3. NV: `POST /incidents`.
+- `ai`: `POST /internal/detections` (multipart). Máy NCT: `POST /device/sos` — nút trên app / nút trên vòng (`cause=SOS` → nguồn
+  `SOS`) hoặc vòng báo ngã (`cause=FALL` → nguồn `WEARABLE_FALL`, cần Advanced như nhịp tim); nhịp tim: §4.3. NV: `POST /incidents`.
 - Tạo / gộp sự cố chạy trong **một hàm** `incidents.service.raise(elderId, source, payload)` — mọi nguồn đi qua đây.
 - Chống tạo trùng khi hai nguồn tới cùng lúc: **unique index một phần** `{elderId}` với `status ∈ {NEW, IN_PROGRESS}` → insert
   thứ hai lỗi trùng khóa → chuyển sang gộp.
 
 ### 4.3 Nhịp tim (FR-31, FR-42)
-1. Vòng tay notify nhịp tim mỗi 1 s → máy NCT lấy giá trị mới nhất mỗi CFG-04 (10 s) kèm `worn`, `battery`.
+1. Vòng tay notify nhịp tim và SpO2 mỗi 1 s → máy NCT lấy giá trị mới nhất mỗi CFG-04 (10 s) kèm `spo2`, `worn`, `battery`.
+   SpO2 chỉ lưu và hiển thị, không vào quy tắc bất thường (D-56).
 2. `POST /device/heart-rate {readings[]}` → `heartRate.service`: kiểm gói **Advanced** còn hiệu lực (QT-11) → `insertMany` vào
    time-series → cập nhật `wearables.lastSeenAt`, `battery`, `worn`.
 3. **Quy tắc bất thường** (hàm thuần `isAbnormal(readings, cfg)` — có unit test): lấy bản ghi `worn=true` trong CFG-03 gần nhất;
@@ -294,6 +300,10 @@ ADR-12 (thay bằng ADR-24), ADR-15, ADR-16 (bỏ ngưỡng trên máy NCT và n
 - **ADR-28 — CSDL trên MongoDB Atlas M0 (CR-04, 2026-12-07).** Bối cảnh: cả nhóm cần dùng chung một CSDL khi lập trình, không
   phụ thuộc PC demo bật. → Backend nối Atlas qua `MONGO_URI`; Compose bỏ container `mongo`. Code không đổi (transaction,
   time-series + TTL đã thử trên M0). → Dữ liệu sức khỏe ra cloud, giới hạn 512 MB, tự sao lưu bằng `mongodump` (techstack RT-19).
+- **ADR-29 — Ngã bằng vòng tay phát hiện ở firmware, đi chung đường SOS (CR-05, 2026-12-07).** Bối cảnh: chủ dự án muốn vòng
+  phát hiện ngã và có nút SOS; BLE không gửi được chuỗi gia tốc 50 Hz lên server mà vẫn tiết kiệm pin. → Ngưỡng CFG-17 chạy
+  trên vòng, chỉ gửi 1 notify `fallAlert`; máy NCT gọi lại `POST /device/sos` thêm trường `cause`, backend đi qua
+  `incidents.raise` như mọi nguồn. → Không thêm endpoint / module; đổi ngưỡng phải nạp lại firmware (chấp nhận cho demo).
 - **ADR-27 — Quy tắc nhịp tim ở backend.** Bối cảnh: RDS ghi "AI Detection Service" nhận nhịp tim; dịch vụ AI là Python GPU
   cho camera. → Hàm thuần `isAbnormal` trong `heartRate.service`, có unit test; máy NCT chỉ chuyển dữ liệu. → Cảnh báo phụ
   thuộc mạng máy NCT (chấp nhận; đệm 1 giờ gửi bù).
@@ -317,3 +327,4 @@ ADR-12 (thay bằng ADR-24), ADR-15, ADR-16 (bỏ ngưỡng trên máy NCT và n
 - [x] ADR giữ / hết hiệu lực / mới (ADR-20..27) ghi rõ.
 - [x] Chủ dự án duyệt CR-03 (GATE-CR-2, 2026-12-07).
 - [x] CR-04 MongoDB Atlas (ADR-28) duyệt 2026-12-07.
+- [x] CR-05 vòng tay (ADR-29): chủ dự án chọn chức năng 2026-12-07.

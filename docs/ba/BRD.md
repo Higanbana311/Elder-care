@@ -1,11 +1,15 @@
 # BRD — ElderCare: Theo dõi sức khỏe, cảnh báo & xử lý sự cố cho người cao tuổi
 
-| Phiên bản | v2.1 | Ngày | 2026-12-06 | Người viết | BA | Trạng thái | DONE — chờ duyệt CR-03 |
+| Phiên bản | v2.3 | Ngày | 2026-12-07 | Người viết | BA | Trạng thái | DONE — chờ duyệt CR-05 |
 |-----------|------|------|------------|------------|----|-----------|------------------------|
 
 > BRD trả lời **VÌ SAO & CÁI GÌ** ở mức nghiệp vụ. Luồng chi tiết, validate, công nghệ → SRS / HLD.
 >
 > **Lịch sử:** v0.2–v0.4 (GATE-1, CR-01); v1.0 (CR-02) gói Free/Premium, 3 vai trò CMS — lưu ở `docs/_archive/cr02/`.
+>
+> **v2.3 (2026-12-07 — CR-05 vòng tay thêm chức năng):** vòng tay (Advanced) đo thêm **SpO2** (chỉ hiển thị, nhãn "tham khảo",
+> không cảnh báo), có **nút SOS trên vòng** (giữ 3 giây, đi đúng luồng SOS) và **phát hiện ngã** bằng MPU6050 → sự cố ngay
+> (BR-29). Bỏ "đo SpO2" khỏi ngoài phạm vi. D-56..D-58.
 >
 > **v2.1 (2026-12-06 — swimlane "Incident Handling" mới, BP 1.2.2):** người thân nhận thông báo sự cố và chọn **"Tôi tự xử lý được"**
 > (đóng sự cố `FAMILY_HANDLED`, hủy nhiệm vụ nếu có) hoặc **"Cần trung tâm hỗ trợ"**; nhiệm vụ cứu hộ rút còn 3 bước
@@ -41,14 +45,14 @@ thay: có người nhìn camera, xem nhịp tim, và **điều người tới t�
 
 | | **Basic** | **Advanced** |
 |---|---|---|
-| Phát hiện | **Camera IP** (AI phát hiện ngã) + **SOS** | Thêm **vòng tay ElderCare**: nhịp tim, trạng thái đeo, pin |
+| Phát hiện | **Camera IP** (AI phát hiện ngã) + **SOS** | Thêm **vòng tay ElderCare**: nhịp tim, SpO2 (tham khảo), trạng thái đeo, pin, **phát hiện ngã**, **nút SOS trên vòng** |
 | Ai xử lý sự cố | **Trung tâm**: nhân viên theo dõi được giao xử lý, điều nhân viên hiện trường | Như Basic |
-| Sức khỏe | Hồ sơ y tế | Hồ sơ y tế + **nhịp tim realtime & lịch sử**, cảnh báo nhịp tim bất thường |
+| Sức khỏe | Hồ sơ y tế | Hồ sơ y tế + **nhịp tim realtime & lịch sử**, cảnh báo nhịp tim bất thường, SpO2 tham khảo |
 
 NCT **chưa có gói còn hạn** thì **không được theo dõi** (camera không được phân tích, SOS chỉ báo người thân).
 
 > ⚠️ ElderCare **không chẩn đoán đột quỵ/bệnh** và **không thay thế cấp cứu 115**. "Sự cố" là các dấu hiệu bất thường
-> phát hiện được: ngã (camera), nhịp tim ngoài ngưỡng (vòng tay), SOS, hoặc nhân viên tự nhận thấy.
+> phát hiện được: ngã (camera hoặc vòng tay), nhịp tim ngoài ngưỡng (vòng tay), SOS, hoặc nhân viên tự nhận thấy.
 
 ## 2. Mục tiêu kinh doanh (đo được)
 
@@ -56,13 +60,13 @@ Quy mô **demo đồ án** (D-07): đo trong buổi chạy thử với kịch b�
 
 | ID | Mục tiêu | Chỉ số (target) | Cách đo |
 |----|----------|-----------------|---------|
-| BG-01 | Trung tâm biết sự cố nhanh | Từ lúc phát hiện (ngã camera / nhịp tim / SOS) tới khi cảnh báo hiện trên CMS của nhân viên được giao **≤ 15 giây** (P95) | Kịch bản dựng cảnh |
+| BG-01 | Trung tâm biết sự cố nhanh | Từ lúc phát hiện (ngã camera / ngã vòng tay / nhịp tim / SOS) tới khi cảnh báo hiện trên CMS của nhân viên được giao **≤ 15 giây** (P95) | Kịch bản dựng cảnh |
 | BG-02 | Phát hiện ngã đáng tin cậy | Camera: recall **≥ 90%**, báo nhầm **≤ 1 lần/camera/ngày** | Bộ dữ liệu công khai + dựng cảnh |
 | BG-03 | Có người tới hỗ trợ | **100%** sự cố cần hỗ trợ được điều nhân viên hiện trường hoặc ghi nhận gọi xe bên ngoài; nhân viên hiện trường nhận nhiệm vụ trên app **≤ 10 giây** sau khi được giao | Kịch bản demo |
 | BG-04 | Người thân được báo đúng lúc | Người thân nhận thông báo khi sự cố được điều người, gọi xe ngoài và khi đóng — **100%** | Kịch bản demo |
 | BG-05 | Theo dõi nhịp tim realtime (Advanced) | Nhịp tim hiển thị trên app người thân và CMS trễ **≤ 15 giây**; ngoài ngưỡng liên tục 2 phút → cảnh báo **100%** | Vòng tay thật + giả lập |
 | BG-06 | Mua gói dễ, an toàn | Mua gói **≤ 5 thao tác**; kích hoạt **≤ 10 giây** sau khi cổng báo thành công; **0** lần kích hoạt khi IPN sai chữ ký / sai số tiền | Sandbox VNPay, MoMo |
-| BG-07 | NCT dùng được không cần học | Chế độ NCT chỉ có **quét QR một lần** và **giữ nút SOS** | Thử với người dùng demo |
+| BG-07 | NCT dùng được không cần học | Chế độ NCT chỉ có **quét QR một lần** và **giữ nút SOS** (trên màn hình hoặc trên vòng tay) | Thử với người dùng demo |
 
 ## 3. Phạm vi
 
@@ -76,7 +80,7 @@ Giai đoạn 1 làm **đủ toàn bộ BR** (D-08).
 | Hồ sơ NCT | Người thân tạo/sửa/xóa hồ sơ NCT, **hồ sơ y tế**; gắn điện thoại NCT bằng **QR hiện trên app người thân** |
 | Thiết bị | Camera IP (RTSP) tại nhà NCT; **vòng tay ElderCare** tự chế (Advanced) ghép bằng mã vòng, gửi BLE qua điện thoại NCT |
 | Gói & thanh toán | Gói **Basic / Advanced** do Admin định nghĩa (thời hạn, giá); mua trong app qua **VNPay / MoMo** (sandbox), đồng ý điều khoản & cho phép trung tâm xem camera |
-| Phát hiện sự cố | AI phát hiện ngã qua camera; nhịp tim bất thường; SOS kèm GPS; nhân viên tự tạo sự cố |
+| Phát hiện sự cố | AI phát hiện ngã qua camera; vòng tay phát hiện ngã; nhịp tim bất thường; SOS kèm GPS (nút trên app hoặc trên vòng); nhân viên tự tạo sự cố |
 | Trung tâm theo dõi | Danh sách NCT được giao (realtime), xem camera trực tiếp, nhịp tim, hồ sơ y tế; nhận & xử lý cảnh báo: **đóng (không cần xử lý)**, **điều nhân viên hiện trường**, **ghi nhận gọi xe bên ngoài** |
 | Nhân viên hiện trường | Báo rảnh/bận; nhận nhiệm vụ (push); bắt đầu xử lý → hoàn tất; lịch sử |
 | Người thân & sự cố | Nhận thông báo khi có sự cố; trả lời **"Tôi tự xử lý được"** (hủy điều người) hoặc **"Cần trung tâm hỗ trợ"**; nhận thông báo hoàn tất |
@@ -85,7 +89,7 @@ Giai đoạn 1 làm **đủ toàn bộ BR** (D-08).
 
 ### Ngoài phạm vi
 
-- **Chẩn đoán bệnh** bằng AI; đo SpO2, huyết áp, điện tim.
+- **Chẩn đoán bệnh** bằng AI; đo huyết áp, điện tim; cảnh báo theo SpO2 (SpO2 chỉ hiển thị tham khảo — D-56).
 - **OTP** (SMS, Firebase Phone Auth) — D-46; tự động gọi 115; server tự gọi điện; SMS.
 - Cảnh báo "Tôi ổn" / đếm ngược; phát hiện ngã bằng điện thoại; chuông báo động lặp cho người thân (D-41).
 - Nhiều người thân cùng quản lý 1 NCT; danh sách liên hệ SOS (D-48).
@@ -138,8 +142,9 @@ Giai đoạn 1 làm **đủ toàn bộ BR** (D-08).
 | ID | Yêu cầu nghiệp vụ | Ưu tiên | Mục tiêu |
 |----|-------------------|---------|----------|
 | BR-11 | **Dịch vụ AI** phân tích camera của NCT có gói còn hạn **24/7**, phát hiện ngã, gửi **ảnh + clip** (lưu Cloudinary) → tạo **cảnh báo sự cố** | Cao | BG-01, BG-02 |
-| BR-12 | Vòng tay gửi **nhịp tim**, trạng thái đeo, pin qua điện thoại NCT; **nhịp tim ngoài ngưỡng liên tục 2 phút** → cảnh báo sự cố (Advanced) | Cao | BG-05 |
-| BR-13 | NCT **giữ nút SOS 3 giây** → cảnh báo sự cố kèm **vị trí GPS** (D-52). Không có gói còn hạn → chỉ thông báo người thân | Cao | BG-01 |
+| BR-12 | Vòng tay gửi **nhịp tim**, **SpO2** (chỉ hiển thị, tham khảo — D-56), trạng thái đeo, pin qua điện thoại NCT; **nhịp tim ngoài ngưỡng liên tục 2 phút** → cảnh báo sự cố (Advanced) | Cao | BG-05 |
+| BR-13 | NCT **giữ nút SOS 3 giây** — trên màn hình điện thoại hoặc **nút trên vòng tay** (D-57) → cảnh báo sự cố kèm **vị trí GPS** (D-52). Không có gói còn hạn → chỉ thông báo người thân | Cao | BG-01 |
+| BR-29 | **Vòng tay phát hiện ngã** (gia tốc kế) khi đang đeo → cảnh báo sự cố kèm vị trí GPS ngay, không đếm ngược hủy (D-58, Advanced) | Cao | BG-01 |
 | BR-14 | Camera hoặc vòng tay **mất kết nối / pin yếu** → hiện trên danh sách theo dõi và báo người thân | TB | BG-01 |
 
 ### 5.5 Trung tâm theo dõi (nhân viên theo dõi)
@@ -181,8 +186,9 @@ Giai đoạn 1 làm **đủ toàn bộ BR** (D-08).
 ```mermaid
 flowchart TD
     A1["AI: camera phát hiện ngã"] --> C
+    A5["Vòng tay phát hiện ngã (kèm GPS)"] --> C
     A2["Vòng tay: nhịp tim bất thường 2 phút"] --> C
-    A3["NCT giữ SOS 3s (kèm GPS)"] --> C
+    A3["NCT giữ SOS 3s — app hoặc vòng (kèm GPS)"] --> C
     A4["Nhân viên thấy dấu hiệu bất thường<br/>→ tạo sự cố"] --> C
     C["Tạo sự cố → cảnh báo nhân viên theo dõi được giao (realtime, âm báo)<br/>+ thông báo người thân"] --> H{"Người thân: tự xử lý được?"}
     H -->|"Có"| Y["Người thân bấm 'Tôi tự xử lý được'<br/>→ đóng sự cố, hủy nhiệm vụ nếu có"]
@@ -240,7 +246,8 @@ flowchart LR
 - SC-03: Nhân viên điều nhân viên hiện trường rảnh → app hiện trường nhận push ≤ 10 s; hai nhân viên theo dõi cùng điều 1 người → chỉ 1 thành công; hoàn tất → sự cố đóng, người thân nhận thông báo (BG-03, BG-04).
 - SC-04: Không ai rảnh → nhân viên ghi nhận gọi xe ngoài → sự cố đóng, người thân được báo (BG-03).
 - SC-05: Giả lập nhịp tim > 130 liên tục 2 phút → cảnh báo sự cố; nhịp tim hiển thị trễ ≤ 15 s (BG-05).
-- SC-06: Giữ SOS 3 s → cảnh báo có vị trí GPS trên CMS ≤ 15 s (BG-01).
+- SC-06: Giữ SOS 3 s (trên app hoặc trên vòng tay) → cảnh báo có vị trí GPS trên CMS ≤ 15 s (BG-01).
+- SC-10: Thả rơi vòng tay đang đeo (dựng cảnh ngã) → cảnh báo nguồn "Ngã (vòng tay)" trên CMS ≤ 15 s (BG-01, BR-29).
 - SC-07: Mua gói qua sandbox VNPay và MoMo đều kích hoạt ≤ 10 s sau IPN; IPN sai chữ ký / sai số tiền không kích hoạt; IPN lặp không cộng hạn hai lần (BG-06).
 - SC-08: Admin đăng nhập phải nhập đúng TOTP; QR gắn máy hết hạn thì không gắn được.
 - SC-09: Đủ mọi BR được hiện thực và demo được (D-08); không lỗi bảo mật High/Critical ở B5.
@@ -283,6 +290,9 @@ D-25 thanh toán VNPay/MoMo sandbox, chỉ kích hoạt khi IPN hợp lệ, cộ
 | D-53 | 2026-12-06 | Người thân trong xử lý sự cố (swimlane 1.2.2 mới) | Người thân nhận thông báo sự cố, chọn "Tôi tự xử lý được" (đóng sự cố, hủy nhiệm vụ nếu có) hoặc "Cần trung tâm hỗ trợ". **Nhân viên không bị chặn chờ** câu trả lời (sự cố khẩn cấp, người thân có thể không xem điện thoại). Người thân hủy được **cả khi đã điều người** — nhân viên hiện trường nhận thông báo hủy ngay — **chủ dự án chốt** |
 | D-54 | 2026-12-06 | Bước nhiệm vụ cứu hộ | Theo swimlane: **Nhận → Đang xử lý → Hoàn tất** (`ASSIGNED → HANDLING → COMPLETED`), bỏ "Đang đến / Đã đến" |
 | D-55 | 2026-12-06 | Thông báo khi gọi xe ngoài | Chỉ gửi **thông báo hoàn tất** (bỏ loại riêng "đã gọi xe ngoài"); kết quả hiện trong chi tiết sự cố |
+| D-56 | 2026-12-07 | SpO2 (CR-05) | Vòng tay đo SpO2 bằng MAX30102 sẵn có; **chỉ hiển thị** nhãn "tham khảo", **không** ngưỡng, **không** tạo sự cố (đo ở cổ tay kém chính xác) |
+| D-57 | 2026-12-07 | Nút SOS trên vòng (CR-05) | Thêm 1 nút trên vòng; giữ 3 giây → máy NCT chạy đúng luồng SOS như nút trên màn hình |
+| D-58 | 2026-12-07 | Ngã bằng vòng tay (CR-05) | Lắp lại **MPU6050** (chỉ gia tốc kế); phát hiện ngã → **tạo sự cố ngay** nguồn "Ngã (vòng tay)", không cho hủy (vòng không có rung/còi; "Tôi ổn" đã bỏ — D-41); báo nhầm → nhân viên đóng "Không cần xử lý" |
 
 ---
 
@@ -291,3 +301,4 @@ D-25 thanh toán VNPay/MoMo sandbox, chỉ kích hoạt khi IPN hợp lệ, cộ
 - [x] Mọi `BR-xx` nối về `BG-xx` hoặc yêu cầu tuân thủ.
 - [x] Phạm vi khớp 6 sơ đồ UC + Context Diagram + 2 BP + ERD của RDS (D-39).
 - [ ] Chủ dự án duyệt **CR-03** (v2.1 — D-39..D-55) và duyệt lại GATE-1.
+- [x] CR-05 (v2.3 — D-56..D-58): chủ dự án chọn chức năng và chốt cách báo ngã / SpO2 ngày 2026-12-07.

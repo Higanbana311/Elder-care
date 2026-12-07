@@ -1,8 +1,11 @@
 # API Specification — ElderCare backend
 
-| Phiên bản | v2.1 | Ngày | 2026-12-06 | Trạng thái | DONE — chờ duyệt CR-03 |
+| Phiên bản | v2.3 | Ngày | 2026-12-07 | Trạng thái | DONE — chờ duyệt CR-05 |
 |-----------|------|------|------------|-----------|------------------------|
 
+> **v2.3 (CR-05, 2026-12-07):** #45 thêm `cause` (`SOS` / `FALL`); #46 bản ghi thêm `spo2`; #30, #51 trả thêm `spo2`; nguồn sự cố
+> thêm `WEARABLE_FALL`. Không thêm endpoint, vẫn tương thích ngược (trường mới đều tùy chọn).
+>
 > **v2.1.1 (2026-12-07 — chốt 4 điểm treo):** *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (dòng thời gian F19); *Subscription* thêm `payment: {provider, status}` (lịch sử đăng ký F15); C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44); thêm **CFG-16** SĐT hỗ trợ (hằng số trong app / CMS, số mẫu `1900 0000`).
 >
 > **v2.1 (2026-12-06 — swimlane "Incident Handling" mới):** người thân phản hồi sự cố (`familyResponse`, kết quả
@@ -139,7 +142,7 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 | 42 | `POST /device/pair` | PUB | FR-12 |
 | 43 | `GET /device/me` | DEV | FR-12, FR-14, FR-33 |
 | 44 | `PUT /device/push-token` | DEV | FR-12 |
-| 45 | `POST /device/sos` | DEV | FR-32 |
+| 45 | `POST /device/sos` | DEV (`cause=FALL`: Ⓐ) | FR-32, FR-34 |
 | 46 | `POST /device/heart-rate` | DEV Ⓐ | FR-31 |
 
 ### 2.6 Nhân viên hiện trường
@@ -245,7 +248,8 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 - **#28 `DELETE /elders/:id/wearable`** → 204 (vòng → `IN_STOCK`).
 - **#29 `GET /elders/:id/heart-rate?range=1h|24h|7d`** Ⓐ → `{ points: [{time, avg, min, max}], outOfRangeCount, low: 45, high: 130 }`
   (gộp theo phút / 10 phút / giờ — LLD §1.8).
-- **#30 `GET /elders/:id/heart-rate/latest`** Ⓐ → `{ bpm, time, abnormal: bool, wearable: Wearable }` hoặc `{ bpm: null }`.
+- **#30 `GET /elders/:id/heart-rate/latest`** Ⓐ → `{ bpm, spo2: int|null, time, abnormal: bool, wearable: Wearable }` hoặc `{ bpm: null }`.
+  `spo2` chỉ để hiển thị "tham khảo", không ảnh hưởng `abnormal` (D-56).
 
 ### 3.6 Gói & thanh toán
 - **#31 `GET /packages`** → *Package[]* (`active = true`, theo `tier`, `price`).
@@ -273,9 +277,10 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 - **#43 `GET /device/me`** → `{ elder: {id, fullName}, plan: Plan, wearableCode: string|null, openIncident: {id, status, mission: {status}|null}|null }`.
   Dịch vụ nền gọi mỗi 60 s (cập nhật `lastSeenAt`).
 - **#44 `PUT /device/push-token`** `{ fcmToken }` → 204.
-- **#45 `POST /device/sos`** `{ location: {lat, lng, accuracyM, at}|null }` → `201 { incidentId|null, noPlan: bool }`.
-  `noPlan = true` → E04 đọc "Đã báo người thân".
-- **#46 `POST /device/heart-rate`** Ⓐ `{ readings: [{bpm (20–250), worn: bool, battery (0–100), time}] }` (≤ 360, `time` trong
+- **#45 `POST /device/sos`** `{ location: {lat, lng, accuracyM, at}|null, cause?: "SOS"|"FALL" }` → `201 { incidentId|null, noPlan: bool }`.
+  `noPlan = true` → E04 đọc "Đã báo người thân". `cause` mặc định `SOS` (nút trên E03 hoặc trên vòng). `FALL` (vòng tay phát hiện
+  ngã — FR-34) → nguồn `WEARABLE_FALL`; cần Advanced còn hiệu lực, không có → `PLAN_REQUIRED` (máy NCT bỏ, không mở E04).
+- **#46 `POST /device/heart-rate`** Ⓐ `{ readings: [{bpm (20–250), spo2 (70–100)|null, worn: bool, battery (0–100), time}] }` (≤ 360, `time` trong
   1 giờ qua) → `{ accepted: n }`. Lỗi: `WEARABLE_NOT_AVAILABLE` (không có vòng đã ghép). Máy NCT gặp `PLAN_REQUIRED` → bỏ đệm, ngừng gửi tới lần `GET /device/me` kế.
 
 ### 3.9 Nhân viên hiện trường
@@ -286,7 +291,7 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
   `MISSION_INVALID_TRANSITION` (`details: {current}` — `CANCELLED` thì app hiện "Nhiệm vụ đã bị hủy").
 
 ### 3.10 CMS — Nhân viên theo dõi
-- **#51 `GET /monitor/elders`** → `[ ElderSummary + { latestHeartRate: {bpm, time, abnormal}|null, deviceState, wearableState,
+- **#51 `GET /monitor/elders`** → `[ ElderSummary + { latestHeartRate: {bpm, spo2, time, abnormal}|null, deviceState, wearableState,
   cameraStates: [{id, name, state}], assigned: bool } ]` — NCT giao cho mình + NCT có gói chưa phân công; có sự cố mở lên đầu.
 - **#52 `POST /incidents`** `{ elderId, note (V-TEXT, bắt buộc) }` → `201 Incident` (`MANUAL`, `IN_PROGRESS`). Lỗi: `VALIDATION_ERROR`
   "NCT đang có sự cố mở" (`details.incidentId`).

@@ -36,8 +36,8 @@ COLL = {
  "wearables": (G1, "wearables", "Kho vòng tay: mã vòng (= tên quảng bá BLE), trạng thái IN_STOCK / ASSIGNED / BROKEN, NCT đang đeo, pin, lần cuối có dữ liệu.", [
    ("code", "String(20)", "nn"), ("model", S, "nn"), ("status", E, "nn"), ("elderId", OID, "fknull", "elders"), ("battery", I, "col"),
    ("worn", B, "col"), ("lastSeenAt", D, "col"), ("offlineNotified", B, "nn"), ("lowBatteryNotifiedAt", D, "col")]),
- "heart_rate_readings": (G1, "heartRate", "Nhịp tim theo thời gian (collection time-series, tự xóa sau 30 ngày — CFG-08); chỉ lưu bản ghi đang đeo.", [
-   ("time", D, "nn"), ("meta.elderId", OID, "fk", "elders"), ("meta.wearableId", OID, "fk", "wearables"), ("bpm", I, "nn")]),
+ "heart_rate_readings": (G1, "heartRate", "Nhịp tim và SpO2 tham khảo (CR-05) theo thời gian (collection time-series, tự xóa sau 30 ngày — CFG-08); chỉ lưu bản ghi đang đeo.", [
+   ("time", D, "nn"), ("meta.elderId", OID, "fk", "elders"), ("meta.wearableId", OID, "fk", "wearables"), ("bpm", I, "nn"), ("spo2", I, "col")]),
  "service_packages": (G2, "billing", "Gói dịch vụ do Admin định nghĩa: loại BASIC / ADVANCED, thời hạn, giá, đang bán.", [
    ("name", "String(50)", "nn"), ("tier", E, "nn"), ("durationDays", I, "nn"), ("price", I, "nn"), ("description", S, "col"), ("active", B, "nn")]),
  "subscriptions": (G2, "billing", "Đăng ký gói của NCT; chép loại, thời hạn, số tiền từ gói lúc mua; ngày bắt đầu / kết thúc đặt khi ACTIVE; thời điểm đồng ý điều khoản và cho xem camera.", [
@@ -48,7 +48,7 @@ COLL = {
    ("subscriptionId", OID, "fk", "subscriptions"), ("elderId", OID, "fk", "elders"), ("userId", OID, "fk", "users"),
    ("provider", E, "nn"), ("orderId", "String(20)", "nn"), ("amount", I, "nn"), ("status", E, "nn"), ("gatewayTxnId", S, "col"),
    ("paidAt", D, "col"), ("ipnLog", "[Object]", "col")]),
- "incidents": (G3, "incidents", "Sự cố của NCT từ camera, nhịp tim, SOS hoặc nhân viên tạo; gộp nhiều phát hiện; trạng thái NEW / IN_PROGRESS / CLOSED, kết quả, phản hồi người thân, vị trí, chuỗi nhịp tim, gọi xe ngoài, dòng thời gian thao tác.", [
+ "incidents": (G3, "incidents", "Sự cố của NCT từ camera, nhịp tim, SOS, ngã vòng tay hoặc nhân viên tạo; gộp nhiều phát hiện; trạng thái NEW / IN_PROGRESS / CLOSED, kết quả, phản hồi người thân, vị trí, chuỗi nhịp tim, gọi xe ngoài, dòng thời gian thao tác.", [
    ("elderId", OID, "fk", "elders"), ("source", E, "nn"), ("sources", "[Object]", "nn"), ("status", E, "nn"), ("result", E, "col"),
    ("familyResponse", E, "col"), ("familyRespondedAt", D, "col"), ("handledBy", OID, "fknull", "users"), ("location", O, "col"),
    ("heartRateSeries", "[Object]", "col"), ("externalCall", O, "col"), ("note", S, "col"), ("timeline", "[Object]", "nn"),

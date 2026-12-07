@@ -1,4 +1,4 @@
-"""Dựng ElderCare5_Final_Release_Document.docx (v2.2, CR-03 + CR-04 MongoDB Atlas) từ Template5. Chạy: python -I -X utf8 build_final_release.py
+"""Dựng ElderCare5_Final_Release_Document.docx (v2.3, CR-03 + CR-04 MongoDB Atlas + CR-05 vòng tay) từ Template5. Chạy: python -I -X utf8 build_final_release.py
 Hình mockup lấy từ docs/swp391/mockups/v21/<MÃ>.png nếu có; chưa có thì ghi dòng "[Hình <MÃ> <tên>]" -> chạy lại sau.
 Hai lượt: lượt 1 dựng + xuất PDF để lấy số trang của heading, lượt 2 ghi số trang vào mục lục."""
 import copy, os, re, subprocess, sys
@@ -129,9 +129,9 @@ def rebuild_toc(doc, heads, pages):
         content.append(p)
 
 
-# ---------------------------------------------------------------- content (CR-03 v2.1.1 + CR-04)
+# ---------------------------------------------------------------- content (CR-03 v2.1.1 + CR-04 + CR-05)
 KNOWN = [  # (vấn đề, ảnh hưởng / cách xử lý) — nguồn: techstack v2.2 §5, BRD v2.0, SRS v2.1
-    ("Chưa có bản build", "Bộ tài liệu v2.1.1 (CR-03) và CR-04 đã duyệt; backend đang lập trình, APK, bản build CMS và firmware chưa có, "
+    ("Chưa có bản build", "Bộ tài liệu v2.1.1 (CR-03), CR-04 và CR-05 đã duyệt; backend đang lập trình, APK, bản build CMS và firmware chưa có, "
                           "sẽ được đóng gói khi phát hành. Hình ở phần III là mockup thiết kế v2.1."),
     ("Backend, AI, MediaMTX chạy trên 1 PC", "PC tắt / mất điện / mất mạng thì hệ thống dừng (RT-05). Docker tự khởi động lại; VNPay / MoMo gửi lại IPN "
                                      "và IPN hợp lệ tới muộn vẫn kích hoạt gói."),
@@ -139,15 +139,18 @@ KNOWN = [  # (vấn đề, ảnh hưởng / cách xử lý) — nguồn: techsta
                                            "không tự sao lưu (tự chạy mongodump hằng ngày – mục II.13); chỉ IP có trong Network Access mới "
                                            "kết nối được; PC mất Internet thì backend không đọc / ghi được dữ liệu (RT-19)."),
     ("Thanh toán chỉ ở môi trường sandbox", "Bản demo dùng tài khoản merchant test của VNPay và MoMo, không thu tiền thật; giá gói do Admin đặt (C11)."),
-    ("Vòng tay là sản phẩm tự chế", "Nhịp tim từ MAX30102 đeo cổ tay chỉ là chỉ số tham khảo, có thể nhiễu khi cử động (RT-14); thời lượng pin "
-                                    "3–5 ngày là ước lượng (RT-13). ElderCare không chẩn đoán bệnh và không thay thế 115."),
+    ("Vòng tay là sản phẩm tự chế", "Nhịp tim và SpO2 từ MAX30102 đeo cổ tay chỉ là chỉ số tham khảo (SpO2 chỉ hiển thị, không cảnh báo), "
+                                    "có thể nhiễu khi cử động (RT-14); phát hiện ngã bằng gia tốc kế MPU6050 theo ngưỡng CFG-17 có thể báo nhầm "
+                                    "(nhân viên đóng \"Không cần xử lý\") hoặc bỏ sót (CR-05); thời lượng pin "
+                                    "3–5 ngày là ước lượng, đo lại sau khi thêm MPU6050 (RT-13). ElderCare không chẩn đoán bệnh và không thay thế 115."),
     ("Hãng điện thoại có thể chặn chạy nền", "Máy NCT có thể ngừng gửi nhịp tim khi tắt màn hình (RT-08, RT-12); phải cấp đủ quyền ở màn Kiểm tra "
                                              "quyền (E02). CMS hiện \"Mất kết nối\" khi máy NCT / vòng tay im quá 2 phút."),
     ("Không có OTP", "Đăng ký chỉ bằng SĐT + mật khẩu; quên mật khẩu thì gọi số hỗ trợ để Admin đặt lại (RT-09, CFG-16)."),
     ("Ảnh / clip và tệp y tế lưu trên Cloudinary", "Dịch vụ bên thứ ba, chế độ authenticated, URL tải có chữ ký 1 giờ (RT-10); gói miễn phí "
                                                    "25 credit/tháng đủ cho demo (RT-11)."),
     ("Xem trực tiếp có độ trễ", "HLS trễ khoảng 3–6 giây, mỗi phiên tối đa 5 phút (CFG-11); Tailscale Funnel giới hạn băng thông khi nhiều người xem (RT-06)."),
-    ("Không ngã qua điện thoại, không \"Tôi ổn\"", "Phát hiện sự cố chỉ từ camera + AI, nhịp tim (Advanced) và SOS; bản CR-03 bỏ đếm ngược \"Tôi ổn\" "
+    ("Không ngã qua điện thoại, không \"Tôi ổn\"", "Phát hiện sự cố từ camera + AI, vòng tay (nhịp tim, ngã, nút SOS — Advanced) và SOS trên điện thoại; "
+                                                  "ngã do vòng tay báo tạo sự cố ngay, không cho hủy (CR-05); bản CR-03 bỏ đếm ngược \"Tôi ổn\" "
                                                   "và phát hiện ngã bằng gia tốc kế điện thoại (D-41)."),
     ("Nhân viên hiện trường cập nhật thủ công", "Không định vị theo thời gian thực; nhân viên tự bấm \"Bắt đầu xử lý\" và \"Hoàn tất\" trên app. "
                                                 "Nhân viên hiện trường bị khóa khi đang có nhiệm vụ thì nhiệm vụ giữ nguyên để nhân viên theo dõi hủy."),
@@ -156,16 +159,16 @@ KNOWN = [  # (vấn đề, ảnh hưởng / cách xử lý) — nguồn: techsta
 
 def part1(doc):
     K.H(doc, "I. Deliverable Package", 1)
-    note(doc, "Ghi chú phát hành: tại thời điểm lập tài liệu (07/12/2026) bộ đặc tả v2.1.1 (đổi phạm vi CR-03) và CR-04 (CSDL trên "
-              "MongoDB Atlas) đã được duyệt; backend đang được lập trình, các bản build chưa có. Bảng dưới là bộ bàn giao dự kiến của bản phát hành v2.1; "
+    note(doc, "Ghi chú phát hành: tại thời điểm lập tài liệu (07/12/2026) bộ đặc tả v2.1.1 (đổi phạm vi CR-03) CR-04 (CSDL trên "
+              "MongoDB Atlas) và CR-05 (vòng tay thêm SpO2, nút SOS, phát hiện ngã) đã được duyệt; backend đang được lập trình, các bản build chưa có. Bảng dưới là bộ bàn giao dự kiến của bản phát hành v2.1; "
               "các tệp build (.apk, bản build CMS, firmware vòng tay, mã nguồn) sẽ được đóng gói khi phát hành.")
     rows = [
         [f"{GC}_seed.js", "Script khởi tạo CSDL (backend/scripts/seed.js): tạo collection time-series heart_rate_readings, 14 collection và chỉ mục "
                           "(unique, unique một phần, TTL 30 ngày), tài khoản Admin đầu tiên, gói Basic / Advanced mẫu, vòng tay mẫu EC-0001…"],
-        [f"{GC}_RDS_Document.docx", "Final RDS (Requirement & Design Specification) – bản hiện tại: ElderCare2_RDS_Document.docx (Version 2.2)"],
-        [f"{GC}_SDS_Document.docx", "Final SDS (Software Design Specification) – bản hiện tại: ElderCare3_SDS_Document.docx (v2.2)"],
+        [f"{GC}_RDS_Document.docx", "Final RDS (Requirement & Design Specification) – bản hiện tại: ElderCare2_RDS_Document.docx (Version 2.3)"],
+        [f"{GC}_SDS_Document.docx", "Final SDS (Software Design Specification) – bản hiện tại: ElderCare3_SDS_Document.docx (v2.3)"],
         [f"{GC}_Project_Tracking.xlsx", "Final Product Backlog / theo dõi tiến độ: 41 màn hình + chức năng không UI, 4 iteration"],
-        [f"{GC}_Issues_Report.xlsx", "Danh sách issue (task, change request CR-01..CR-04, rủi ro) cuối cùng trong quá trình thực hiện dự án"],
+        [f"{GC}_Issues_Report.xlsx", "Danh sách issue (task, change request CR-01..CR-05, rủi ro) cuối cùng trong quá trình thực hiện dự án"],
         [f"{GC}_AI_Usage_Report.xlsx", "Báo cáo sử dụng công cụ AI trong quá trình làm dự án"],
         [f"{GC}_Final_Release_Document.docx", "Tài liệu này: danh mục bàn giao, hướng dẫn cài đặt, hướng dẫn sử dụng"],
         [f"{GC}_eldercare_v2.1.apk", "App ElderCare – một APK ba chế độ: Chế độ NCT (máy NCT, không đăng nhập), Chế độ người thân và Chế độ "
@@ -173,7 +176,7 @@ def part1(doc):
         [f"{GC}_cms_dist_v2.1.zip", "Bản build Web CMS (React 19 + Vite 8 + Ant Design 5, file tĩnh do backend Express phục vụ) cho 2 vai trò "
                                     "Admin, Nhân viên theo dõi. Trạng thái: chưa build"],
         [f"{GC}_band_firmware_v2.1.zip", "Firmware vòng tay ElderCare (sketch Arduino firmware/band, tệp UF2 đã build, README khóa version lõi "
-                                         "Adafruit nRF52 và thư viện MAX3010x). Trạng thái: chưa build"],
+                                         "Adafruit nRF52, thư viện MAX3010x và MPU6050). Trạng thái: chưa build"],
         [f"{GC}_deploy_v2.1.zip", "Thư mục deploy/: docker-compose.yml (3 service backend, ai, mediamtx — CSDL ở MongoDB Atlas), .env.example (tên biến, không "
                                   "chứa giá trị bí mật), mediamtx.yml"],
         [f"{GC}_source_v2.1.zip", "Mã nguồn monorepo: backend/ (Express 5 + JavaScript chia lớp), ai/ (Python), apps/mobile/ (Flutter, 1 app), "
@@ -191,7 +194,8 @@ def part1(doc):
         ["Nút SOS (giữ 3 giây) kèm vị trí GPS", "Chỉ báo người thân (SOS_NO_PLAN)", "Tạo sự cố cho trung tâm", "Tạo sự cố cho trung tâm"],
         ["Người thân phản hồi sự cố (Tôi tự xử lý được / Cần trung tâm hỗ trợ)", N, Y, Y],
         ["Trung tâm điều nhân viên hiện trường, gọi xe ngoài, theo dõi tiến trình", N, Y, Y],
-        ["Vòng tay ElderCare: nhịp tim gần thời gian thực, biểu đồ, cảnh báo nhịp tim bất thường", N, N, Y],
+        ["Vòng tay ElderCare: nhịp tim gần thời gian thực + SpO2 tham khảo, biểu đồ, cảnh báo nhịp tim bất thường", N, N, Y],
+        ["Vòng tay ElderCare: nút SOS trên vòng (giữ 3 giây), phát hiện ngã → sự cố tới trung tâm", N, N, Y],
         ["Lịch sử sự cố, thông báo trong app", Y, Y, Y],
     ], widths_cm=[7.0, 3.0, 3.0, 3.0])
     K.P(doc, "Gói mua trong app qua VNPay hoặc MoMo theo các gói Admin định nghĩa (loại, thời hạn, giá); gói chỉ được kích hoạt khi hệ "
@@ -361,12 +365,13 @@ flutter build apk --release --dart-define=API_BASE_URL={HOST}/api/v1""")
 
     K.H(doc, "10. Nạp firmware vòng tay ElderCare (Advanced)", 2)
     steps(doc, [
-        "Lắp vòng: MAX30102 nối I2C với board nRF52840 SuperMini (nguồn 3.3 V từ board); pin LiPo nối B+/B− của board.",
-        "Cài Arduino IDE 2.3.x, thêm lõi Adafruit nRF52 và thư viện SparkFun MAX3010x 1.1.x theo version khóa trong firmware/band/README.",
+        "Lắp vòng: MAX30102 (0x57) và MPU6050 GY-521 (0x68) nối chung I2C với board nRF52840 SuperMini (nguồn 3.3 V từ board); "
+        "nút bấm nối P0.22 với GND (dùng pull-up trong); pin LiPo nối B+/B− của board.",
+        "Cài Arduino IDE 2.3.x, thêm lõi Adafruit nRF52 và thư viện SparkFun MAX3010x 1.1.x, thư viện MPU6050 theo version khóa trong firmware/band/README.",
         "Mở sketch firmware/band, đặt mã vòng (wearableCode, vd EC-0007) theo README, nạp qua cổng USB-C (bootloader UF2). In mã QR của mã "
         "vòng dán lên hộp.",
         "Kiểm tra bằng ứng dụng nRF Connect: tên quảng bá EC-<mã vòng>, dịch vụ Heart Rate 0x180D, Battery 0x180F và dịch vụ riêng "
-        "ElderCare (wearableCode, wornState).",
+        "ElderCare 4ec10001-… (wearableCode, wornState, spo2, sosButton, fallAlert).",
         "Admin nhập mã vòng vào kho trên CMS (C12 → \"Nhập vòng tay\"). Người thân của NCT có gói Advanced ghép vòng ở F13 (mục III.6).",
     ])
 
@@ -392,8 +397,9 @@ npm run build          # kết quả dist/ được đóng vào image backend kh
         ["5", "Gói dịch vụ → mua gói bằng sandbox VNPay và MoMo", "F17 \"Đăng ký thành công\"; NCT hiện ở C13 tab \"Chưa phân công\""],
         ["6", "Camera → \"Xem trực tiếp\" (F12)", "Phát hình (trễ khoảng 3–6 giây), tối đa 5 phút/lần"],
         ["7", "Máy NCT: giữ nút SOS 3 giây (E03)", "E04 \"Đã gửi. Trung tâm ElderCare đang xem\"; C06 hiện sự cố trong ≤ 5 giây kèm âm báo; người thân nhận push"],
-        ["8", "Advanced: ghép vòng (F13), đeo vòng", "F14 và C04 hiện nhịp tim, cập nhật mỗi 10 giây"],
+        ["8", "Advanced: ghép vòng (F13), đeo vòng", "F14 và C04 hiện nhịp tim + SpO2 tham khảo, cập nhật mỗi 10 giây"],
         ["9", "NV hiện trường bật Rảnh (R01); NV theo dõi \"Xử lý\" → \"Điều nhân viên hiện trường\" (C07)", "R01 nhận nhiệm vụ; R02 \"Bắt đầu xử lý\" → \"Hoàn tất\" đóng sự cố"],
+        ["10", "Advanced, đeo vòng: thả vòng rơi xuống đệm rồi để yên (CFG-17)", "E04 đọc \"Phát hiện ngã — đã báo trung tâm\"; C06 có sự cố nguồn \"Ngã (vòng tay)\" trong ≤ 15 giây"],
     ], widths_cm=[0.8, 8, 7.2])
 
     K.H(doc, "13. Sao lưu và vận hành", 2)
@@ -454,9 +460,12 @@ WF = [  # (tiêu đề, mục đích, [(loại, nội dung)])
      "45 hoặc trên 130 lần/phút liên tục 2 phút tạo sự cố cho trung tâm (UC-14, UC-31, UC-42).",
      [("s", ["F06 → \"Vòng tay\" (F13) → \"Quét mã vòng\" (QR trên hộp) hoặc \"Nhập mã\" (vd EC-0007) → vòng được ghép cho NCT.",
              "Đeo vòng cho NCT, để điện thoại NCT gần vòng; trong khoảng 1 phút máy NCT tự kết nối, E03 hiện \"Vòng tay đang đo\".",
-             "F06 → \"Nhịp tim\" (F14): số đo mới nhất (đỏ nếu ngoài ngưỡng), biểu đồ 1 giờ / 24 giờ / 7 ngày có dải ngưỡng, số lần ngoài ngưỡng.",
+             "F06 → \"Nhịp tim\" (F14): số đo mới nhất (đỏ nếu ngoài ngưỡng) kèm \"SpO2 n % · tham khảo\" chữ nhỏ, biểu đồ 1 giờ / 24 giờ / 7 ngày có dải ngưỡng, số lần ngoài ngưỡng.",
              "F13 hiện trạng thái đeo, pin, lần cuối có dữ liệu; pin dưới 20 % (CFG-06) hoặc mất kết nối quá 2 phút người thân nhận thông báo. "
-             "\"Gỡ vòng tay\" trả vòng về kho."]),
+             "\"Gỡ vòng tay\" trả vòng về kho.",
+             "Khi đeo vòng, NCT giữ nút trên vòng 3 giây cũng gửi SOS như nút trên E03; vòng phát hiện ngã thì máy NCT tự gửi cảnh báo, "
+             "E04 đọc \"Phát hiện ngã — đã báo trung tâm\" và trung tâm nhận sự cố nguồn \"Ngã (vòng tay)\" (không hủy được; báo nhầm "
+             "thì trung tâm gọi lại rồi đóng)."]),
       ("i", ["F13", "F14"]),
       ("n", "Mã sai, vòng đã được dùng hoặc NCT đã có vòng (WEARABLE_NOT_AVAILABLE): hộp thoại báo lỗi. Không có gói Advanced: mục Vòng tay "
             "và Nhịp tim bị khóa, kèm nút mua gói.")]),
@@ -524,13 +533,13 @@ WF = [  # (tiêu đề, mục đích, [(loại, nội dung)])
 def part3(doc):
     K.H(doc, "III. User Manual", 1)
     K.H(doc, "1. Overview", 2)
-    K.P(doc, "ElderCare theo dõi người cao tuổi (NCT) và xử lý sự cố: phát hiện ngã bằng camera IP + AI, nhịp tim bất thường từ vòng tay "
-             "ElderCare (gói Advanced) và nút SOS; sự cố tới trung tâm theo dõi, người thân được báo và phản hồi, trung tâm điều nhân viên "
+    K.P(doc, "ElderCare theo dõi người cao tuổi (NCT) và xử lý sự cố: phát hiện ngã bằng camera IP + AI hoặc vòng tay, nhịp tim bất thường từ vòng tay "
+             "ElderCare (gói Advanced) và nút SOS (trên điện thoại hoặc vòng tay); sự cố tới trung tâm theo dõi, người thân được báo và phản hồi, trung tâm điều nhân viên "
              "hiện trường tới nhà. ElderCare không chẩn đoán bệnh và không thay thế 115. Hệ thống gồm một ứng dụng Android ba chế độ và "
              "một trang quản trị web:")
     table(doc, ["Ứng dụng / chế độ", "Người dùng", "Chức năng chính"], [
         ["App ElderCare – Chế độ NCT (E01–E04)", "Người cao tuổi (không cần tài khoản)",
-         "Gắn máy bằng QR, kiểm tra quyền, nút SOS lớn, trạng thái trợ giúp chữ to + giọng nói; dịch vụ nền kết nối vòng tay và gửi nhịp tim"],
+         "Gắn máy bằng QR, kiểm tra quyền, nút SOS lớn, trạng thái trợ giúp chữ to + giọng nói; dịch vụ nền kết nối vòng tay, gửi nhịp tim + SpO2, nhận nút SOS / cảnh báo ngã từ vòng"],
         ["App ElderCare – Chế độ người thân (F01–F20)", "Người thân (tự đăng ký)",
          "Hồ sơ NCT, gắn máy NCT, hồ sơ y tế, camera & xem trực tiếp, vòng tay & nhịp tim, gói dịch vụ & thanh toán, sự cố & phản hồi, thông báo"],
         ["App ElderCare – Chế độ nhân viên hiện trường (R01–R03)", "Nhân viên hiện trường (Admin tạo)",
@@ -544,7 +553,7 @@ def part3(doc):
     code(doc, """
 [Người thân] Đăng ký -> Tạo hồ sơ NCT -> Gắn máy NCT bằng QR -> Hồ sơ y tế, camera
              -> Mua gói Basic / Advanced (VNPay / MoMo) -> [Admin] phân công NV theo dõi
-1) Phát hiện: camera + AI (ngã) | vòng tay (nhịp tim, Advanced) | NCT giữ SOS 3 giây
+1) Phát hiện: camera + AI (ngã) | vòng tay (nhịp tim, ngã, Advanced) | NCT giữ SOS 3 giây (điện thoại / vòng)
    - không có gói: SOS chỉ báo người thân
    - có gói: tạo / gộp sự cố -> CMS cảnh báo realtime + push người thân
 2) Người thân: "Tôi tự xử lý được" (đóng sự cố) | "Cần trung tâm hỗ trợ"
@@ -572,7 +581,7 @@ def build(pages=None):
     doc = K.open_template("Template5_Final_Release_Document.docx")
     K.replace_text(doc, "<<Project name>>", NAME)
     K.replace_text(doc, "Hanoi, Jul 2022", "Hanoi, December 2026")
-    add_footer(doc, "ElderCare-FRD_v2.2")
+    add_footer(doc, "ElderCare-FRD_v2.3")
     # tên dự án dài hơn mẫu (3 dòng) -> bớt 3 dòng trống trên bìa để ngày vẫn nằm ở trang 1
     title = next(p for p in doc.paragraphs if p.text == "Final Release Document")._p
     for _ in range(3):

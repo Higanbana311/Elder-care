@@ -134,7 +134,7 @@
 const DATA = {
   project:"ElderCare — Theo dõi sức khỏe, cảnh báo & xử lý sự cố cho người cao tuổi",
   category:"HealthCare · 1 app Android (3 chế độ) + Web CMS (2 vai trò) · Basic / Advanced",
-  coverageLabel:"SRS v2.1",
+  coverageLabel:"SRS v2.3",
   updated:"2026-12-06",
   milestone:"2.1",
   platforms:[
@@ -186,13 +186,14 @@ const DATA = {
         {name:"Gói miễn phí; hoàn tiền; nhắc gia hạn", fr:"—", platform:"family", plan:"", status:"na", note:"D-41, D-42."}
       ]
     },
-    { code:"M4", fr:"FR-30→33", name:"Phát hiện sự cố", scr:{app:"E03–E04", cms:"C04"},
+    { code:"M4", fr:"FR-30→34", name:"Phát hiện sự cố", scr:{app:"E03–E04", cms:"C04"},
       features:[
         {name:"Phát hiện ngã qua camera (AI YOLO26-pose), ảnh + clip 10 giây", fr:"FR-30", platform:"sys", plan:"both", status:"done", version:"2.0"},
-        {name:"Thu nhịp tim từ vòng tay & cảnh báo ngoài ngưỡng 2 phút", fr:"FR-31", platform:"elder sys", plan:"advanced", status:"done", version:"2.0", note:"Quy tắc ở backend (ADR-27); RDS ghi AI nhận nhịp tim — OQ-01."},
-        {name:"Giữ SOS 3 giây gửi cảnh báo kèm GPS", fr:"FR-32", platform:"elder", plan:"both", status:"done", version:"2.0", note:"Không gói → chỉ báo người thân (QT-11)."},
+        {name:"Thu nhịp tim + SpO2 (tham khảo) từ vòng tay & cảnh báo nhịp tim ngoài ngưỡng 2 phút", fr:"FR-31", platform:"elder sys", plan:"advanced", status:"done", version:"2.3", note:"Quy tắc ở backend (ADR-27); RDS ghi AI nhận nhịp tim — OQ-01. SpO2 chỉ hiển thị (D-56)."},
+        {name:"Giữ SOS 3 giây (trên app hoặc nút trên vòng tay) gửi cảnh báo kèm GPS", fr:"FR-32", platform:"elder", plan:"both", status:"done", version:"2.3", note:"Không gói → chỉ báo người thân (QT-11). Nút trên vòng: D-57."},
         {name:"Trạng thái camera / vòng tay / máy NCT, báo mất kết nối & pin yếu", fr:"FR-33", platform:"family monitor admin sys", plan:"both", status:"done", version:"2.0"},
-        {name:"Ngã bằng gia tốc kế; 'Tôi ổn'; tự gọi điện", fr:"—", platform:"elder", plan:"", status:"na", note:"D-41, D-52."}
+        {name:"Vòng tay phát hiện ngã (MPU6050) → sự cố ngay, kèm GPS", fr:"FR-34", platform:"elder sys", plan:"advanced", status:"done", version:"2.3", note:"CR-05, D-58: không đếm ngược hủy."},
+        {name:"Ngã bằng gia tốc kế điện thoại; 'Tôi ổn'; tự gọi điện", fr:"—", platform:"elder", plan:"", status:"na", note:"D-41, D-52."}
       ]
     },
     { code:"M5", fr:"FR-40→46", name:"Theo dõi & xử lý sự cố", scr:{app:"F14, F18–F19", cms:"C04–C08"},

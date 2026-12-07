@@ -122,8 +122,8 @@ footer a{overflow-wrap:anywhere}
 </head>
 <body>
 <header class="band top"><div class="wrap">
-<h1>Bộ linh kiện vòng tay theo dõi nhịp tim cho người già</h1>
-<p>Năm món, tổng khoảng <b id="hFull">244–335 nghìn đồng</b>. Lần đầu chỉ cần ba món (board, cảm biến nhịp tim, dây cắm) để thử trên bàn bằng cáp USB-C. Chạy ổn rồi mới mua pin và cảm biến chuyển động.</p>
+<h1>Bộ linh kiện vòng tay đo nhịp tim, SpO2 và phát hiện ngã cho người già</h1>
+<p>Sáu món, tổng khoảng <b id="hFull">246–340 nghìn đồng</b>. Lần đầu mua mọi thứ trừ pin để thử trên bàn bằng cáp USB-C. Chạy ổn rồi mới mua pin và hàn gọn để đeo.</p>
 <div class="figs">
 <div class="hot"><b id="fFull">244–335k</b><span>bộ đầy đủ, đeo được</span></div>
 <div><b id="fTest">165–220k</b><span>lần thử đầu</span></div>
@@ -183,19 +183,21 @@ footer a{overflow-wrap:anywhere}
 </div></section>
 
 <section class="band alt" id="noi-day"><div class="wrap">
-<h2>Nối dây: hai cảm biến dùng chung 4 dây</h2>
-<p>MAX30102 (địa chỉ 0x57) và MPU6050 (0x68) đều nói chuyện qua I2C và không trùng địa chỉ, nên cắm song song vào cùng hai chân dữ liệu.</p>
-<div class="scroll wire"><svg viewBox="0 0 680 300" role="img" aria-label="Board nối VCC, GND, chân 017 (SDA), chân 020 (SCL) tới cả MAX30102 và MPU6050; pin LiPo nối vào B+ và B−">
+<h2>Nối dây: hai cảm biến dùng chung 4 dây, nút SOS thêm 2 dây</h2>
+<p>MAX30102 (địa chỉ 0x57) và MPU6050 (0x68) đều nói chuyện qua I2C và không trùng địa chỉ, nên cắm song song vào cùng hai chân dữ liệu. Nút SOS nối giữa chân 022 và GND.</p>
+<div class="scroll wire"><svg viewBox="0 0 680 300" role="img" aria-label="Board nối VCC, GND, chân 017 (SDA), chân 020 (SCL) tới cả MAX30102 và MPU6050; chân 022 nối qua nút SOS xuống GND; pin LiPo nối vào B+ và B−">
 <g fill="none" stroke-width="3" stroke-linecap="round">
 <path d="M190 70H330V60H470" stroke="var(--mag)"/><path d="M330 70V200H470" stroke="var(--mag)"/>
 <path d="M190 100H350V85H470" stroke="var(--mute)"/><path d="M350 100V225H470" stroke="var(--mute)"/>
 <path d="M190 130H370V110H470" stroke="var(--s1)"/><path d="M370 130V250H470" stroke="var(--s1)"/>
 <path d="M190 160H390V135H470" stroke="var(--s4)"/><path d="M390 160V275H470" stroke="var(--s4)"/>
 <path d="M60 262V222" stroke="var(--mag)"/><path d="M110 262V222" stroke="var(--mute)"/>
+<path d="M190 190H250" stroke="var(--s3)"/><path d="M310 190H350V100" stroke="var(--mute)" stroke-dasharray="6 5"/>
 </g>
+<rect x="250" y="176" width="60" height="28" rx="6" fill="#c2185b"/><text x="280" y="195" text-anchor="middle" font-size="13" style="fill:#fff">Nút SOS</text>
 <rect x="30" y="40" width="160" height="182" rx="10" fill="#1d1f24"/>
 <text x="110" y="34" text-anchor="middle">nRF52840 SuperMini</text>
-<g style="fill:#fff" font-size="13"><text x="180" y="74" text-anchor="end" style="fill:#fff">VCC 3.3V</text><text x="180" y="104" text-anchor="end" style="fill:#fff">GND</text><text x="180" y="134" text-anchor="end" style="fill:#fff">017 · SDA</text><text x="180" y="164" text-anchor="end" style="fill:#fff">020 · SCL</text><text x="60" y="214" text-anchor="middle" style="fill:#fff">B+</text><text x="110" y="214" text-anchor="middle" style="fill:#fff">B−</text></g>
+<g style="fill:#fff" font-size="13"><text x="180" y="74" text-anchor="end" style="fill:#fff">VCC 3.3V</text><text x="180" y="104" text-anchor="end" style="fill:#fff">GND</text><text x="180" y="134" text-anchor="end" style="fill:#fff">017 · SDA</text><text x="180" y="164" text-anchor="end" style="fill:#fff">020 · SCL</text><text x="180" y="194" text-anchor="end" style="fill:#fff">022 · nút</text><text x="60" y="214" text-anchor="middle" style="fill:#fff">B+</text><text x="110" y="214" text-anchor="middle" style="fill:#fff">B−</text></g>
 <rect x="30" y="262" width="110" height="30" rx="6" fill="#9aa1ae"/><text x="85" y="282" text-anchor="middle" style="fill:#14161a">Pin LiPo</text>
 <rect x="470" y="40" width="180" height="110" rx="10" fill="#5b2a86"/>
 <text x="560" y="28" text-anchor="middle">MAX30102</text>
@@ -211,6 +213,7 @@ footer a{overflow-wrap:anywhere}
 <tr><td data-l="Board"><span class="sw" style="background:var(--mute)"></span> GND</td><td data-l="MAX30102">GND</td><td data-l="MPU6050">GND</td><td data-l="Ghi chú">Chung mass</td></tr>
 <tr><td data-l="Board"><span class="sw" style="background:var(--s1)"></span> 017 (P0.17)</td><td data-l="MAX30102">SDA</td><td data-l="MPU6050">SDA</td><td data-l="Ghi chú">Dây dữ liệu I2C, theo sơ đồ chân của nice!nano</td></tr>
 <tr><td data-l="Board"><span class="sw" style="background:var(--s4)"></span> 020 (P0.20)</td><td data-l="MAX30102">SCL</td><td data-l="MPU6050">SCL</td><td data-l="Ghi chú">Dây xung nhịp I2C</td></tr>
+<tr><td data-l="Board"><span class="sw" style="background:var(--s3)"></span> 022 (P0.22)</td><td data-l="MAX30102">—</td><td data-l="MPU6050">—</td><td data-l="Ghi chú">Một chân nút SOS; chân kia của nút nối GND. Không cần điện trở (firmware bật kéo lên trong chip).</td></tr>
 <tr><td data-l="Board">B+ / B−</td><td data-l="MAX30102">—</td><td data-l="MPU6050">—</td><td data-l="Ghi chú">Cực dương và âm của pin. Nối ngược cực có thể cháy board.</td></tr>
 </tbody></table></div>
 </div></section>
@@ -226,7 +229,7 @@ footer a{overflow-wrap:anywhere}
 <li>Mua cùng một shop nếu được, để gộp phí vận chuyển. Trang board bạn gửi đang hiện “Vận chuyển: Không hỗ trợ”: đăng nhập và nhập địa chỉ để kiểm tra lại.</li>
 <li>Hỏi shop board đã hàn chân header chưa. Nếu chưa mà bạn không có mỏ hàn, tiệm sửa điện tử hàn khoảng 10–20k.</li>
 <li>Với pin, hỏi rõ có mạch bảo vệ và kích thước thật (dày 5 mm hay 6 mm).</li>
-<li>Nên mua dư một MAX30102 vì nó rẻ và dễ hỏng khi hàn.</li>
+<li>Nên mua dư một MAX30102 vì nó rẻ và dễ hỏng khi hàn. Nút nhấn mua cả gói 10 cái.</li>
 <li>Chuẩn bị cáp USB-C truyền được dữ liệu (cáp chỉ để sạc sẽ không nạp được code).</li>
 <li>Chọn shop có ảnh thật của sản phẩm và đánh giá từ 4.8 sao trở lên.</li>
 </ol>
@@ -257,11 +260,16 @@ const parts=[
  why:['Kích thước vừa khít board','Đủ cho khoảng 3–5 ngày (xem phần thời lượng pin)'],
  watch:['Phải có mạch bảo vệ (PCM) gắn sẵn','Nhiều shop ghi 502030 là 250 mAh; loại 300 mAh thường dày 6 mm (602030)','Nối đúng cực B+/B−'],
  kw:'pin lipo 502030 3.7v',refs:[['pin.net.vn','https://pin.net.vn/shop/pin-sac-37v-lithium-li-polymer-502030-300mah-5-0mmx20mmx30mm-co-ma%CC%A3ch-sa%CC%89n'],['Pin Trọng Tín','https://pintrongtin.com/shop/polymer-502030-300mah/']]},
-{id:'imu',c:'var(--s4)',name:'MPU6050 (GY-521)',short:'Chuyển động',need:'Nên có',phase:'full',min:39,max:55,size:'21 × 16 mm',
- role:'Đo chuyển động: phát hiện té ngã, và biết lúc nào tay đứng yên để tin số đo nhịp tim.',
- why:['Rẻ, phổ biến, có nhiều ví dụ phát hiện té ngã','Chung bus I2C với MAX30102'],
- watch:['Tắt con quay (gyro), chỉ dùng gia tốc để đỡ tốn pin','Là phần to thứ hai, bỏ ra thì vòng mỏng đi khoảng 3 mm'],
+{id:'imu',c:'var(--s4)',name:'MPU6050 (GY-521)',short:'Chuyển động',need:'Bắt buộc',phase:'test',min:39,max:55,size:'21 × 16 mm',
+ role:'Gia tốc kế để phát hiện té ngã: rơi tự do, va chạm mạnh rồi nằm yên thì vòng báo về điện thoại.',
+ why:['Rẻ, phổ biến, có nhiều ví dụ phát hiện té ngã','Chung bus I2C với MAX30102, firmware đọc thẳng thanh ghi nên không cần thêm thư viện'],
+ watch:['Tắt con quay (gyro), chỉ dùng gia tốc để đỡ tốn pin','Là phần to thứ hai của vòng','Ngưỡng ngã là ước lượng: thử thả rơi trên đệm khoảng 20 lần rồi mới chỉnh'],
  kw:'GY-521 MPU6050',refs:[['ICDayRoi','https://icdayroi.com/cam-bien-goc-gy-521-mpu6050'],['LK Cầu Giấy','https://lkcg.vn/module-cam-bien-goc-gia-toc-mpu6050-gy-521']]},
+{id:'btn',c:'var(--mag)',name:'Nút nhấn 6 × 6 mm',short:'Nút SOS',need:'Bắt buộc',phase:'test',min:2,max:5,size:'6 × 6 × 5 mm',
+ role:'Nút SOS trên vòng: người già giữ 3 giây để gọi trợ giúp mà không cần cầm điện thoại.',
+ why:['Rẻ nhất trong bộ, mua 10 cái chỉ vài nghìn','Không cần điện trở: firmware bật điện trở kéo lên có sẵn trong chip'],
+ watch:['Đặt ở cạnh vòng, nhô ra ít để khỏi bấm nhầm','Loại 4 chân: hai chân cùng phía là một cặp, đo bằng đồng hồ trước khi hàn'],
+ kw:'nút nhấn 6x6',refs:[]},
 {id:'wire',c:'var(--s5)',name:'Breadboard 400 lỗ + dây dupont',short:'Dây thử',need:'Nếu chưa có',phase:'test',min:20,max:50,size:'Chỉ dùng lúc thử',
  role:'Cắm thử mạch mà không cần hàn.',
  why:['Thử chạy được rồi mới hàn chính thức','Dùng lại được cho dự án khác'],

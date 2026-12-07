@@ -1,10 +1,14 @@
 # Techstack — ElderCare
 
-| Phiên bản | v2.2 | Ngày | 2026-12-07 | Người viết | SA | Trạng thái | APPROVED (CR-04) |
+| Phiên bản | v2.3 | Ngày | 2026-12-07 | Người viết | SA | Trạng thái | DONE — chờ duyệt CR-05 |
 |-----------|------|------|------------|------------|----|-----------|------------------|
 
 Căn cứ: [BRD v2.0](../ba/BRD.md) · [SRS v2.0](../ba/SRS.md) (CR-03, D-39..D-52). Kiến trúc ở [HLD v2.0](HLD.md).
 
+> **v2.3 (CR-05, 2026-12-07):** vòng tay **lắp lại MPU6050** (chỉ gia tốc kế, phát hiện ngã) và thêm **1 nút bấm** (SOS); MAX30102
+> tính thêm **SpO2** (cùng thuật toán SparkFun `spo2_algorithm`). GATT thêm `spo2`, `sosButton`, `fallAlert`. Đổi: T-09, §3.5,
+> RT-13, RT-14, thêm RT-20.
+>
 > **v2.2 (CR-04, 2026-12-07):** CSDL chuyển từ container `mongo` trên PC sang **MongoDB Atlas M0** (miễn phí,
 > MongoDB 8.0, replica set có sẵn). Code không đổi: transaction, time-series + TTL chạy được trên M0 (đã thử). PC còn 3 container.
 > Đổi: T-03, T-06, §3.1 CSDL, §3.6, §4 bí mật (`MONGO_URI`), RT-03, thêm RT-19.
@@ -28,7 +32,7 @@ Căn cứ: [BRD v2.0](../ba/BRD.md) · [SRS v2.0](../ba/SRS.md) (CR-03, D-39..D-
 | T-06 | Nơi chạy demo | **PC RTX 5060 Ti 16GB**, Docker Compose (backend, AI, MediaMTX); ra Internet qua **Tailscale Funnel**. CSDL trên **MongoDB Atlas** (CR-04) |
 | T-07 ⏳ | OTP / 2FA | **Không OTP** khi đăng ký / quên mật khẩu (D-46). **TOTP** (RFC 6238) cho Admin bằng `otplib` (D-47) |
 | T-08 | Version | Bảng §3: ✅ đã xác nhận trước; ⏳ chờ xác nhận cùng CR-03 |
-| T-09 ⏳ | Vòng tay ElderCare | **nRF52840 SuperMini + MAX30102** + pin LiPo; firmware Arduino (lõi Adafruit nRF52, Bluefruit); BLE GATT tới điện thoại NCT. **Bỏ MPU6050** (không còn phát hiện ngã / vận động bằng vòng) |
+| T-09 ⏳ | Vòng tay ElderCare | **nRF52840 SuperMini + MAX30102 + MPU6050 + 1 nút bấm** + pin LiPo; firmware Arduino (lõi Adafruit nRF52, Bluefruit) ở `firmware/band/`; BLE GATT tới điện thoại NCT. MPU6050 lắp lại ở CR-05 để **phát hiện ngã** (chỉ gia tốc kế) |
 | T-10 ⏳ | Realtime | **Socket.IO** chỉ cho **CMS** (namespace `/cms`); app dùng **FCM** + tải lại khi mở màn |
 | T-11 | Thanh toán | **VNPay** (HMAC-SHA512) + **MoMo** (HMAC-SHA256), sandbox, gọi trực tiếp không SDK |
 | T-12 ⏳ | Lưu media | **Cloudinary** (gói miễn phí), chế độ `authenticated`, URL có chữ ký hạn 1 giờ |
@@ -105,10 +109,10 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 | Lớp | Lựa chọn | Lý do | Xác nhận |
 |-----|----------|-------|:--------:|
 | Vi điều khiển | **nRF52840 SuperMini** (BLE 5, USB-C, sạc LiPo tích hợp) | BLE tiết kiệm pin, ước lượng 3–5 ngày với 250 mAh | ✅ |
-| Cảm biến ⏳ | **MAX30102** (nhịp tim; phát hiện đeo qua mức IR). **Bỏ MPU6050** | Phạm vi chỉ còn nhịp tim, đeo, pin | ⏳ |
+| Cảm biến ⏳ | **MAX30102** (nhịp tim + **SpO2** tham khảo; phát hiện đeo qua mức IR) · **MPU6050** (GY-521, I2C `0x68`, chung dây với MAX30102 `0x57`; **tắt gyro**, gia tốc ±8 g, 50 Hz) · **nút bấm** P0.22 ↔ GND (kéo lên trong) | CR-05: SpO2, ngã, nút SOS trên vòng | ⏳ |
 | Nguồn | LiPo 3.7 V 250–300 mAh có PCM | NFR-06 | ✅ |
-| Công cụ | Arduino IDE 2.3.x + lõi Adafruit nRF52 + Bluefruit + SparkFun MAX3010x 1.1.x | Một người làm, nhiều ví dụ | ✅ |
-| GATT ⏳ | `0x180D`/`0x2A37` (HR, notify 1 s) · `0x180F`/`0x2A19` (pin) · dịch vụ riêng: `wearableCode` (read), `wornState` (notify). Tên quảng bá `EC-<mã vòng>` | Rút gọn từ v1.x (bỏ SpO2, fallAlert, activity, config) | ⏳ |
+| Công cụ | Arduino IDE 2.3.x + lõi Adafruit nRF52 + Bluefruit + SparkFun MAX3010x 1.1.x (MPU6050 đọc thẳng thanh ghi qua `Wire`, không thêm thư viện) | Một người làm, nhiều ví dụ | ✅ |
+| GATT ⏳ | `0x180D`/`0x2A37` (HR, notify 1 s) · `0x180F`/`0x2A19` (pin) · dịch vụ riêng: `wearableCode` (read), `wornState` (notify), `spo2` (notify), `sosButton` (notify), `fallAlert` (notify). Tên quảng bá `EC-<mã vòng>` | CR-05 thêm lại SpO2 (đặc tính riêng `uint8`, không dùng Pulse Oximeter SIG cho gọn) và ngã; vẫn bỏ `activity`, `config` (ngưỡng ngã là hằng số firmware CFG-17) | ⏳ |
 | OTA | **Không áp dụng** — nạp lại qua USB-C (UF2) | — | ✅ |
 
 ### 3.6 Hạ tầng, vận hành, kiểm thử
@@ -150,8 +154,9 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 | RT-10 ⏳ | **Cloudinary, Firebase là bên thứ ba** | Ảnh trong nhà, tệp y tế ra ngoài PC | Chế độ `authenticated` + URL có chữ ký 1 giờ; push không chứa PII; nêu trong điều khoản; tài khoản Cloudinary riêng của dự án, bật 2FA |
 | RT-11 ⏳ | Gói miễn phí Cloudinary (25 credit/tháng) | Hết hạn mức nếu nhiều clip | Clip 10 s nén H.264 ~1–2 MB; demo < 100 sự cố/tháng |
 | RT-12 | Isolate của foreground service với BLE trên Android 14+ (`foregroundServiceType=connectedDevice`) | BLE dừng khi tắt màn | Spike đầu B4; dự phòng BLE native Kotlin |
-| RT-13 | Pin vòng tay là ước lượng | Mất theo dõi | Đo dòng thật; báo pin yếu CFG-06 |
-| RT-14 | MAX30102 ở cổ tay nhiễu khi cử động | Báo nhầm nhịp tim | Điều kiện liên tục 2 phút; chỉ là chỉ số tham khảo |
+| RT-13 | Pin vòng tay là ước lượng; MPU6050 lấy mẫu liên tục 50 Hz tốn thêm dòng (CR-05) | Mất theo dõi; có thể dưới NFR-06 (3 ngày) | Đo dòng thật; tắt gyro; báo pin yếu CFG-06 |
+| RT-14 | MAX30102 ở cổ tay nhiễu khi cử động; SpO2 phản xạ ở cổ tay kém chính xác | Báo nhầm nhịp tim; SpO2 sai | Điều kiện liên tục 2 phút; SpO2 **chỉ hiển thị** "tham khảo", không cảnh báo (D-56) |
+| RT-20 | **Ngã bằng vòng tay (CR-05):** ngưỡng gia tốc đơn giản (CFG-17) báo nhầm khi đập tay mạnh / tháo vòng ném xuống, bỏ sót ngã chậm (trượt ngồi xuống) | Sự cố giả; sót ngã | Chỉ xét khi đang đeo; cần nằm yên 2 s sau va chạm; nhân viên đóng "Không cần xử lý"; thử ≥ 20 lần dựng cảnh rồi chỉnh hằng số |
 | RT-15 | IPN giả / lặp / lệch tiền | Kích hoạt không thu tiền | Kiểm chữ ký, đối chiếu số tiền, cập nhật có điều kiện trong transaction |
 | RT-16 | Sandbox VNPay/MoMo cần đăng ký merchant test | Không demo được | Đăng ký sớm B4; công cụ giả IPN cho test |
 | RT-17 | BLE "Just Works" | Nghe lén cự ly gần | Chỉ nhận vòng có mã khớp; dữ liệu BLE không chứa danh tính |
@@ -167,3 +172,4 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 - [x] FCM gói trong 1 hàm (D-50); TOTP 2 hàm (`otplib`).
 - [x] Chủ dự án xác nhận các dòng ⏳ cùng CR-03 (GATE-CR-2, 2026-12-07).
 - [x] CR-04 MongoDB Atlas: T-03, T-06, §3.1, §3.6, §4, RT-03, RT-19 (duyệt 2026-12-07).
+- [x] CR-05 vòng tay: T-09, §3.5, RT-13, RT-14, RT-20 (chủ dự án chọn chức năng 2026-12-07).

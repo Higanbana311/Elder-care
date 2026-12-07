@@ -1,0 +1,207 @@
+// Vòng tay ElderCare — nRF52840 SuperMini + MAX30102 + MPU6050 + nút SOS (techstack §3.5, LLD §2.8, CR-05)
+//
+// Nạp: Arduino IDE 2.3.x, lõi "Adafruit nRF52" + board nice!nano (SuperMini dùng bootloader nice!nano),
+//      thư viện "SparkFun MAX3010x Pulse and Proximity Sensor Library" 1.1.x. MPU6050 đọc thẳng thanh ghi, không cần thư viện.
+// Mỗi vòng đổi BAND_CODE = wearables.code in trên hộp rồi nạp lại qua USB-C (không OTA).
+// Mở Serial Monitor 115200 lúc khởi động: phải thấy "fall self-test: PASS".
+
+#include <bluefruit.h>
+#include <Wire.h>
+#include "MAX30105.h"        // SparkFun: dùng chung cho MAX30102
+#include "spo2_algorithm.h"  // SparkFun: thuật toán Maxim tính nhịp tim + SpO2
+#include "fall.h"
+
+#define BAND_CODE "EC-0001"  // = wearables.code = tên quảng bá BLE
+
+// shortcut: số chân theo board "nice!nano" (số chân Arduino = P0.xx). Chọn board khác thì đổi 4 số này.
+const uint8_t PIN_SDA = 17, PIN_SCL = 20, PIN_BTN = 22, PIN_VCC_EN = 13;
+
+const uint32_t SOS_HOLD_MS   = 3000;   // CFG-12
+const uint32_t FALL_COOLDOWN = 30000;  // sau 1 lần báo ngã, 30 s mới xét tiếp
+const uint32_t WORN_IR       = 50000;  // mức IR coi là đang áp da (theo ví dụ SparkFun)
+const uint8_t  MPU_ADDR      = 0x68;
+
+// ---- BLE (UUID 128-bit viết ngược byte theo yêu cầu Bluefruit; n = 2 byte cuối của phần đầu 4ec1000n)
+#define EC_UUID(n) {0x5b,0x4a,0x3f,0x2e,0x1d,0x0c,0x8f,0x9e,0x3d,0x4c,0x2b,0x1a,n,0x00,0xc1,0x4e}
+const uint8_t U_SVC[16] = EC_UUID(0x01), U_CODE[16] = EC_UUID(0x02), U_WORN[16] = EC_UUID(0x03),
+              U_SPO2[16] = EC_UUID(0x04), U_SOS[16] = EC_UUID(0x05), U_FALL[16] = EC_UUID(0x06);
+
+BLEService        hrs(UUID16_SVC_HEART_RATE);
+BLECharacteristic hrm(UUID16_CHR_HEART_RATE_MEASUREMENT);
+BLEBas            bas;
+BLEService        ecSvc(U_SVC);
+BLECharacteristic codeChr(U_CODE), wornChr(U_WORN), spo2Chr(U_SPO2), sosChr(U_SOS), fallChr(U_FALL);
+
+MAX30105 max3010x;
+FallDetector fall;
+
+// Bộ đệm 100 mẫu (4 s ở 25 mẫu/s) cho thuật toán Maxim; tính lại mỗi 25 mẫu mới (1 s).
+const int32_t N = 100;
+uint32_t irBuf[N], redBuf[N];
+int32_t filled = 0, sinceCalc = 0;
+uint32_t lastIr = 0;
+bool maxOk = false, mpuOk = false, worn = false;
+
+void initChr(BLECharacteristic& c, uint8_t props, uint8_t len) {
+  c.setProperties(props);
+  c.setPermission(SECMODE_OPEN, SECMODE_NO_ACCESS);
+  c.setFixedLen(len);
+  c.begin();
+}
+
+void notify8(BLECharacteristic& c, uint8_t v) {
+  c.write8(v);  // giá trị đọc được (read)
+  if (Bluefruit.connected()) c.notify8(v);
+}
+
+void setupBle() {
+  Bluefruit.begin();
+  Bluefruit.setName(BAND_CODE);
+  Bluefruit.setTxPower(0);
+
+  hrs.begin();
+  initChr(hrm, CHR_PROPS_NOTIFY, 2);
+  bas.begin();
+  bas.write(100);
+
+  ecSvc.begin();
+  initChr(codeChr, CHR_PROPS_READ, strlen(BAND_CODE));
+  codeChr.write(BAND_CODE, strlen(BAND_CODE));
+  initChr(wornChr, CHR_PROPS_READ | CHR_PROPS_NOTIFY, 1);
+  initChr(spo2Chr, CHR_PROPS_READ | CHR_PROPS_NOTIFY, 1);
+  initChr(sosChr, CHR_PROPS_NOTIFY, 1);
+  initChr(fallChr, CHR_PROPS_NOTIFY, 1);
+
+  // flags 3 + UUID 128-bit 18 + tên "EC-0001" 9 = 30 byte ≤ 31: vừa một gói quảng bá
+  Bluefruit.Advertising.addFlags(BLE_GAP_ADV_FLAGS_LE_ONLY_GENERAL_DISC_MODE);
+  Bluefruit.Advertising.addService(ecSvc);
+  Bluefruit.Advertising.addName();
+  Bluefruit.Advertising.restartOnDisconnect(true);
+  Bluefruit.Advertising.setInterval(32, 1600);  // 20 ms lúc đầu, sau 30 s chậm lại 1 s cho đỡ pin
+  Bluefruit.Advertising.setFastTimeout(30);
+  Bluefruit.Advertising.start(0);
+}
+
+// ---- MPU6050: chỉ gia tốc kế, ±8 g, 50 Hz
+void mpuWrite(uint8_t reg, uint8_t v) {
+  Wire.beginTransmission(MPU_ADDR); Wire.write(reg); Wire.write(v); Wire.endTransmission();
+}
+
+bool setupMpu() {
+  Wire.beginTransmission(MPU_ADDR); Wire.write(0x75);  // WHO_AM_I
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(MPU_ADDR, (uint8_t)1) != 1 || Wire.read() != 0x68) return false;
+  mpuWrite(0x6B, 0x00);  // thức dậy
+  mpuWrite(0x6C, 0x07);  // tắt gyro X/Y/Z cho đỡ pin
+  mpuWrite(0x1A, 0x03);  // lọc thông thấp ~44 Hz
+  mpuWrite(0x19, 19);    // 1 kHz / (1 + 19) = 50 Hz
+  mpuWrite(0x1C, 0x10);  // ±8 g → 4096 LSB/g
+  return true;
+}
+
+float mpuAccelG() {
+  Wire.beginTransmission(MPU_ADDR); Wire.write(0x3B);
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(MPU_ADDR, (uint8_t)6) != 6) return 1.0f;  // lỗi đọc → coi như đứng yên
+  float sq = 0;
+  for (int i = 0; i < 3; i++) {  // đọc từng byte theo thứ tự cao → thấp (không gộp 2 lần read() trong một biểu thức)
+    uint8_t hi = Wire.read(), lo = Wire.read();
+    int16_t v = (int16_t)((hi << 8) | lo);
+    sq += (float)v * v;
+  }
+  return sqrtf(sq) / 4096.0f;
+}
+
+// ---- Pin: đo VDDH/5 bên trong chip (board nối pin vào VDDH)
+uint8_t batteryPct() {
+  analogReadResolution(12);
+  // shortcut: hệ số chưa đo với đồng hồ vạn năng (RT-13); có hàng thì so số mV in ra Serial với số đo thật rồi chỉnh.
+  uint32_t mv = analogReadVDDHDIV5() * 5UL * 3600UL / 4095UL;
+  Serial.printf("battery %lu mV\n", mv);
+  if (mv <= 3300) return 0;
+  if (mv >= 4200) return 100;
+  return (mv - 3300) * 100 / 900;
+}
+
+// ---- MAX30102: đọc FIFO, mỗi 25 mẫu mới thì tính nhịp tim + SpO2 và gửi
+void readMax() {
+  max3010x.check();
+  while (max3010x.available()) {
+    if (filled == N) {  // dịch bộ đệm, bỏ mẫu cũ nhất
+      memmove(irBuf, irBuf + 1, (N - 1) * sizeof(uint32_t));
+      memmove(redBuf, redBuf + 1, (N - 1) * sizeof(uint32_t));
+      filled--;
+    }
+    redBuf[filled] = max3010x.getFIFORed();
+    irBuf[filled] = lastIr = max3010x.getFIFOIR();
+    filled++; sinceCalc++;
+    max3010x.nextSample();
+  }
+  if (filled < N || sinceCalc < 25) return;
+  sinceCalc = 0;
+
+  bool nowWorn = lastIr > WORN_IR;
+  if (nowWorn != worn) { worn = nowWorn; notify8(wornChr, worn); }
+
+  int32_t spo2, hr; int8_t spo2Ok, hrOk;
+  maxim_heart_rate_and_oxygen_saturation(irBuf, N, redBuf, &spo2, &spo2Ok, &hr, &hrOk);
+  // SpO2: 0 = chưa đo được (máy NCT gửi null); chỉ để hiển thị "tham khảo" (D-56)
+  notify8(spo2Chr, (worn && spo2Ok && spo2 >= 70 && spo2 <= 100) ? spo2 : 0);
+  // Heart Rate SIG: byte cờ (bit 2 = có cảm biến tiếp xúc, bit 1 = đang tiếp xúc) + bpm 8 bit; chỉ gửi khi hợp lệ
+  if (worn && hrOk && hr >= 20 && hr <= 250 && Bluefruit.connected()) {
+    uint8_t m[2] = {0x06, (uint8_t)hr};
+    hrm.notify(m, 2);
+  }
+}
+
+// ---- Nút SOS: giữ đủ 3 s thì gửi 1 lần; phải thả ra mới bấm lại được
+void checkButton(uint32_t now) {
+  static uint32_t downAt = 0;
+  static bool sent = false;
+  if (digitalRead(PIN_BTN) == HIGH) { downAt = 0; sent = false; return; }  // kéo lên: HIGH = không bấm
+  if (downAt == 0) downAt = now ? now : 1;
+  if (!sent && now - downAt >= SOS_HOLD_MS) { sent = true; notify8(sosChr, 1); Serial.println("SOS"); }
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(1500);  // chờ Serial Monitor (không bắt buộc)
+  int bad = fallSelfTest();
+  if (bad) Serial.printf("fall self-test: FAIL case %d\n", bad);
+  else Serial.println("fall self-test: PASS");
+
+  pinMode(PIN_VCC_EN, OUTPUT); digitalWrite(PIN_VCC_EN, HIGH);  // nice!nano: bật nguồn chân VCC cho cảm biến
+  pinMode(PIN_BTN, INPUT_PULLUP);
+  delay(50);
+  Wire.setPins(PIN_SDA, PIN_SCL);
+  Wire.begin();
+  Wire.setClock(400000);
+
+  maxOk = max3010x.begin(Wire, I2C_SPEED_FAST);
+  // độ sáng LED 60, trung bình 4, LED đỏ + IR, 100 mẫu/s → 25 mẫu/s sau trung bình, độ rộng xung 411 µs, dải 4096
+  if (maxOk) max3010x.setup(60, 4, 2, 100, 411, 4096);
+  mpuOk = setupMpu();
+  Serial.printf("MAX30102 %s, MPU6050 %s\n", maxOk ? "OK" : "KHONG THAY", mpuOk ? "OK" : "KHONG THAY");
+
+  setupBle();
+  bas.write(batteryPct());
+}
+
+void loop() {
+  static uint32_t lastMpu = 0, lastBat = 0, lastFallAt = 0;
+  uint32_t now = millis();
+
+  if (maxOk) readMax();
+  checkButton(now);
+
+  if (mpuOk && now - lastMpu >= 20) {  // 50 Hz
+    lastMpu = now;
+    bool cooling = lastFallAt && now - lastFallAt < FALL_COOLDOWN;
+    if (fall.step(mpuAccelG(), now) && worn && !cooling) {  // chỉ báo khi đang đeo (FR-34)
+      lastFallAt = now;
+      notify8(fallChr, 1);
+      Serial.println("FALL");
+    }
+  }
+
+  if (now - lastBat >= 60000) { lastBat = now; bas.write(batteryPct()); }  // máy NCT đọc pin mỗi 5 phút
+  delay(5);  // FreeRTOS của lõi Adafruit cho CPU ngủ giữa các vòng
+}

@@ -154,7 +154,7 @@ INCIDENTS_M = dict(
     key="incidents", title="Sự cố & xử lý ở trung tâm (nhóm incidents)",
     intro=("Nhóm `incidents` hiện thực FR-43 Nhận cảnh báo realtime, FR-44 Xử lý sự cố (nhận xử lý, tạo sự cố thủ công, gọi xe ngoài, "
            "đóng), FR-45 Lịch sử sự cố và FR-46 Phản hồi của người thân (QT-17). Hàm `raise()` là cửa duy nhất tạo / gộp sự cố từ "
-           "camera, nhịp tim, SOS (QT-05, QT-11); unique partial index `{elderId}` khi status mở bảo đảm mỗi NCT chỉ một sự cố mở. "
+           "camera, nhịp tim, SOS, ngã vòng tay (QT-05, QT-11); unique partial index `{elderId}` khi status mở bảo đảm mỗi NCT chỉ một sự cố mở. "
            "Ảnh / clip camera lưu ở `media`, tải lên Cloudinary nền sau khi trả 201. Thay đổi phát qua Socket.IO tới CMS. File: "
            "routes/incidents.routes.js, controllers/incidents.controller.js, services/incidents.service.js, models/Incident.model.js, "
            "models/Media.model.js."),
@@ -173,7 +173,7 @@ INCIDENTS_M = dict(
         C("IncidentsService", "service", "services/incidents.service.js (LLD §4.2, §4.4).",
           methods=[("+ raise(elderId: string, source: Source, payload: object): Promise<Incident | {noPlan}>",
                     "Không có gói → SOS: SOS_NO_PLAN cho người thân, trả {created: false, noPlan: true}. Có sự cố mở → gộp ($push sources, timeline MERGED; "
-                    "SOS cập nhật location; HEART_RATE đã có thì chỉ cập nhật heartRateSeries). Chưa có → create NEW, handledBy = elder.assignedTo; E11000 → "
+                    "SOS / WEARABLE_FALL cập nhật location; HEART_RATE đã có thì chỉ cập nhật heartRateSeries). Chưa có → create NEW, handledBy = elder.assignedTo; E11000 → "
                     "quay lại gộp; push INCIDENT_NEW người thân. Luôn emitIncidentNew."),
                    ("+ list(user: User, q: IncidentQuery): Promise<Page<IncidentSummary>>",
                     "FAMILY: NCT của mình; MONITOR: handledBy = mình, chưa phân công, và sự cố cũ của NCT đang giao cho mình; status = open → NEW | IN_PROGRESS."),
@@ -191,7 +191,7 @@ INCIDENTS_M = dict(
                    ("+ reassign(elderIds: string[], monitorId: string): Promise<void>", "Dùng cho admin.assign (FR-64): sự cố mở chuyển handledBy, timeline REASSIGNED."),
                    ("+ uploadWithRetry(media: Media, buffer: Buffer): Promise<void>", "3 lần, cách 5 s → READY + publicId hoặc FAILED (không chặn response).")]),
         C("Incident", "model", "models/Incident.model.js — collection incidents (LLD §1.12).",
-          fields=[("elderId: ObjectId", "unique partial khi NEW | IN_PROGRESS."), ("source · sources[]", "CAMERA | HEART_RATE | SOS | MANUAL; mọi phát hiện gộp."),
+          fields=[("elderId: ObjectId", "unique partial khi NEW | IN_PROGRESS."), ("source · sources[]", "CAMERA | HEART_RATE | SOS | WEARABLE_FALL | MANUAL; mọi phát hiện gộp."),
                   ("status: NEW | IN_PROGRESS | CLOSED", "QT-09."), ("result: NO_ACTION | RESCUED | EXTERNAL | FAMILY_HANDLED", ""),
                   ("familyResponse: NEED_HELP | SELF_HANDLE | null · familyRespondedAt", "QT-17."),
                   ("handledBy: ObjectId | null", "→ users MONITOR (QT-06)."), ("location · heartRateSeries · externalCall", ""),

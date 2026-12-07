@@ -1,8 +1,11 @@
 # LLD — ElderCare
 
-| Phiên bản | v2.1 | Ngày | 2026-12-06 | Trạng thái | DONE — chờ duyệt CR-03 |
+| Phiên bản | v2.3 | Ngày | 2026-12-07 | Trạng thái | DONE — chờ duyệt CR-05 |
 |-----------|------|------|------------|-----------|------------------------|
 
+> **v2.3 (CR-05, 2026-12-07):** `heart_rate_readings.spo2`; `incidents.source` thêm `WEARABLE_FALL`; `device.sos` nhận `cause`;
+> dịch vụ nền nghe `spo2`, `sosButton`, `fallAlert`; §2.8 GATT thêm 3 đặc tính + firmware `firmware/band/band.ino`.
+>
 > **v2.1.1 (2026-12-07 — chốt 4 điểm treo):** *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (dòng thời gian F19); *Subscription* thêm `payment: {provider, status}` (lịch sử đăng ký F15); C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44); thêm **CFG-16** SĐT hỗ trợ (hằng số trong app / CMS, số mẫu `1900 0000`).
 >
 > **v2.1 (2026-12-06 — swimlane "Incident Handling" mới):** người thân phản hồi sự cố (`familyResponse`, kết quả
@@ -148,7 +151,7 @@ Chỉ mục: `{elderId:1}`. Giới hạn CFG-14 kiểm trong service (`countDocu
 | Trường | Kiểu | Bắt buộc | Ghi chú |
 |--------|------|:---:|---------|
 | code | string | Y | **unique**, `EC-0001`…; in QR trên hộp; = tên quảng bá BLE |
-| model | string | Y | vd `nRF52840-MAX30102 v1` |
+| model | string | Y | vd `nRF52840-MAX30102-MPU6050 v2` (CR-05) |
 | status | enum | Y | `IN_STOCK` · `ASSIGNED` · `BROKEN` |
 | elderId | ObjectId | N | Có khi `ASSIGNED` — "Wears" |
 | battery | int | N | 0–100 |
@@ -168,6 +171,7 @@ Tạo bằng `db.createCollection("heart_rate_readings", { timeseries: { timeFie
 | time | Date | Thời điểm đo thật (máy NCT gửi bù giữ nguyên) |
 | meta | object | `{ elderId, wearableId }` |
 | bpm | int | 20–250; chỉ lưu bản ghi đang đeo (FR-31) |
+| spo2 | int \| null | 70–100; `null` khi vòng chưa đo được. Chỉ hiển thị, không vào `isAbnormal` (D-56) |
 
 Chỉ mục: `{"meta.elderId":1, time:-1}`. Biểu đồ: `$group` theo `$dateTrunc` phút (1 h), 10 phút (24 h), giờ (7 ngày).
 
@@ -215,14 +219,14 @@ Chỉ mục: `{elderId:1, status:1, endDate:-1}`.
 | Trường | Kiểu | Bắt buộc | Ghi chú |
 |--------|------|:---:|---------|
 | elderId | ObjectId | Y | |
-| source | enum | Y | Nguồn đầu tiên: `CAMERA` · `HEART_RATE` · `SOS` · `MANUAL` |
+| source | enum | Y | Nguồn đầu tiên: `CAMERA` · `HEART_RATE` · `SOS` · `WEARABLE_FALL` (CR-05) · `MANUAL` |
 | sources | object[] | Y | `{ source, at, cameraId?, confidence? }` — mọi phát hiện gộp vào (QT-05) |
 | status | enum | Y | `NEW` · `IN_PROGRESS` · `CLOSED` |
 | result | enum | N | `NO_ACTION` · `RESCUED` · `EXTERNAL` · `FAMILY_HANDLED` — có khi `CLOSED` |
 | familyResponse | enum | N | `null` (chưa trả lời) · `NEED_HELP` · `SELF_HANDLE` (QT-17) |
 | familyRespondedAt | Date | N | |
 | handledBy | ObjectId | N | → `users` `MONITOR` (QT-06); `null` = chưa phân công |
-| location | object | N | `{ lat, lng, accuracyM, at }` — SOS mới nhất |
+| location | object | N | `{ lat, lng, accuracyM, at }` — SOS / ngã vòng tay mới nhất |
 | heartRateSeries | object[] | N | `{ bpm, time }` — các bản ghi ngoài ngưỡng lúc phát hiện |
 | externalCall | object | N | `{ unit: "AMBULANCE_115"\|"HOSPITAL"\|"OTHER", vehicleInfo?, note? }` |
 | note | string | N | Ghi chú nội bộ (người thân không thấy) |
@@ -329,7 +333,7 @@ async function canAccessMission(user, missionId) { ... }    // RESPONDER: respon
 |---------|-----|---------|
 | `auth` | `register`, `login`, `totpSetup`, `totpVerify`, `logout`, `changePassword`, `setPushToken` | JWT ký `jsonwebtoken`; app `expiresIn: '30d'`, CMS `'12h'`, tạm TOTP `'5m'` + `purpose: 'totp'` |
 | `elders` | `list`, `create`, `get`, `update`, `remove`, `createPairCode`, `pairStatus`, `unpairDevice`, `listForMonitor` | `remove` theo QT-12 trong transaction |
-| `device` | `pair`, `me`, `setPushToken`, `sos`, `heartRate` | `me` trả `{elder:{id, fullName}, plan:{tier, endDate}\|null, wearableCode\|null, openIncident:{id, status, mission:{status}\|null}\|null}` |
+| `device` | `pair`, `me`, `setPushToken`, `sos`, `heartRate` | `sos({location, cause})`: `cause='FALL'` → `plan.tier != ADVANCED` → `PLAN_REQUIRED`, khác → `incidents.raise(elderId, 'WEARABLE_FALL', {location})`; `cause='SOS'` (mặc định) như cũ. `me` trả `{elder:{id, fullName}, plan:{tier, endDate}\|null, wearableCode\|null, openIncident:{id, status, mission:{status}\|null}\|null}` |
 | `medicalRecords` | `list`, `create`, `update`, `remove` | Tải tệp lên Cloudinary **trước** khi ghi DB; xóa bản ghi → `media.destroy` sau khi xóa DB |
 | `cameras` | `list`, `create`, `update`, `remove`, `startLive`, `listForAi`, `setStatus`, `syncLivePaths` | `create/update/remove` gọi `utils/mediamtx.js` (§2.4) |
 | `wearables` | `pair`, `unpair`, `adminList`, `adminCreate`, `adminUpdate` | `pair`: `findOneAndUpdate({code, status:'IN_STOCK'}, {status:'ASSIGNED', elderId})` |
@@ -371,11 +375,11 @@ lặp khi NCT còn nằm). Luồng đứt > 30 s → `PUT /internal/cameras/:id/
 | Thư mục | Nội dung |
 |---------|----------|
 | `shared/` | `api_client.dart` (Dio, gắn `Bearer` hoặc `X-Device-Key`, đổi `error.code` → câu hiển thị), `push.dart` (FCM `onMessage` / `onMessageOpenedApp` → điều hướng theo FSD §2.5), `session.dart` (`flutter_secure_storage`: token, deviceKey), F01–F03, F20 |
-| `elder_mode/` | E01–E04; `background/elder_service.dart` (foreground service): mỗi 60 s `GET /device/me`; nếu có `wearableCode` → quét BLE tên `EC-<code>`, nối, bật notify Heart Rate + `wornState`, đọc pin mỗi 5 phút; mỗi CFG-04 thêm `{bpm, worn, battery, time}` vào đệm RAM (≤ 360 bản ghi) và `POST /device/heart-rate` gửi cả đệm, thành công thì xóa |
+| `elder_mode/` | E01–E04; `background/elder_service.dart` (foreground service): mỗi 60 s `GET /device/me`; nếu có `wearableCode` → quét BLE tên `EC-<code>`, nối, bật notify Heart Rate + `wornState` + `spo2` + `sosButton` + `fallAlert`, đọc pin mỗi 5 phút; mỗi CFG-04 thêm `{bpm, spo2, worn, battery, time}` vào đệm RAM (≤ 360 bản ghi) và `POST /device/heart-rate` gửi cả đệm, thành công thì xóa. `sosButton` / `fallAlert` = 1 → gọi đúng hàm gửi SOS của E03 với `cause` `SOS` / `FALL` (GPS, thử lại mỗi 10 s) và mở E04 qua full-screen intent; `PLAN_REQUIRED` → bỏ, không mở E04 |
 | `family_mode/` | F04–F19 |
 | `responder_mode/` | R01–R03 |
 
-### 2.8 GATT vòng tay (`firmware/band/`, nRF52840 + MAX30102)
+### 2.8 GATT vòng tay (`firmware/band/band.ino`, nRF52840 + MAX30102 + MPU6050 + nút)
 
 Quảng bá tên **`EC-<mã vòng>`** (vd `EC-0007`) + UUID dịch vụ ElderCare. Số nguyên little-endian.
 
@@ -386,8 +390,18 @@ Quảng bá tên **`EC-<mã vòng>`** (vd `EC-0007`) + UUID dịch vụ ElderCar
 | ElderCare (dịch vụ riêng) | `4ec10001-1a2b-4c3d-9e8f-0c1d2e3f4a5b` | — | Có trong gói quảng bá để lọc khi quét |
 | `wearableCode` | `4ec10002-1a2b-4c3d-9e8f-0c1d2e3f4a5b` | read | UTF-8 ≤ 20 byte = `wearables.code` — app đọc để xác nhận đúng vòng |
 | `wornState` | `4ec10003-1a2b-4c3d-9e8f-0c1d2e3f4a5b` | read, notify | `uint8`: 0 không đeo · 1 đang đeo (MAX30102 phát hiện tiếp xúc) |
+| `spo2` (CR-05) | `4ec10004-1a2b-4c3d-9e8f-0c1d2e3f4a5b` | read, notify 1 s | `uint8` 70–100; **0** = chưa đo được (máy NCT gửi `null`) |
+| `sosButton` (CR-05) | `4ec10005-1a2b-4c3d-9e8f-0c1d2e3f4a5b` | notify | `uint8` 1 — gửi **một lần** khi nút được giữ đủ CFG-12 (3 s); phải thả ra mới bấm lại được |
+| `fallAlert` (CR-05) | `4ec10006-1a2b-4c3d-9e8f-0c1d2e3f4a5b` | notify | `uint8` 1 — gửi một lần khi phát hiện ngã theo CFG-17 lúc đang đeo; chờ 30 s mới xét ngã tiếp |
 
-Bỏ so với v1.1: Pulse Oximeter, `fallAlert`, `activity`, `config` (không còn MPU6050, ngưỡng do backend xử lý).
+**Phát hiện ngã ở firmware (CFG-17):** MPU6050 gia tốc ±8 g, 50 Hz, tắt gyro (`PWR_MGMT_2 = 0x07`). `a = |(ax, ay, az)|` tính bằng g.
+`a < 0,4` → nhớ thời điểm rơi; trong 1 s sau đó `a > 2,5` → va chạm; sau va chạm chờ 0,5 s rồi xét 2 s: mọi mẫu `|a − 1| < 0,3`
+→ ngã. Logic nằm trong `firmware/band/fall.h` (`FallDetector::step`, không phụ thuộc Arduino) có bộ tự kiểm `fallSelfTest()` chạy lúc
+khởi động (in "fall self-test: PASS" ra Serial). **Nhịp tim / SpO2:** thuật toán Maxim của SparkFun trên 100 mẫu (4 s), tính lại mỗi
+1 s; nhịp tim chỉ notify khi hợp lệ và đang đeo.
+**Chân (board nice!nano / SuperMini):** SDA P0.17 · SCL P0.20 · nút P0.22 ↔ GND · bật nguồn VCC P0.13.
+
+Vẫn bỏ so với v1.1: `activity`, `config` (ngưỡng ngã là hằng số firmware). SpO2 dùng đặc tính riêng `uint8` thay Pulse Oximeter SIG `0x1822` (định dạng SFLOAT phức tạp, app chỉ cần 1 số).
 
 ## 3. Giá trị tính khi đọc (không lưu)
 
@@ -414,13 +428,13 @@ Luồng tổng quan ở HLD §4. Phần dưới chỉ ghi các điểm code ph�
 ```
 plan = billing.activePlan(elderId)
 if !plan:                                    # QT-11
-    if source == SOS: notifications.notify([elder.familyId], 'SOS_NO_PLAN', elderId)
+    if source == SOS: notifications.notify([elder.familyId], 'SOS_NO_PLAN', elderId)   # WEARABLE_FALL không tới đây: device.sos đã chặn khi không có Advanced
     return { created: false, noPlan: true }
 entry = { source, at: now, cameraId?, confidence? }
 open = Incident.findOne({ elderId, status: {$in: [NEW, IN_PROGRESS]} })
 if open:
     if source == HEART_RATE and open.sources has HEART_RATE: cập nhật heartRateSeries, return (không phát lại)
-    $push sources, timeline MERGED; SOS → $set location
+    $push sources, timeline MERGED; SOS / WEARABLE_FALL → $set location
 else:
     try Incident.create({ elderId, source, sources:[entry], status: NEW, handledBy: elder.assignedTo ?? null, ... })
     catch duplicate key (11000): quay lại nhánh gộp      # 2 nguồn cùng lúc — unique partial index
@@ -583,6 +597,7 @@ Endpoint đánh số theo [api-spec §2](api-spec.md); màn hình theo [FSD §8]
 | FR-30 | internal → incidents.raise | incidents, media, cameras | 77, 78 |
 | FR-31 | device.heartRate → heartRate.ingest | heart_rate_readings, wearables, incidents | 46 |
 | FR-32 | device.sos → incidents.raise | incidents | 45 |
+| FR-34 | firmware `fallStep` → device.sos (`cause=FALL`) → incidents.raise | incidents | 45 |
 | FR-33 | cameras.setStatus, deviceMonitor, device.me | cameras, wearables, elders | 43, 46, 79 |
 | FR-40 | elders.listForMonitor | elders | 51, 12 |
 | FR-41 | cameras.startLive, internal live-auth | cameras | 26, 80 |

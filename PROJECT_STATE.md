@@ -16,16 +16,17 @@ Trạng thái: `NOT_STARTED` → `IN_PROGRESS` → `DONE` → `APPROVED` (hoặc
 
 | Artifact          | Role        | Trạng thái   | Cập nhật   |
 |-------------------|-------------|--------------|------------|
-| BRD.md            | BA          | APPROVED v2.1.1 | 2026-12-07 |
-| SRS.md            | BA          | APPROVED v2.1.1 | 2026-12-07 |
-| function-map.html | BA          | APPROVED (SRS v2.1.1) | 2026-12-07 |
-| techstack.md      | SA          | APPROVED v2.2 (CR-04) | 2026-12-07 |
-| HLD.md            | SA          | APPROVED v2.2 (CR-04, ADR-28) | 2026-12-07 |
-| architecture.html | SA          | APPROVED (HLD v2.2) | 2026-12-07 |
-| FSD.md            | BA          | APPROVED v2.1.1 | 2026-12-07 |
-| LLD.md            | SA          | APPROVED v2.1.1 | 2026-12-07 |
-| api-spec.md       | SA          | APPROVED v2.1.1 | 2026-12-07 |
-| design.md         | Designer    | APPROVED v2.1.1 | 2026-12-07 |
+| BRD.md            | BA          | DONE v2.3 (CR-05) — chờ duyệt | 2026-12-07 |
+| SRS.md            | BA          | DONE v2.3 (CR-05) — chờ duyệt | 2026-12-07 |
+| function-map.html | BA          | DONE (SRS v2.3) — chờ duyệt | 2026-12-07 |
+| techstack.md      | SA          | DONE v2.3 (CR-05) — chờ duyệt | 2026-12-07 |
+| HLD.md            | SA          | DONE v2.3 (CR-05, ADR-29) — chờ duyệt | 2026-12-07 |
+| architecture.html | SA          | DONE (HLD v2.3) — chờ duyệt | 2026-12-07 |
+| FSD.md            | BA          | DONE v2.3 (CR-05) — chờ duyệt | 2026-12-07 |
+| LLD.md            | SA          | DONE v2.3 (CR-05) — chờ duyệt | 2026-12-07 |
+| api-spec.md       | SA          | DONE v2.3 (CR-05) — chờ duyệt | 2026-12-07 |
+| design.md         | Designer    | DONE v2.3 (CR-05) — chờ duyệt | 2026-12-07 |
+| firmware/band     | Dev         | IN_PROGRESS — viết xong, chưa biên dịch / chưa chạy trên phần cứng (CR-05) | 2026-12-07 |
 | src (code)        | Dev         | IN_PROGRESS (FR-01..05 trọn luồng: backend + app E01/F01–F04/R01 + CMS C01–C04/C09) | 2026-12-07 |
 | test-plan / test-cases / test-report | Tester | NOT_STARTED | |
 | pentest-report.md | Security    | NOT_STARTED  |            |
@@ -39,6 +40,7 @@ Trạng thái: `NOT_STARTED` → `IN_PROGRESS` → `DONE` → `APPROVED` (hoặc
 | GATE-CR-2 | APPROVED | Chủ dự án | 2026-12-07 | Phạm vi CR-03, tài liệu v2.1.1 (BRD, SRS, FSD, techstack, HLD, LLD, api-spec, design) = duyệt lại GATE-1 + GATE-2 |
 | GATE-3 | APPROVED | Chủ dự án | 2026-12-07 | Đóng băng thiết kế v2.1.1. Scaffold chưa có → làm đầu B4 |
 | GATE-CR-1 (CR-04) | APPROVED | Chủ dự án | 2026-12-07 | CSDL dùng MongoDB Atlas M0 — techstack v2.2, HLD v2.2 (ADR-28) |
+| GATE-CR-1 (CR-05) | APPROVED | Chủ dự án | 2026-12-07 | Chọn SpO2 + nút SOS trên vòng + ngã bằng vòng (MPU6050); ngã → tạo sự cố ngay; SpO2 chỉ hiển thị; sửa luôn bộ SWP391 (D-56..D-58) |
 | GATE-4 | —       |             |      |         |
 | GATE-5 | —       |             |      |         |
 | GATE-6 | —       |             |      |         |
@@ -50,6 +52,7 @@ Trạng thái: `NOT_STARTED` → `IN_PROGRESS` → `DONE` → `APPROVED` (hoặc
 | CR-02 | Change Request | Rất cao | Đổi phạm vi theo góp ý GV (D-19..D-38): bỏ bác sĩ/cơ sở y tế/đặt lịch khám/bệnh án/nhắc thuốc; 1 app Android 2 chế độ (NCT không đăng nhập / người thân); gói Free (ngã qua điện thoại + camera + SOS, báo người thân) và Premium (vòng tay nRF52840, trung tâm theo dõi chịu trách nhiệm xử lý sự cố, hồ sơ sức khỏe, báo cáo tuần, chăm sóc tại nhà) qua VNPay/MoMo; CMS 3 vai trò Admin / Nhân viên theo dõi / Chuyên viên y tế. Thay thế CR-01 ở phần bác sĩ/admin | Đã thay thế bởi CR-03 | — | 2026-12-03 |
 | CR-03 | Change Request | Rất cao | Đồng bộ phạm vi theo RDS Google Docs của nhóm: 12 actor (thêm Response Staff dùng app Android, Guest, Cloudinary, IP Camera, FCM; bỏ Chuyên viên y tế, Bộ hẹn giờ), phạm vi = 6 sơ đồ UC + ERD mới (Profile, Medical_record, camera thuộc NCT); gói Basic/Advanced đều trả phí; không OTP khi đăng ký (bỏ VerifyOTP), TOTP cho Admin; FCM giữ cho push; bỏ "Tôi ổn", ngã qua điện thoại, báo cáo tuần, chăm sóc tại nhà, trực/leo thang | APPROVED (v2.1.1) | — | 2026-12-07 |
 | CR-04 | Change Request | Trung bình | CSDL dùng **MongoDB Atlas** (M0, cluster của tài khoản Duy) thay container `mongo` trên PC (techstack §3.1/§3.6, HLD §6). Code không đổi (Atlas 8.0 có replica set → transaction, time-series, TTL). Ảnh hưởng: dữ liệu sức khỏe NCT nằm trên cloud; phải thêm IP từng máy ở Network Access; Docker Compose bỏ container `mongo`. Đã sửa techstack v2.2, HLD v2.2 (ADR-28), architecture.html, bộ SWP391 (RDS / SDS V2.2, Final Release v2.2, 3 Excel) | APPROVED | — | 2026-12-07 |
+| CR-05 | Change Request | TB | Thêm 3 chức năng cho vòng tay (gói Advanced), chủ dự án chọn: (1) **SpO2** từ MAX30102 có sẵn; (2) **nút SOS trên vòng** (giữ 3 s, CFG-12) → máy NCT gửi đúng luồng FR-32; (3) **phát hiện ngã bằng vòng** — lắp lại **MPU6050**. Đảo một phần CR-03 (BRD §3 ngoài phạm vi ghi "đo SpO2"; techstack T-09 ghi bỏ MPU6050). Tác động: BRD (BR-12/13, ngoài phạm vi), SRS (FR-31/32, FR mới cho ngã vòng, nguồn sự cố, §7 BLE), FSD (E03, F13/F14, nguồn sự cố F18/F19/C04/C06), design (biểu tượng nguồn), techstack §3.5, HLD (luồng vòng), LLD (`heart_rate_readings.spo2`, `incidents.source`, GATT §2.8, dịch vụ nền), api-spec (#30/#31/#45/#46), `vong-tay-linh-kien.html`, firmware `firmware/band/` (mới), bộ SWP391. Chưa có code nào của FR-31/32 → không sửa code. Linh kiện thêm ≈ 30–45k; pin giảm (MPU6050 chỉ bật gia tốc) | GATE-CR-1 APPROVED; tài liệu v2.3 + firmware xong — chờ chủ dự án duyệt nội dung | GATE-CR-2 | 2026-12-07 |
 
 ## Nhật ký (append-only)
 - 2026-12-02 — Khởi tạo dự án (Track A). BA viết `docs/ba/BRD.md` v0.1, chờ chủ dự án trả lời câu hỏi mở Q1–Q8 và duyệt GATE-1.
@@ -86,3 +89,4 @@ Trạng thái: `NOT_STARTED` → `IN_PROGRESS` → `DONE` → `APPROVED` (hoặc
 - 2026-12-07 — CR-04 áp lên bộ SWP391: **Final Release v2.2** dựng lại bằng `build_final_release.py` (PC 3 container, mục II.4 "Chuẩn bị CSDL trên MongoDB Atlas" 4 bước, `MONGO_URI` dạng `mongodb+srv`, sao lưu `docker run mongo:8.0 mongodump --uri`, Known Issue mới về Atlas M0; 28 trang, PDF chép sang `pdf/`). **RDS / SDS** vá tại chỗ bằng `build/patch_rds_sds_cr04_atlas.py` (giới thiệu Database Design, package mongo_db, cấu trúc repo, RDS thêm DE-7, DE-8, giới hạn mã hóa; dòng V2.2 / 07/12 ở Record of Changes; footer RDS v2.2; PDF 148 / 68 trang); bản trước: `out/*_before-cr04.docx`. Script nguồn `build_rds_cr03_db_pkg.py`, `splice_rds_cr03_appendix.py` sửa cùng nội dung. **Excel** dựng lại bằng `build_xlsx.py`: SYS-01 theo Atlas, Issues Report 287 issue (thêm CR-04 Closed; CR-03 và xác nhận techstack ⏳ chuyển Closed theo GATE-CR-2), AI Usage thêm 1 dòng. Chưa tải lên Drive.
 - 2026-12-07 — Dev làm trọn luồng đăng ký / đăng nhập phía client (FR-01..05). **App Flutter** `apps/mobile` (Android, minSdk 26; dio, flutter_secure_storage, url_launcher): `main.dart` chọn màn mở đầu (FSD §3.1), E01 (khung, chỉ có nút Đăng nhập), F01, F02, F03 (hồ sơ / đổi mật khẩu / đăng xuất / chế độ bắt buộc đổi mật khẩu), F04 và R01 (khung 3 tab, trạng thái trống). **CMS** `cms/` (React 19 + Vite 8 + Ant Design 5 + React Router 7, chưa dùng TanStack Query): C01, C02 (QR lần đầu + ô 6 số tự gửi), C03, C04 / C09 trang trống, menu trái theo vai trò. Theo yêu cầu chủ dự án: code đơn giản nhất cho nhóm sinh viên, **tên file mở đầu bằng mã màn FSD**, chú thích "Bước 1, 2…" ở hàm chính; tài liệu dò luồng `docs/LUONG-DANG-KY-DANG-NHAP.md` (màn → API → route → service → collection + 14 ca đã thử trên emulator / trình duyệt với Atlas, đều đạt). Chưa làm: push token FCM (#9), quét QR E01 (FR-12), F04 thật (FR-10); chưa thử QT-13 bắt buộc đổi mật khẩu (cần FR-60). `android/gradle.properties` tắt `kotlin.incremental` (dự án ổ D:, pub cache ổ C: làm lỗi build). Admin mẫu `0900000001` đã reset TOTP sau khi thử.
 - 2026-12-07 — Dev thêm **Swagger** cho backend (techstack T-02): `swagger-autogen` 2 (devDependency) + `swagger-ui-express` 5; `npm run swagger` (`scripts/swagger.js`) sinh `src/config/swagger.json` từ `app.js` + routes, xem tại `http://localhost:3000/api/docs` (nút Authorize dán Bearer token). Body mẫu và nhóm (Auth / Me / Health) khai báo bằng chú thích `#swagger.*` trong file routes. Đã thử trên trình duyệt: login 200 → Authorize → `GET /me` 200; 13 test Jest vẫn qua. Hướng dẫn trong `backend/README.md`.
+- 2026-12-07 — **CR-05** (vòng tay thêm chức năng, D-56..D-58): chủ dự án chọn SpO2 (chỉ hiển thị), nút SOS trên vòng, ngã bằng vòng (MPU6050, tạo sự cố ngay). Sửa BRD/SRS/FSD/design/techstack/HLD/LLD/api-spec v2.3 (BR-29, FR-34, CFG-17, nguồn `WEARABLE_FALL`, #45 `cause`, #46/#30/#51 `spo2`, ADR-29, RT-20), function-map, architecture.html, `vong-tay-linh-kien.html` (MPU6050 bắt buộc, nút SOS P0.22). Firmware mới `firmware/band/` (`band.ino` + `fall.h` có tự kiểm) — **chưa biên dịch, chưa chạy trên phần cứng**. Bộ SWP391: patch `build/patch_rds_sds_cr05_band.py` → RDS / SDS V2.3 (UC-34, 5 sơ đồ vẽ lại), Final Release v2.3, 3 Excel. Chưa làm: sơ đồ UC trong RDS là ảnh từ Google Docs của nhóm (chưa có UC-34); chưa tải lên Drive.

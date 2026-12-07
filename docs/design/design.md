@@ -1,7 +1,10 @@
 # design.md — ElderCare
 
-| Phiên bản | v2.1 | Ngày | 2026-12-06 | Trạng thái | DONE — chờ duyệt CR-03 |
+| Phiên bản | v2.3 | Ngày | 2026-12-07 | Trạng thái | DONE — chờ duyệt CR-05 |
 |-----------|------|------|------------|-----------|------------------------|
+
+**v2.3 (2026-12-07 — CR-05):** nguồn sự cố mới `WEARABLE_FALL` (biểu tượng `watch`, màu thống kê `#3F3F46`); dòng "SpO2 · tham
+khảo" dưới số nhịp tim (F14, C04, C05); E04 thêm câu "Phát hiện ngã — đã báo trung tâm". Không thêm màn, không đổi màu cũ.
 
 **v2.1.1 (2026-12-07):** *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (dòng thời gian F19); *Subscription* thêm `payment: {provider, status}` (lịch sử đăng ký F15); C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44); thêm **CFG-16** SĐT hỗ trợ (hằng số trong app / CMS, số mẫu `1900 0000`).
 
@@ -70,7 +73,10 @@ dùng cho chữ ≥ 32sp in đậm — đạt mức chữ lớn AAA 4.5).
 | `CLOSED` + `EXTERNAL` | info | `local_hospital` | Gọi xe ngoài · {đơn vị} |
 
 **Nguồn sự cố — `incidents.source`:** `CAMERA` `videocam` "Camera {phòng}" · `HEART_RATE` `monitor_heart` "Nhịp tim {bpm}" ·
-`SOS` `sos` "SOS" · `MANUAL` `person_alert` "Nhân viên tạo". Gộp nhiều nguồn → dãy biểu tượng.
+`SOS` `sos` "SOS" · `WEARABLE_FALL` `watch` "Ngã (vòng tay)" · `MANUAL` `person_alert` "Nhân viên tạo". Gộp nhiều nguồn → dãy biểu tượng.
+
+**SpO2 (D-56):** chữ `body` màu `textMuted` ngay dưới số nhịp tim: "SpO2 97 % · tham khảo"; **không** tô đỏ / cam, không biểu đồ;
+ẩn khi không có giá trị.
 
 **Nhiệm vụ — `rescue_missions.status`:** `ASSIGNED` warning `assignment_ind` "Đã giao" · `HANDLING` info `directions_run`
 "Đang xử lý" · `COMPLETED` success `task_alt` "Hoàn tất" · `CANCELLED` neutral `block` "Đã hủy".
@@ -111,7 +117,7 @@ Font **Be Vietnam Pro** (đóng gói trong app, CMS tự host).
 - Nhịp tim: đường `#2563C9` 2 dp, **dải ngưỡng** CFG-02 nền `orangeSoft` + vạch `danger` nét đứt có nhãn "45" / "130"; điểm
   ngoài ngưỡng tam giác ▲ `orangeText`.
 - Thống kê (C14): màu cố định theo nguồn — Camera `#2563C9`, Nhịp tim `#0E8A6E`, SOS `#B03A8C`, Nhân viên `#C75A0A` (bảng
-  đã qua kiểm mù màu v1.0); cột chồng có khe 2 px và chú giải kèm biểu tượng.
+  đã qua kiểm mù màu v1.0), Ngã vòng tay `#3F3F46` (CR-05: khoảng cách màu nhỏ nhất ΔE ≈ 26 với 4 màu cũ khi mô phỏng mù đỏ / lục); cột chồng có khe 2 px và chú giải kèm biểu tượng.
 
 ### 2.5 Biểu tượng & âm thanh
 - Material Symbols Rounded (app), Ant Design Icons (CMS); luôn kèm chữ ở E và mọi nút hành động.

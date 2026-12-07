@@ -1,8 +1,11 @@
 # FSD — Đặc tả chức năng theo màn hình — ElderCare
 
-| Phiên bản | v2.1 | Ngày | 2026-12-06 | Trạng thái | DONE — chờ duyệt CR-03 |
+| Phiên bản | v2.3 | Ngày | 2026-12-07 | Trạng thái | DONE — chờ duyệt CR-05 |
 |-----------|------|------|------------|-----------|------------------------|
 
+> **v2.3 (2026-12-07 — CR-05):** E03/E04 nhận SOS từ **nút trên vòng** và **ngã vòng tay** (FR-34); F14 / C04 / C05 hiện
+> **SpO2 tham khảo**; nguồn sự cố mới **Ngã (vòng tay)** ở F18 / F19 / C06 / C07 / C13 / C14. Không thêm màn.
+>
 > **v2.1.1 (2026-12-07 — chốt 4 điểm treo):** *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (dòng thời gian F19); *Subscription* thêm `payment: {provider, status}` (lịch sử đăng ký F15); C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44); thêm **CFG-16** SĐT hỗ trợ (hằng số trong app / CMS, số mẫu `1900 0000`).
 >
 > **v2.1 (2026-12-06 — swimlane "Incident Handling" mới, BP 1.2.2):** người thân nhận thông báo sự cố và chọn **"Tôi tự xử lý được"**
@@ -89,8 +92,8 @@ vòng tay được ghép / gỡ (không cần push riêng).
 |----|-----|----------------|----|
 | E01 | Gắn máy (quét QR) | App — Chế độ NCT | FR-12, FR-02 |
 | E02 | Kiểm tra quyền | App — Chế độ NCT | FR-12, FR-31, FR-32 |
-| E03 | Màn hình chính (SOS) | App — Chế độ NCT | FR-32, FR-33 |
-| E04 | Trạng thái trợ giúp | App — Chế độ NCT | FR-32, FR-55 |
+| E03 | Màn hình chính (SOS) | App — Chế độ NCT | FR-32, FR-33, FR-34 |
+| E04 | Trạng thái trợ giúp | App — Chế độ NCT | FR-32, FR-34, FR-55 |
 | F01 | Đăng nhập | App — người thân, hiện trường | FR-02, FR-04 |
 | F02 | Đăng ký | App — khách | FR-01 |
 | F03 | Tài khoản | App — người thân, hiện trường | FR-04, FR-05, FR-02 |
@@ -176,11 +179,14 @@ vòng tay được ghép / gỡ (không cần push riêng).
   | 4 | Dòng gói | Chỉ khi **không** có gói còn hiệu lực: "Chưa có gói dịch vụ — SOS sẽ báo người thân" |
   | 5 | Banner "Điện thoại chưa đủ quyền" | Khi thiếu quyền → chạm mở E02 |
 - **Luồng SOS** (bám FR-32): giữ đủ → lấy GPS (≤ 10 giây) → `POST /device/sos` (#45) → E04. Mất mạng → E04 trạng thái "Đang gửi…", thử lại mỗi 10 giây.
+- **Từ vòng tay** (dịch vụ nền, kể cả khi màn tắt — app tự mở E04 lên trên màn khóa): `sosButton` → như luồng SOS (`cause = SOS`);
+  `fallAlert` → như luồng SOS với `cause = FALL` (FR-34); gặp `PLAN_REQUIRED` → không mở E04.
 
 ### SCR-E04 — Trạng thái trợ giúp *(FR-32, FR-55)*
 - **Element:** chữ rất to theo trạng thái + giọng nói đọc mỗi khi đổi:
   - "Đang gửi yêu cầu trợ giúp…" (chưa gửi được)
   - "Đã gửi. Trung tâm ElderCare đang xem." (có gói, sự cố mới)
+  - "**Phát hiện ngã — đã báo trung tâm.**" (sự cố do vòng tay phát hiện ngã — FR-34)
   - "Đã báo người thân." (`SOS_NO_PLAN`)
   - "**Người hỗ trợ đang đến**" (push `INCIDENT_DISPATCHED`)
   - Nút "Về màn hình chính" (→ E03; sự cố vẫn mở). Push `INCIDENT_CLOSED` → tự về E03.
@@ -265,7 +271,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 ### SCR-F14 — Nhịp tim *(FR-42)*
 - **API:** `GET /elders/:id/heart-rate/latest` (#30) mỗi CFG-04 khi màn mở; `GET /elders/:id/heart-rate?range=` (#29).
 - **Element:** số lớn **{bpm} lần/phút** + thời điểm đo (đỏ nếu ngoài ngưỡng CFG-02; xám "Chưa có dữ liệu" nếu vòng mất kết
-  nối), tab **1 giờ / 24 giờ / 7 ngày** (biểu đồ đường + dải ngưỡng), số lần ngoài ngưỡng trong khoảng.
+  nối); dưới đó chữ nhỏ **"SpO2 {n} % · tham khảo"** (ẩn khi `spo2` rỗng, không tô đỏ — D-56); tab **1 giờ / 24 giờ / 7 ngày** (biểu đồ đường + dải ngưỡng), số lần ngoài ngưỡng trong khoảng.
 
 ### SCR-F15 — Gói dịch vụ *(FR-20, FR-22)*
 - **API:** `GET /packages` (#31), `GET /elders/:id/subscriptions` (#32).
@@ -288,13 +294,13 @@ vòng tay được ghép / gỡ (không cần push riêng).
 
 ### SCR-F18 — Lịch sử sự cố *(FR-45)*
 - **API:** `GET /incidents?elderId=&from=&to=` (#38). **Element:** bộ lọc NCT (nếu > 1) + khoảng thời gian; mỗi dòng: biểu
-  tượng nguồn (Camera / Nhịp tim / SOS / Nhân viên), thời gian, kết quả (Đang xử lý / Không cần xử lý / Đã cứu hộ / Gọi xe
+  tượng nguồn (Camera / Ngã vòng tay / Nhịp tim / SOS / Nhân viên), thời gian, kết quả (Đang xử lý / Không cần xử lý / Đã cứu hộ / Gọi xe
   ngoài / Người thân tự xử lý). Chạm → F19.
 
 ### SCR-F19 — Chi tiết sự cố & phản hồi *(FR-45, FR-46)*
 - **API:** `GET /incidents/:id` (#39) — khi vào, khi nhận push của sự cố này, mỗi 10 giây khi còn mở; phản hồi
   `POST /incidents/:id/family-response` (#81).
-- **Element:** nguồn + thời gian; ảnh / clip (camera); vị trí trên bản đồ (SOS); nhịp tim lúc phát hiện (nguồn nhịp tim);
+- **Element:** nguồn + thời gian; ảnh / clip (camera); vị trí trên bản đồ (SOS, ngã vòng tay); nhịp tim lúc phát hiện (nguồn nhịp tim);
   **dòng thời gian**: Phát hiện → Người thân trả lời → Nhân viên bắt đầu xử lý → Đã điều {tên NV hiện trường} → Đang xử lý →
   Hoàn tất / Gọi xe ngoài {đơn vị} / Đóng — không cần xử lý / Người thân tự xử lý. Không hiện ghi chú nội bộ.
 - **Thẻ phản hồi** (chỉ khi sự cố chưa đóng, ghim trên cùng, nền cảnh báo):
@@ -349,7 +355,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 
 ### SCR-C04 — Bảng theo dõi NCT *(FR-40, FR-33)* — MONITOR
 - **API:** `GET /monitor/elders` (#51); làm mới khi có `elder.updated` / `incident.*` và mỗi CFG-04 (cột nhịp tim).
-- **Bảng:** Tên · Tuổi · Gói · **Nhịp tim** (đỏ nếu ngoài ngưỡng; "—" nếu Basic) · Camera (số ONLINE / tổng, đỏ nếu có OFFLINE)
+- **Bảng:** Tên · Tuổi · Gói · **Nhịp tim** (đỏ nếu ngoài ngưỡng; "—" nếu Basic; SpO2 chữ nhỏ xám bên dưới) · Camera (số ONLINE / tổng, đỏ nếu có OFFLINE)
   · Vòng tay (biểu tượng đeo / pin / mất kết nối) · Máy NCT (hoạt động … trước) · **Sự cố đang mở** (nguồn, thời gian, nút
   "Xử lý" → C07) · nhãn "Chưa phân công". Dòng có sự cố mở nền đỏ nhạt, lên đầu. Tìm theo tên.
 - Chạm dòng → C05.
@@ -359,7 +365,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
   `GET /incidents?elderId=` (#38).
 - **Bố cục:** cột trái: thông tin NCT (địa chỉ, SĐT — nút gọi), người thân (tên, SĐT — nút gọi), gói, **hồ sơ y tế**; cột phải:
   **lưới camera** (mỗi camera nút "Xem trực tiếp" → phát trong khung, `POST /cameras/:id/live` #26), **nhịp tim** (số mới nhất +
-  biểu đồ 1 giờ / 24 giờ), sự cố gần đây.
+  "SpO2 {n} % · tham khảo" + biểu đồ 1 giờ / 24 giờ), sự cố gần đây.
 - **Nút "Tạo sự cố"** (BP: *Real emergency? → Create incident*): ẩn khi NCT đang có sự cố mở; mở hộp nhập ghi chú* →
   `POST /incidents` (#52) → C07.
 
@@ -377,7 +383,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
   | Cột | Nội dung |
   |-----|----------|
   | Trái — Thông tin | NCT: tên, tuổi, **địa chỉ**, SĐT (gọi); người thân (gọi); **hồ sơ y tế** (thu gọn theo loại) |
-  | Giữa — Bằng chứng | Nguồn + thời gian; ảnh / clip (camera); bản đồ vị trí (SOS); biểu đồ nhịp tim quanh thời điểm (nhịp tim); **camera trực tiếp** (chọn camera → phát) |
+  | Giữa — Bằng chứng | Nguồn + thời gian; ảnh / clip (camera); bản đồ vị trí (SOS, ngã vòng tay); biểu đồ nhịp tim quanh thời điểm (nhịp tim); **camera trực tiếp** (chọn camera → phát) |
   | Phải — Hành động | Trạng thái sự cố; **phản hồi người thân** (Chưa trả lời / Cần trung tâm hỗ trợ — cập nhật realtime); nhiệm vụ hiện tại (tên, SĐT, trạng thái, mốc giờ); các nút theo bảng FR-44; dòng thời gian thao tác |
 
 - **Nút theo trạng thái** (bám FR-44, QT-07..09):
@@ -457,6 +463,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 | FR-30 | C06, C07, F19 | 77, 78 | incidents, media, cameras |
 | FR-31 | E02, F14, C04 | 46 | heart_rate_readings, wearables, incidents |
 | FR-32 | E03, E04 | 45 | incidents |
+| FR-34 | E03, E04, C06, C07, F19 | 45 | incidents |
 | FR-33 | E03, F06, F10, F13, C04, C12 | 43, 46, 79 | cameras, wearables, elders |
 | FR-40 | C04, C05 | 51, 12 | elders |
 | FR-41 | F12, C05, C07 | 26, 80 | cameras |

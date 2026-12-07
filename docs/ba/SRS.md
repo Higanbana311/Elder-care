@@ -1,11 +1,15 @@
 # SRS — ElderCare: Theo dõi sức khỏe, cảnh báo & xử lý sự cố cho người cao tuổi
 
-| Phiên bản | v2.1 | Ngày | 2026-12-06 | Người viết | BA | Trạng thái | DONE — chờ duyệt CR-03 |
+| Phiên bản | v2.3 | Ngày | 2026-12-07 | Người viết | BA | Trạng thái | DONE — chờ duyệt CR-05 |
 |-----------|------|------|------------|------------|----|-----------|------------------------|
 
 Tài liệu gốc: [BRD v2.0](BRD.md). SRS đặc tả **cái gì** hệ thống phải làm, đủ để dev code và tester viết test case.
 Công nghệ do SA chốt ở `techstack.md` / `HLD.md`.
 
+> **v2.3 (2026-12-07 — CR-05, D-56..D-58):** vòng tay gửi thêm **SpO2** (FR-31, chỉ hiển thị — FR-42); **nút SOS trên vòng**
+> (FR-32); **FR-34 phát hiện ngã qua vòng tay** → sự cố nguồn mới `WEARABLE_FALL`; CFG-17 ngưỡng ngã (hằng số firmware);
+> §7 thêm 3 đặc tính BLE.
+>
 > **v2.1.1 (2026-12-07 — chốt 4 điểm treo):** *IncidentSummary* thêm `startedAt`, `familyRespondedAt` (dòng thời gian F19); *Subscription* thêm `payment: {provider, status}` (lịch sử đăng ký F15); C07 cho **Đóng — không cần xử lý** cả ở `NEW` (khớp FR-44); thêm **CFG-16** SĐT hỗ trợ (hằng số trong app / CMS, số mẫu `1900 0000`).
 >
 > **v2.1 (2026-12-06 — swimlane "Incident Handling" mới, BP 1.2.2):** người thân nhận thông báo sự cố và chọn **"Tôi tự xử lý được"**
@@ -47,7 +51,7 @@ Toàn bộ BR-01..BR-28 của BRD v2.1. Ngoài phạm vi: BRD §3.
 | Máy NCT | Điện thoại Android đã **gắn** vào hồ sơ NCT (FR-12); xác thực bằng **khóa thiết bị** (`X-Device-Key`) |
 | Gói | Bản ghi `service_packages`: tên, loại **BASIC / ADVANCED**, thời hạn (ngày), giá |
 | Đăng ký gói | Bản ghi `subscriptions` của 1 NCT; **còn hiệu lực** khi đã thanh toán và `startDate ≤ bây giờ < endDate` (QT-03) |
-| Sự cố | Bản ghi `incidents` do AI, nhịp tim, SOS hoặc nhân viên tạo; trạng thái `NEW → IN_PROGRESS → CLOSED` |
+| Sự cố | Bản ghi `incidents` do AI (camera), vòng tay (nhịp tim, ngã), SOS hoặc nhân viên tạo; trạng thái `NEW → IN_PROGRESS → CLOSED` |
 | Nhiệm vụ cứu hộ | Bản ghi `rescue_missions` giao 1 nhân viên hiện trường cho 1 sự cố; 1 sự cố có thể có nhiều nhiệm vụ theo thời gian (hủy, điều lại) |
 | Media | Ảnh / clip của sự cố, tệp hồ sơ y tế — lưu trên **Cloudinary** |
 
@@ -58,7 +62,7 @@ Toàn bộ BR-01..BR-28 của BRD v2.1. Ngoài phạm vi: BRD §3.
 ```mermaid
 flowchart LR
     NCT["NCT (Chế độ NCT)"] -->|SOS + GPS, gắn máy| S
-    W["Vòng tay"] -->|nhịp tim, đeo, pin (BLE qua máy NCT)| S
+    W["Vòng tay"] -->|nhịp tim, SpO2, đeo, pin, ngã, nút SOS (BLE qua máy NCT)| S
     CAM["Camera IP"] -->|luồng RTSP| AI["Dịch vụ AI"] -->|kết quả phát hiện| S
     G["Khách"] -->|đăng ký, đăng nhập| S
     FM["Người thân"] <-->|hồ sơ, camera, gói, sự cố, thông báo| S
@@ -79,8 +83,9 @@ flowchart LR
 | Ghép vòng tay | — | ✓ | — | — | kho | Advanced |
 | Mua gói | — | ✓ | — | — | định nghĩa gói | — |
 | Phát hiện ngã camera | — | — | — | — | — | Basic / Advanced còn hiệu lực |
-| Nhịp tim & bất thường | — | xem | xem | — | — | Advanced còn hiệu lực |
-| SOS | ✓ | nhận thông báo | nhận cảnh báo | — | — | Còn hiệu lực (không có → chỉ báo người thân) |
+| Phát hiện ngã vòng tay | — | nhận thông báo | nhận cảnh báo | — | — | Advanced còn hiệu lực |
+| Nhịp tim & bất thường, SpO2 (tham khảo) | — | xem | xem | — | — | Advanced còn hiệu lực |
+| SOS (nút trên app hoặc trên vòng) | ✓ | nhận thông báo | nhận cảnh báo | — | — | Còn hiệu lực (không có → chỉ báo người thân) |
 | Xem camera trực tiếp | — | ✓ | ✓ (NCT được giao) | — | — | — |
 | Trả lời sự cố (tự xử lý / cần hỗ trợ) | — | ✓ | xem | — | — | — |
 | Xử lý sự cố, điều người | — | — | ✓ | — | — | — |
@@ -127,6 +132,7 @@ Cột **UC RDS** là tên use case trong sơ đồ của RDS (bản Google Docs)
 | FR-31 | Thu nhịp tim & phát hiện nhịp tim bất thường | App (NCT), Hệ thống | Advanced | Cao | (Wearable Device) | BR-12 |
 | FR-32 | Gửi SOS kèm GPS | App (NCT) | Còn hiệu lực | Cao | Send SOS Alert; Share GPS Location | BR-13 |
 | FR-33 | Trạng thái thiết bị (camera, vòng tay, máy NCT) | Hệ thống, App, CMS | — | TB | (IP Camera, Wearable Device) | BR-14 |
+| FR-34 | Phát hiện ngã qua vòng tay | Vòng tay, App (NCT), Hệ thống | Advanced | Cao | (Wearable Device) | BR-29 |
 | **M5 — Theo dõi & xử lý sự cố** |||||||
 | FR-40 | Danh sách NCT được giao (realtime) | CMS (NV theo dõi) | — | Cao | View Assigned Elderly List | BR-15 |
 | FR-41 | Xem camera trực tiếp | App, CMS | — | Cao | View Live Camera (Family, Monitoring Staff) | BR-15 |
@@ -193,6 +199,7 @@ tương ứng trong app / dịch vụ AI); đổi bằng cách sửa file và kh
 | CFG-14 | Số camera tối đa / NCT | 4 | FR-13 |
 | CFG-15 | Hạn URL media có chữ ký | 1 giờ | FR-30, FR-11 |
 | CFG-16 | SĐT hỗ trợ (dialog "Quên mật khẩu" F01 / C01) — hằng số trong app và CMS, không có ở backend | `1900 0000` (số mẫu bản demo) | FR-04 |
+| CFG-17 | Ngưỡng ngã vòng tay — hằng số trong firmware, đổi phải nạp lại vòng | rơi tự do < 0,4 g → va chạm > 2,5 g trong 1 s → nằm yên 2 s (lệch 1 g < 0,3 g) | FR-34 |
 
 ### 3.4 Loại thông báo
 
@@ -224,7 +231,7 @@ Push **chỉ chứa** `type` + mã bản ghi (`incidentId` / `missionId` / `elde
 | QT-08 | **Trạng thái nhiệm vụ** (swimlane: Receive → Handle → Complete assignment): `ASSIGNED → HANDLING → COMPLETED` (chỉ nhân viên hiện trường của nhiệm vụ, đi đúng thứ tự); `ASSIGNED`/`HANDLING → CANCELLED` (nhân viên theo dõi hủy, hoặc người thân chọn "Tôi tự xử lý được" — QT-17). `COMPLETED` hoặc `CANCELLED` → nhân viên hiện trường về `AVAILABLE`. `COMPLETED` → sự cố `CLOSED` kết quả `RESCUED` |
 | QT-09 | **Trạng thái sự cố:** `NEW → IN_PROGRESS` (nhân viên bấm "Xử lý") `→ CLOSED`. Kết quả đóng: `NO_ACTION` (không cần xử lý), `RESCUED` (nhiệm vụ hoàn tất), `EXTERNAL` (đã gọi xe bên ngoài), `FAMILY_HANDLED` (người thân tự xử lý — QT-17). Đóng `NO_ACTION`/`EXTERNAL` khi còn nhiệm vụ đang chạy → `INCIDENT_HAS_ACTIVE_MISSION`. Sự cố `CLOSED` không sửa được |
 | QT-10 | **Mất kết nối:** camera theo trạng thái dịch vụ AI báo; vòng tay / máy NCT `OFFLINE` khi `lastSeenAt` cũ hơn CFG-05 (tính khi đọc, không cần job); chuyển ONLINE → OFFLINE lần đầu thì bắn `DEVICE_OFFLINE` (backend kiểm tra mỗi phút — HLD) |
-| QT-11 | **Không có gói còn hiệu lực:** AI không phân tích camera của NCT; SOS chỉ gửi `SOS_NO_PLAN` cho người thân (không tạo sự cố); nhịp tim không nhận. Nhịp tim cần **Advanced** |
+| QT-11 | **Không có gói còn hiệu lực:** AI không phân tích camera của NCT; SOS chỉ gửi `SOS_NO_PLAN` cho người thân (không tạo sự cố); nhịp tim không nhận. Nhịp tim, SpO2 và **ngã vòng tay** cần **Advanced** (không có → `PLAN_REQUIRED`, máy NCT bỏ) |
 | QT-12 | **Xóa hồ sơ NCT:** chỉ khi không có gói còn hiệu lực và không có sự cố mở; gỡ máy NCT, trả vòng tay về kho, xóa camera và hồ sơ y tế; hồ sơ chuyển `DELETED` (giữ cho lịch sử sự cố, thanh toán, thống kê) |
 | QT-13 | **Mật khẩu tạm:** Admin đặt lại → mật khẩu tạm 12 ký tự hiện **một lần**, cờ `mustChangePassword`; mọi API trừ đổi mật khẩu / đăng xuất trả `PASSWORD_CHANGE_REQUIRED` tới khi đổi |
 | QT-14 | **Khóa tài khoản / đổi mật khẩu** → mọi phiên cũ hết hiệu lực ngay (tăng `tokenVersion`). Khóa nhân viên theo dõi đang được giao NCT → NCT đó hiện ở "cần phân công lại" (FR-64) |
@@ -441,20 +448,24 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 
 #### FR-31 — Thu nhịp tim & phát hiện nhịp tim bất thường (Advanced)
 - **Tác nhân:** Vòng tay → máy NCT (dịch vụ nền) → backend.
-- **Thu:** máy NCT nhận nhịp tim (BLE Heart Rate) và trạng thái đeo, pin (§7) → mỗi CFG-04 gửi 1 bản ghi `{bpm, worn,
-  battery, time}`; mất mạng → giữ trong bộ nhớ tối đa 1 giờ, gửi bù kèm thời điểm thật. Chỉ lưu khi đang đeo.
+- **Thu:** máy NCT nhận nhịp tim (BLE Heart Rate), **SpO2**, trạng thái đeo, pin (§7) → mỗi CFG-04 gửi 1 bản ghi `{bpm, spo2,
+  worn, battery, time}` (`spo2` rỗng khi vòng chưa đo được); mất mạng → giữ trong bộ nhớ tối đa 1 giờ, gửi bù kèm thời điểm thật. Chỉ lưu khi đang đeo.
 - **Phát hiện (ở backend):** mỗi lần nhận, nếu **mọi** bản ghi đang đeo trong CFG-03 gần nhất (≥ 6 bản ghi) đều < hoặc > ngưỡng
   CFG-02 → tạo sự cố nguồn `HEART_RATE` (hoặc gộp — QT-05), lưu chuỗi nhịp tim trong khoảng đó vào sự cố.
+- **SpO2 (D-56):** chỉ lưu và hiển thị (FR-42) với nhãn "tham khảo"; **không** có ngưỡng, **không** tạo sự cố.
 - **Ghi chú với RDS:** RDS mô tả "AI Detection Service" nhận cả nhịp tim; bản hiện thực dùng **quy tắc ngưỡng ở backend**
   (đơn giản, giải thích được), dịch vụ AI chỉ xử lý camera.
 - **AC:** Given giả lập nhịp tim 140 liên tục 2 phút — Then 1 sự cố `HEART_RATE`. Given 135 nhưng có 1 bản ghi 120 trong 2 phút — Then không có sự cố.
 
 #### FR-32 — Gửi SOS kèm GPS
-- **Tác nhân:** NCT (E03). **Luồng:** giữ nút SOS **CFG-12** (vòng tiến trình + rung) → lấy vị trí GPS (chờ tối đa 10 giây,
+- **Tác nhân:** NCT (E03 hoặc **nút trên vòng tay** — D-57). **Nút trên vòng:** giữ CFG-12 → vòng báo `sosButton` (§7) → máy NCT
+  chạy tiếp luồng dưới từ bước lấy GPS và mở E04 (cần dịch vụ nền đang chạy, vòng đang kết nối).
+- **Luồng:** giữ nút SOS **CFG-12** (vòng tiến trình + rung) → lấy vị trí GPS (chờ tối đa 10 giây,
   không có thì gửi không vị trí) → gửi → E04 "Đã gửi yêu cầu trợ giúp" (giọng nói). Có gói còn hiệu lực → sự cố nguồn `SOS`
   có vị trí (hoặc gộp, cập nhật vị trí — QT-05); không có → `SOS_NO_PLAN` tới người thân (QT-11), E04 đọc "Đã báo người thân".
 - **Mất mạng:** thử lại mỗi 10 giây tới khi gửi được, E04 hiện "Đang gửi…". **Không** tự gọi điện (D-52).
 - **AC:** Given NCT có gói giữ SOS 3 giây — Then C06 có sự cố `SOS` với vị trí ≤ 15 giây. Given thả tay ở giây thứ 2 — Then không gửi.
+  Given giữ nút trên vòng 3 giây — Then như giữ nút trên E03.
 
 #### FR-33 — Trạng thái thiết bị
 - **Camera:** AI báo `ONLINE`/`OFFLINE` khi đổi trạng thái. **Vòng tay:** pin, đang đeo, lần cuối có dữ liệu. **Máy NCT:**
@@ -462,6 +473,16 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
   → `WEARABLE_LOW_BATTERY` (1 lần / ngày).
 - Hiển thị: F06, F10, F13 (người thân); C04, C05 (nhân viên theo dõi); C12 (Admin).
 - **AC:** Given vòng tay tắt 3 phút — Then C04 hiện vòng tay "Mất kết nối" và người thân nhận 1 thông báo.
+
+#### FR-34 — Phát hiện ngã qua vòng tay (Advanced)
+- **Tác nhân:** Vòng tay → máy NCT (dịch vụ nền) → backend.
+- **Phát hiện (ở vòng tay):** gia tốc kế MPU6050 theo CFG-17, **chỉ khi đang đeo** → vòng báo `fallAlert` (§7) một lần.
+- **Luồng:** máy NCT nhận `fallAlert` → lấy GPS (như FR-32, tối đa 10 giây) → `POST /device/sos` với `cause = FALL` → backend tạo
+  sự cố nguồn `WEARABLE_FALL` có vị trí (hoặc gộp — QT-05), bắn `INCIDENT_NEW` → E04 đọc "Phát hiện ngã — đã báo trung tâm".
+- **Không hủy được (D-58):** không đếm ngược, không "Tôi ổn"; báo nhầm → nhân viên gọi lại và đóng `NO_ACTION`.
+- **Ngoại lệ:** không có Advanced còn hiệu lực → `PLAN_REQUIRED`, máy NCT bỏ (QT-11). Mất mạng → thử lại như FR-32.
+- **AC:** Given NCT Advanced đeo vòng, thả rơi vòng xuống đệm rồi để yên — Then C06 có sự cố `WEARABLE_FALL` ≤ 15 giây. Given vòng
+  không đeo — Then không có sự cố. Given NCT gói Basic — Then không có sự cố.
 
 ### M5 — Theo dõi & xử lý sự cố (theo BP 1.2.2 của RDS)
 
@@ -484,7 +505,8 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 #### FR-42 — Xem dữ liệu sức khỏe
 - **Tác nhân:** Người thân (F14, F08); nhân viên theo dõi (C05).
 - **Nhịp tim (Advanced):** giá trị mới nhất (làm mới mỗi CFG-04), biểu đồ 1 giờ / 24 giờ / 7 ngày (trung bình theo phút /
-  giờ), số lần ngoài ngưỡng; dữ liệu ≤ CFG-08. Không có Advanced → thẻ khóa "Cần gói Advanced" (`PLAN_REQUIRED`).
+  giờ), số lần ngoài ngưỡng; dữ liệu ≤ CFG-08. **SpO2** mới nhất hiện cạnh nhịp tim, chữ nhỏ, nhãn "tham khảo" (không biểu đồ,
+  không tô đỏ). Không có Advanced → thẻ khóa "Cần gói Advanced" (`PLAN_REQUIRED`).
 - **Hồ sơ y tế:** FR-11 (nhân viên chỉ xem).
 - **AC:** Given nhịp tim mới nhất gửi lúc t — Then hiện ở F14 / C05 trước t + 15 giây.
 
@@ -623,7 +645,7 @@ Quy mô tham chiếu (demo — D-07): 20 NCT, 20 người thân, 3 nhân viên t
 
 | ID | Loại | Yêu cầu đo được | Truy vết |
 |----|------|-----------------|----------|
-| NFR-01 | Độ trễ cảnh báo | Phát hiện (ngã camera xong CFG-07 / SOS gửi / nhịp tim đủ CFG-03) → cảnh báo hiện ở CMS ≤ **15 giây** (P95) | BR-11..13, BR-16 |
+| NFR-01 | Độ trễ cảnh báo | Phát hiện (ngã camera xong CFG-07 / ngã vòng tay xong CFG-17 / SOS gửi / nhịp tim đủ CFG-03) → cảnh báo hiện ở CMS ≤ **15 giây** (P95) | BR-11..13, BR-16 |
 | NFR-02 | Độ trễ nhiệm vụ & thông báo | Điều người → push tới nhân viên hiện trường ≤ **10 giây**; cập nhật trạng thái → C07 ≤ **3 giây**; thông báo người thân ≤ **15 giây** | BR-17, BR-20, BR-21 |
 | NFR-03 | Nhịp tim realtime | Vòng đo → hiện trên F14 / C04 / C05 ≤ **15 giây** | BR-12, BR-15 |
 | NFR-04 | Năng lực AI | ≥ **5 khung hình/giây/camera**, **4 camera** đồng thời trên một máy | BR-11 |
@@ -656,7 +678,7 @@ Quy mô tham chiếu (demo — D-07): 20 NCT, 20 người thân, 3 nhân viên t
 | Medical_record | `medical_records` | **Nhạy cảm** | Nội dung mã hóa; tệp trên Cloudinary |
 | Camera | `cameras` | Nhạy cảm (RTSP có mật khẩu) | Thuộc NCT (Installed_for) |
 | Wearable | `wearables` | — | Mã vòng, model, trạng thái, pin |
-| Heart_Rate_Reading | `heart_rate_readings` | **Nhạy cảm** | Time-series, TTL CFG-08 |
+| Heart_Rate_Reading | `heart_rate_readings` | **Nhạy cảm** | Time-series, TTL CFG-08; có thêm SpO2 (CR-05) |
 | Service_Package | `service_packages` | — | |
 | Subscription | `subscriptions` | — | Đồng ý điều khoản & camera; "remainingDay" của ERD tính từ `endDate` |
 | Payment | `payments` | Tài chính | Không lưu thông tin thẻ / ví |
@@ -674,7 +696,7 @@ Quy mô tham chiếu (demo — D-07): 20 NCT, 20 người thân, 3 nhân viên t
 
 | Giao diện | Mô tả |
 |-----------|-------|
-| Vòng tay → máy NCT (BLE GATT) | Heart Rate Service `0x180D` (đặc tính `0x2A37`, notify), Battery `0x180F` (`0x2A19`), dịch vụ riêng ElderCare: `wearableCode` (read), `wornState` (notify). Tên quảng bá `EC-<mã vòng>`. UUID chi tiết ở LLD |
+| Vòng tay → máy NCT (BLE GATT) | Heart Rate Service `0x180D` (đặc tính `0x2A37`, notify), Battery `0x180F` (`0x2A19`), dịch vụ riêng ElderCare: `wearableCode` (read), `wornState` (notify), `spo2` (notify), `sosButton` (notify), `fallAlert` (notify). Tên quảng bá `EC-<mã vòng>`. UUID chi tiết ở LLD |
 | Dịch vụ AI ↔ backend | REST nội bộ có token dịch vụ: lấy danh sách camera, gửi kết quả phát hiện (multipart ảnh + clip), báo trạng thái camera |
 | Máy chủ xem trực tiếp ↔ backend | Hook xác thực phiên xem (FR-41) |
 | VNPay / MoMo | Tạo giao dịch, IPN, return URL (sandbox) |
@@ -691,6 +713,7 @@ Quy mô tham chiếu (demo — D-07): 20 NCT, 20 người thân, 3 nhân viên t
 | BR-04..BR-08 | FR-10, FR-11, FR-12, FR-13, FR-14 |
 | BR-09, BR-10 | FR-20, FR-21, FR-22 |
 | BR-11..BR-14 | FR-30, FR-31, FR-32, FR-33 |
+| BR-29 | FR-34 |
 | BR-15..BR-18 | FR-40..FR-45 |
 | BR-19, BR-20 | FR-50..FR-53 |
 | BR-21 | FR-55 |
@@ -713,5 +736,5 @@ Màn hình ↔ FR: FSD §5. API ↔ FR: api-spec. Collection ↔ FR: LLD §7.
 - [x] Mọi use case trong 6 sơ đồ RDS có FR (cột UC RDS), trừ `VerifyOTP` (D-46).
 - [x] Mọi FR có luồng chính, ngoại lệ, validate, AC; mọi thông báo lỗi là câu tiếng Việt.
 - [x] Thực thể khớp ERD mới nhất (§6.1); chỗ ERD thiếu ghi rõ cách bổ sung.
-- [x] NFR đo được; quy tắc dùng chung QT-01..QT-16; hằng số CFG-01..CFG-16.
+- [x] NFR đo được; quy tắc dùng chung QT-01..QT-16; hằng số CFG-01..CFG-17.
 - [ ] Chủ dự án duyệt CR-03 và duyệt lại GATE-2.

@@ -28,8 +28,8 @@ FAM, NCT, RES, MON, ADM = "Người thân", "Người cao tuổi (máy NCT)", "N
 SCR_TXT = """
 E01|Hồ sơ NCT & gắn máy|NCT|Máy chưa gắn mở camera quét QR trên máy người thân → POST /device/pair, lưu khóa thiết bị vào bộ nhớ an toàn; nút Đăng nhập cho người thân / nhân viên hiện trường.
 E02|Hồ sơ NCT & gắn máy|NCT|Kiểm tra 4 quyền chữ to (Vị trí, Thông báo, Bluetooth, chạy nền); Xong → khởi động dịch vụ nền và gửi FCM token.
-E03|Sự cố & SOS|NCT|Màn hình chính: nút SOS giữ 3 giây (CFG-12), trạng thái vòng tay, dòng chưa có gói, banner thiếu quyền; GET /device/me định kỳ.
-E04|Sự cố & SOS|NCT|Trạng thái trợ giúp chữ rất to + giọng nói: đang gửi / đã gửi trung tâm / đã báo người thân / người hỗ trợ đang đến; tự về E03 khi sự cố đóng.
+E03|Sự cố & SOS|NCT|Màn hình chính: nút SOS giữ 3 giây (CFG-12), trạng thái vòng tay, dòng chưa có gói, banner thiếu quyền; GET /device/me định kỳ; nút SOS trên vòng và cảnh báo ngã từ vòng (FR-34, CR-05).
+E04|Sự cố & SOS|NCT|Trạng thái trợ giúp chữ rất to + giọng nói: đang gửi / đã gửi trung tâm / phát hiện ngã — đã báo trung tâm / đã báo người thân / người hỗ trợ đang đến; tự về E03 khi sự cố đóng.
 F01|Tài khoản|FAM,RES|Đăng nhập bằng SĐT + mật khẩu (channel APP), chuyển F04 hoặc R01 theo vai trò; dialog Quên mật khẩu với số hỗ trợ CFG-16.
 F02|Tài khoản|FAM|Đăng ký người thân: họ tên, ngày sinh, SĐT, mật khẩu, đồng ý điều khoản; rate limit 5 / IP / giờ; không OTP.
 F03|Tài khoản|FAM,RES|Hồ sơ cá nhân, đổi mật khẩu (bắt buộc khi có mật khẩu tạm), đăng xuất (nhân viên hiện trường tự chuyển Bận).
@@ -43,7 +43,7 @@ F10|Camera|FAM|Danh sách camera với trạng thái Đang hoạt động / Mấ
 F11|Camera|FAM|Thêm / sửa camera RTSP (tối đa 4 — CFG-14), công tắc Giám sát; RTSP mã hóa, không trả ra API.
 F12|Camera|FAM|Xem trực tiếp HLS qua MediaMTX, phiên 5 phút (CFG-11), Xem tiếp khi hết hạn.
 F13|Vòng tay & nhịp tim|FAM|Ghép vòng tay bằng QR / mã (Advanced); trạng thái kết nối, đeo, pin; gỡ vòng trả về kho.
-F14|Vòng tay & nhịp tim|FAM|Nhịp tim mới nhất (đỏ khi ngoài ngưỡng CFG-02), biểu đồ 1 giờ / 24 giờ / 7 ngày, số lần ngoài ngưỡng.
+F14|Vòng tay & nhịp tim|FAM|Nhịp tim mới nhất (đỏ khi ngoài ngưỡng CFG-02) + SpO2 tham khảo, biểu đồ 1 giờ / 24 giờ / 7 ngày, số lần ngoài ngưỡng.
 F15|Gói & thanh toán|FAM|Gói hiện tại + số ngày còn lại, so sánh Basic / Advanced, gói đang bán, lịch sử đăng ký kèm cổng / trạng thái đơn.
 F16|Gói & thanh toán|FAM|Đăng ký gói: ngày bắt đầu → kết thúc (cộng dồn QT-04), 2 ô đồng ý, chọn VNPay / MoMo, mở trang thanh toán.
 F17|Gói & thanh toán|FAM|Chờ IPN (hỏi mỗi 2 giây ≤ 60 giây): thành công / thất bại – thử lại / chưa có kết quả.
@@ -56,8 +56,8 @@ R03|Cứu hộ hiện trường|RES|Lịch sử cứu hộ: NCT, ngày, kết qu
 C01|Tài khoản|MON,ADM|Đăng nhập CMS (channel CMS); Admin chuyển sang C02 với tempToken.
 C02|Tài khoản|ADM|Thiết lập TOTP lần đầu (QR + secret) hoặc nhập mã 6 số; sai tính vào khóa tạm CFG-10.
 C03|Tài khoản|MON,ADM|Hồ sơ cá nhân, đổi mật khẩu, đăng xuất trên Web CMS.
-C04|Trung tâm theo dõi|MON|Bảng theo dõi NCT được giao / chưa phân công: nhịp tim, camera, vòng tay, máy NCT, sự cố đang mở; realtime Socket.IO.
-C05|Trung tâm theo dõi|MON|Chi tiết NCT: hồ sơ y tế, lưới camera xem trực tiếp, nhịp tim, sự cố gần đây; Tạo sự cố thủ công.
+C04|Trung tâm theo dõi|MON|Bảng theo dõi NCT được giao / chưa phân công: nhịp tim + SpO2 tham khảo, camera, vòng tay, máy NCT, sự cố đang mở; realtime Socket.IO.
+C05|Trung tâm theo dõi|MON|Chi tiết NCT: hồ sơ y tế, lưới camera xem trực tiếp, nhịp tim + SpO2 tham khảo, sự cố gần đây; Tạo sự cố thủ công.
 C06|Trung tâm theo dõi|MON|Cảnh báo đang mở + thông báo nổi và âm báo lặp toàn CMS; cột phản hồi người thân, nhiệm vụ.
 C07|Trung tâm theo dõi|MON|Xử lý sự cố 3 cột: thông tin, bằng chứng, hành động (Xử lý, Điều nhân viên hiện trường, Gọi xe ngoài, Đóng, Hủy nhiệm vụ).
 C08|Trung tâm theo dõi|MON|Lịch sử sự cố đã đóng: lọc NCT, nguồn, kết quả, thời gian; mở C07 chỉ đọc.
@@ -81,7 +81,7 @@ def module_of(fr):
     n = int(fr[3:])
     return {1: "auth", 2: "auth", 3: "auth", 4: "auth", 5: "auth", 10: "elders", 11: "medicalRecords", 12: "elders, device",
             13: "cameras", 14: "wearables", 20: "billing", 21: "billing", 22: "billing", 30: "internal, incidents",
-            31: "device, heartRate", 32: "device, incidents", 33: "cameras, notifications", 40: "elders", 41: "cameras",
+            31: "device, heartRate", 32: "device, incidents", 34: "device, incidents", 33: "cameras, notifications", 40: "elders", 41: "cameras",
             42: "heartRate, medicalRecords", 43: "incidents", 44: "incidents, missions", 45: "incidents", 46: "incidents",
             50: "missions", 51: "missions", 52: "missions", 53: "missions", 55: "notifications"}.get(n, "admin")
 
@@ -103,11 +103,11 @@ SYS-03|Lưu media trên Cloudinary|Nền tảng|1|FR-11, FR-30, QT-16|utils/medi
 SYS-04|Thanh toán VNPay / MoMo & IPN|Gói & thanh toán|2|FR-21, FR-22, NFR-07|billing|Tạo đơn PENDING và payUrl; IPN kiểm chữ ký HMAC, số tiền; Payment PENDING → PAID có điều kiện trong transaction (idempotent), kích hoạt gói cộng dồn QT-04; activePlan() là định nghĩa gói còn hiệu lực duy nhất.
 SYS-05|Xem trực tiếp MediaMTX|Camera|2|FR-41|cameras, internal|Backend khai path cam_<id> qua Control API; token xem 5 phút; MediaMTX hỏi /internal/live-auth ở mỗi yêu cầu HLS.
 SYS-06|Dịch vụ AI phát hiện ngã bằng camera|Sự cố & SOS|3|FR-30, NFR-04, NFR-05|ai (Python), internal|Đọc RTSP từng camera của NCT có gói, YOLO26-pose mỗi 0,2 s, nằm ≥ 0,6 liên tục ≥ 10 s (CFG-07) → POST /internal/detections kèm ảnh + clip 10 s; báo trạng thái camera ONLINE / OFFLINE.
-SYS-07|Tạo / gộp sự cố (incidents.raise)|Sự cố & SOS|3|FR-30, FR-31, FR-32, QT-05, QT-11|incidents|Cửa duy nhất tạo sự cố từ camera, nhịp tim, SOS; unique partial index một sự cố mở / NCT, E11000 → gộp; không có gói: SOS chỉ báo người thân.
+SYS-07|Tạo / gộp sự cố (incidents.raise)|Sự cố & SOS|3|FR-30, FR-31, FR-32, FR-34, QT-05, QT-11|incidents|Cửa duy nhất tạo sự cố từ camera, nhịp tim, SOS, ngã vòng tay (WEARABLE_FALL — CR-05); unique partial index một sự cố mở / NCT, E11000 → gộp; không có gói: SOS chỉ báo người thân.
 SYS-08|Push FCM & Socket.IO CMS|Thông báo|3|FR-43, FR-55, QT-15|notifications, socket|Một hàm utils/push.js gửi FCM không PII, lưu notifications; Socket.IO namespace /cms phòng user:<id> và monitors, sự kiện incident.new / incident.updated / elder.updated.
 SYS-09|Điều nhân viên hiện trường & nhiệm vụ|Cứu hộ hiện trường|3|FR-44, FR-52, QT-07, QT-08|missions|AVAILABLE → BUSY bằng một lệnh có điều kiện; unique partial index một nhiệm vụ đang chạy / người và / sự cố; COMPLETED đóng sự cố RESCUED; người thân tự xử lý hủy nhiệm vụ.
-SYS-10|Firmware vòng tay ElderCare (nRF52840)|Vòng tay & nhịp tim|4|FR-14, FR-31, NFR-06|firmware/band|Sketch Arduino cho nRF52840 SuperMini + MAX30102: GATT Heart Rate 0x180D, Battery 0x180F, dịch vụ riêng wearableCode, wornState; quảng bá tên EC-<mã vòng>.
-SYS-11|Dịch vụ nền máy NCT & gửi nhịp tim|Vòng tay & nhịp tim|4|FR-31, FR-33, NFR-10|device, heartRate|Foreground service: GET /device/me mỗi 60 s, nối BLE vòng tay, đệm nhịp tim RAM ≤ 360 bản ghi, gửi mỗi 10 s (CFG-04); backend lưu time-series TTL 30 ngày, isAbnormal() → raise(HEART_RATE).
+SYS-10|Firmware vòng tay ElderCare (nRF52840)|Vòng tay & nhịp tim|4|FR-14, FR-31, FR-32, FR-34, NFR-06|firmware/band|Sketch Arduino cho nRF52840 SuperMini + MAX30102 + MPU6050 + 1 nút (CR-05): GATT Heart Rate 0x180D, Battery 0x180F, dịch vụ riêng wearableCode, wornState, spo2, sosButton (giữ CFG-12), fallAlert (ngưỡng CFG-17); quảng bá tên EC-<mã vòng>.
+SYS-11|Dịch vụ nền máy NCT & gửi nhịp tim|Vòng tay & nhịp tim|4|FR-31, FR-32, FR-33, FR-34, NFR-10|device, heartRate|Foreground service: GET /device/me mỗi 60 s, nối BLE vòng tay, sosButton → SOS, fallAlert → POST /device/sos cause FALL, đệm nhịp tim + SpO2 RAM ≤ 360 bản ghi, gửi mỗi 10 s (CFG-04); backend lưu time-series TTL 30 ngày, isAbnormal() → raise(HEART_RATE).
 SYS-12|Giám sát thiết bị mất kết nối (deviceMonitor)|Vòng tay & nhịp tim|4|FR-33, QT-10|jobs, notifications|setInterval 60 s: vòng tay / máy NCT im quá CFG-05 (2 phút) → DEVICE_OFFLINE một lần; pin < CFG-06 → WEARABLE_LOW_BATTERY tối đa 1 lần / ngày.
 """
 
@@ -299,6 +299,13 @@ REAL_ISSUES = [
      "trên M0. Sửa techstack v2.2 (T-03, T-06, RT-19), HLD v2.2, architecture, RDS / SDS V2.2, Final Release v2.2 (cài đặt, sao lưu "
      "mongodump từ Atlas). Rủi ro: dữ liệu sức khỏe ở cloud, giới hạn 512 MB, phải cho phép từng IP. Duyệt 07/12/2026.",
      "Closed", "SA", 1, "Change Request, 3_Done", "SYS-01 Hạ tầng triển khai (Docker Compose, Tailscale Funnel)", datetime(2026, 12, 7, 23)),
+    ("CR-05 (D-56..D-58): Vòng tay Advanced thêm SpO2, nút SOS, phát hiện ngã",
+     "Chủ dự án duyệt 07/12/2026: SpO2 từ MAX30102 chỉ hiển thị \"tham khảo\" (không ngưỡng, không sự cố); 1 nút trên vòng giữ CFG-12 → "
+     "luồng SOS FR-32; lắp lại MPU6050 (chỉ gia tốc kế) phát hiện ngã CFG-17 → FR-34, POST /device/sos cause FALL, nguồn sự cố mới "
+     "WEARABLE_FALL, không cho hủy. Sửa BRD / SRS / FSD v2.3, RDS / SDS V2.3 (UC-34), Final Release v2.3. Thêm ≈ 30–45k đ linh kiện; "
+     "pin NFR-06 đo lại.",
+     "Closed", "BA", 1, "Change Request, 3_Done", "SYS-10 Firmware vòng tay ElderCare (nRF52840), SYS-11 Dịch vụ nền máy NCT & gửi nhịp tim, "
+     "E03 Màn hình chính (SOS), F14 Nhịp tim, C04 Bảng theo dõi NCT", datetime(2026, 12, 7, 23, 30)),
     ("Chốt 4 điểm treo của tài liệu v2.1",
      "IncidentSummary thêm startedAt, familyRespondedAt (F19); Subscription thêm payment {provider, status} (F15); C07 cho Đóng — không cần xử lý "
      "cả ở NEW (khớp FR-44); thêm CFG-16 SĐT hỗ trợ là hằng số trong app / CMS. Tài liệu lên v2.1.1.",
@@ -314,11 +321,12 @@ REAL_ISSUES = [
      "chủ dự án đã xác nhận cùng GATE-CR-2 ngày 07/12/2026.",
      "Closed", "SA", 1, "Issue, 3_Done", "SYS-03 Lưu media trên Cloudinary, SYS-08 Push FCM & Socket.IO CMS", DOC_DONE),
     ("Mua linh kiện & lắp thử vòng tay ElderCare",
-     "nRF52840 SuperMini + MAX30102 + pin LiPo 502030 có PCM (xem vong-tay-linh-kien.html; không cần MPU6050 từ CR-03). Cần ≥ 2 vòng "
+     "nRF52840 SuperMini + MAX30102 + MPU6050 GY-521 + 1 nút bấm (CR-05) + pin LiPo 502030 có PCM (xem vong-tay-linh-kien.html). Cần ≥ 2 vòng "
      "trước khi code ghép BLE và firmware.",
      "Open", "Dev", 4, "Task, 1_To Do", "SYS-10 Firmware vòng tay ElderCare (nRF52840), F13 Vòng tay", ITER_END[3]),
     ("RT-13: Thời lượng pin vòng tay chỉ là ước lượng",
-     "Ước lượng 3–5 ngày với 250 mAh; bản clone SuperMini có thể tốn ~1 mA khi chờ. Đo dòng thật khi có hàng; báo pin yếu theo CFG-06.",
+     "Ước lượng 3–5 ngày với 250 mAh; bản clone SuperMini có thể tốn ~1 mA khi chờ; MPU6050 (CR-05) tốn thêm dòng. Đo dòng thật khi có hàng "
+     "(mục tiêu NFR-06 ≥ 3 ngày); báo pin yếu theo CFG-06.",
      "Open", "Dev", 4, "Issue, 1_To Do", "SYS-10 Firmware vòng tay ElderCare (nRF52840)", ITER_END[4]),
     ("RT-16: Đăng ký tài khoản merchant sandbox VNPay và MoMo",
      "Cần tài khoản test của 2 cổng và IPN URL cố định https://<<tên-máy>>.<<tailnet>>.ts.net/api/v1/payments/... trước khi demo thanh toán; "
@@ -525,6 +533,14 @@ def build_ai(n_items, n_issues):
          "docs/sa/techstack.md\ndocs/sa/HLD.md\ndocs/swp391/build/patch_rds_sds_cr04_atlas.py\ndocs/swp391/build/build_final_release.py\nPROJECT_STATE.md (CR-04)",
          "1 ADR, 1 rủi ro mới, 3 tài liệu SWP391", 4,
          "Mật khẩu database từng lộ trong nhóm chat (cluster cũ của Vinh) → không dùng cluster đó; vùng của cluster mới chưa ghi vào tài liệu"),
+        ("Requirement", "CR-05: vòng tay thêm SpO2, nút SOS, phát hiện ngã và cập nhật tài liệu",
+         "BRD / SRS / FSD v2.3 (D-56..D-58, FR-34, BR-29, CFG-17, nguồn WEARABLE_FALL); vá tại chỗ RDS / SDS V2.3 (UC-34 mới, E03 / E04 / "
+         "F14 / C04 / C05, GATT, ERD heart_rate_readings.spo2), vẽ lại class / sequence nhóm device, wearables; dựng lại Final Release v2.3",
+         "Chủ dự án chọn 3 chức năng và chốt: SpO2 chỉ hiển thị, ngã vòng tay không cho hủy; grep đầu ra theo spo2 / WEARABLE_FALL / "
+         "FR-34; mở PDF soát UC-34, bảng E03, sequence 3.2 và Record of Changes",
+         "docs/ba/SRS.md\ndocs/ba/FSD.md\ndocs/swp391/build/patch_rds_sds_cr05_band.py\ndocs/swp391/build/build_final_release.py\nPROJECT_STATE.md (CR-05)",
+         "1 FR, 1 UC, 3 quyết định, 1 CFG, 4 hình vẽ lại", 4,
+         "Ngưỡng ngã CFG-17 chưa thử trên vòng thật; SpO2 ở cổ tay kém chính xác; sơ đồ use case lấy từ Google Doc của nhóm chưa có UC-34"),
     ]
 
     wb = openpyxl.load_workbook(TPL + "/Template0_AI_Usage_Report.xlsx")

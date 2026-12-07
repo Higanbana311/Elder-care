@@ -281,8 +281,8 @@ ELDERS = dict(
 DEVICE = dict(
     key="device", title="Máy người cao tuổi (nhóm device)",
     intro=("Nhóm `device` phục vụ Chế độ NCT trên máy NCT (không đăng nhập, xác thực bằng khóa thiết bị 256 bit — header "
-           "X-Device-Key): FR-12 gắn máy bằng mã QR, FR-14 nhận mã vòng tay cần kết nối, FR-31 gửi nhịp tim theo lô, FR-32 SOS, FR-33 "
-           "báo máy còn sống (GET /device/me mỗi 60 s). Phía app là dịch vụ nền `elder_service.dart` (foreground service). Nhóm "
+           "X-Device-Key): FR-12 gắn máy bằng mã QR, FR-14 nhận mã vòng tay cần kết nối, FR-31 gửi nhịp tim (kèm SpO2) theo lô, FR-32 SOS (nút E03 hoặc nút trên vòng tay), "
+           "FR-34 cảnh báo ngã từ vòng tay (CR-05), FR-33 báo máy còn sống (GET /device/me mỗi 60 s). Phía app là dịch vụ nền `elder_service.dart` (foreground service). Nhóm "
            "không sở hữu collection riêng — ghi trường `elders.device` và gọi heartRate, incidents. File: routes/device.routes.js, "
            "controllers/device.controller.js, services/device.service.js; app: apps/mobile/lib/elder_mode/background/elder_service.dart."),
     classes=[
@@ -290,13 +290,13 @@ DEVICE = dict(
           fields=[("POST /device/pair", "#42 · PUB · rate limit 10 / IP / phút → pair."),
                   ("GET /device/me", "#43 · requireDevice → me."),
                   ("PUT /device/push-token", "#44 · requireDevice → setPushToken."),
-                  ("POST /device/sos", "#45 · requireDevice → sos."),
-                  ("POST /device/heart-rate", "#46 · requireDevice · validate(≤ 360 bản ghi) → heartRate.")]),
+                  ("POST /device/sos", "#45 · requireDevice · validate(cause SOS | FALL, mặc định SOS) → sos."),
+                  ("POST /device/heart-rate", "#46 · requireDevice · validate(≤ 360 bản ghi; spo2 70–100 hoặc null) → heartRate.")]),
         C("DeviceController", "controller", "controllers/device.controller.js — req.elder do requireDevice gắn.",
           methods=[("+ pair(req, res): Promise<void>", "#42 → 201 {deviceKey, elder: {id, fullName}}."),
                    ("+ me(req, res): Promise<void>", "#43 → {elder, plan, wearableCode, openIncident}."),
                    ("+ setPushToken(req, res): Promise<void>", "#44 → 204."),
-                   ("+ sos(req, res): Promise<void>", "#45 → 201 {incidentId | null, noPlan}."),
+                   ("+ sos(req, res): Promise<void>", "#45 {location, cause} → 201 {incidentId | null, noPlan}; FALL không có Advanced → 403 PLAN_REQUIRED."),
                    ("+ heartRate(req, res): Promise<void>", "#46 → {accepted: n}.")]),
         C("DeviceService", "service", "services/device.service.js.",
           methods=[("+ pair(code: string): Promise<{deviceKey, elder}>",
@@ -305,14 +305,22 @@ DEVICE = dict(
                    ("+ me(elder: Elder): Promise<DeviceMe>",
                     "Song song: activePlan, vòng tay ASSIGNED (code), sự cố mở + nhiệm vụ đang chạy. App dùng wearableCode để quét BLE EC-<code>."),
                    ("+ setPushToken(elder: Elder, fcmToken: string): Promise<void>", "device.fcmToken = fcmToken (máy NCT nhận INCIDENT_DISPATCHED / CLOSED)."),
-                   ("+ sos(elder: Elder, location?: Location): Promise<{incidentId, noPlan}>", "incidents.raise(elderId, 'SOS', {location})."),
+                   ("+ sos(elder: Elder, location?: Location, cause?: 'SOS' | 'FALL'): Promise<{incidentId, noPlan}>",
+                    "cause = FALL (FR-34): activePlan.tier ≠ ADVANCED → PLAN_REQUIRED (QT-11), có → incidents.raise(elderId, 'WEARABLE_FALL', {location}); "
+                    "cause = SOS (mặc định) → incidents.raise(elderId, 'SOS', {location})."),
                    ("+ heartRate(elder: Elder, readings: Reading[]): Promise<{accepted}>",
                     "time không ở tương lai, không cũ hơn 1 giờ → heartRate.ingest(elder, readings).")]),
         C("ElderBackgroundService", "flutter", "elder_mode/background/elder_service.dart — foreground service trên máy NCT (LLD §2.7).",
           methods=[("+ tick(): Future<void>", "Mỗi 60 s GET /device/me; DEVICE_KEY_INVALID → xóa deviceKey, về E01; có wearableCode → đảm bảo đang nối BLE."),
-                   ("+ connectBand(code: String): Future<void>", "Quét BLE tên EC-<code>, đọc đặc tính wearableCode để xác nhận, bật notify Heart Rate 0x2A37 + wornState."),
-                   ("+ onReading(bpm: int, worn: bool): void", "Mỗi CFG-04 (10 s) thêm {bpm, worn, battery, time} vào đệm RAM ≤ 360 bản ghi; pin đọc mỗi 5 phút."),
-                   ("+ flush(): Future<void>", "POST /device/heart-rate gửi cả đệm; thành công → xóa đệm; PLAN_REQUIRED → bỏ đệm, ngừng tới lần tick kế.")]),
+                   ("+ connectBand(code: String): Future<void>", "Quét BLE tên EC-<code>, đọc đặc tính wearableCode để xác nhận, bật notify Heart Rate 0x2A37 + wornState + spo2 (4ec10004), "
+                    "sosButton (4ec10005), fallAlert (4ec10006) của dịch vụ riêng 4ec10001-1a2b-4c3d-9e8f-0c1d2e3f4a5b."),
+                   ("+ onReading(bpm: int, spo2: int?, worn: bool): void", "Mỗi CFG-04 (10 s) thêm {bpm, spo2, worn, battery, time} vào đệm RAM ≤ 360 bản ghi "
+                    "(spo2 = 0 từ vòng → null); pin đọc mỗi 5 phút."),
+                   ("+ flush(): Future<void>", "POST /device/heart-rate gửi cả đệm; thành công → xóa đệm; PLAN_REQUIRED → bỏ đệm, ngừng tới lần tick kế."),
+                   ("+ onBandAlert(kind: String): Future<void>",
+                    "sosButton (giữ CFG-12) → như giữ nút SOS ở E03: lấy GPS ≤ 10 s, POST /device/sos {location}, mở E04; fallAlert → "
+                    "POST /device/sos {location, cause: 'FALL'}, E04 \"Phát hiện ngã — đã báo trung tâm\"; PLAN_REQUIRED → bỏ, không mở E04; "
+                    "mất mạng → thử lại mỗi 10 s.")]),
         R("AuthMiddleware", "middleware", "middlewares/auth.js", methods=[("+ requireDevice()", "")]),
         R("HeartRateService", "service", "services/heartRate.service.js", methods=[("+ ingest(elder, readings)", "")]),
         INCIDENTS("+ raise(elderId, source, payload)"),
@@ -347,17 +355,20 @@ DEVICE = dict(
           ("r", "DS", "DC", "{ deviceKey, elder }"), ("r", "DC", "D", "201 → lưu khóa, E02"), ("end",),
           ("loop", "mỗi 2 s tới khi paired"),
           ("m", "F", "EC", "GET /elders/:id/pair-status?since"), ("r", "EC", "F", "{ paired, pairedAt }"), ("end",)]),
-        ("NCT bấm SOS (FR-32, QT-11)",
-         "Giữ nút SOS CFG-12 (3 giây) ở E03. Có gói còn hiệu lực → tạo hoặc gộp sự cố, báo trung tâm; không có gói → chỉ push "
-         "SOS_NO_PLAN cho người thân và E04 đọc \"Đã báo người thân\".",
+        ("NCT bấm SOS / vòng tay báo ngã (FR-32, FR-34, QT-11)",
+         "Giữ nút SOS CFG-12 (3 giây) ở E03 hoặc trên vòng tay (sosButton) → cause = SOS; vòng tay báo fallAlert → cause = FALL (CR-05). "
+         "SOS: có gói còn hiệu lực → tạo hoặc gộp sự cố, báo trung tâm; không có gói → chỉ push SOS_NO_PLAN cho người thân và E04 đọc "
+         "\"Đã báo người thân\". FALL: cần Advanced (không có → PLAN_REQUIRED, máy NCT bỏ), tạo sự cố nguồn WEARABLE_FALL ngay, không hủy được.",
          [("D", "Máy NCT", True), ("DC", "DeviceController", False), ("DS", "DeviceService", False), ("IS", "IncidentsService", False),
           ("B", "BillingService", False), ("N", "NotificationsService", False), ("I", "Incident", False)],
-         [("m", "D", "DC", "POST /device/sos { location }"), ("m", "DC", "DS", "sos(req.elder, location)"),
-          ("m", "DS", "IS", "raise(elderId, 'SOS', { location })"), ("m", "IS", "B", "activePlan(elderId)"), ("r", "B", "IS", "plan | null"),
+         [("m", "D", "DC", "POST /device/sos { location, cause }"), ("m", "DC", "DS", "sos(req.elder, location, cause)"),
+          ("opt", "cause = FALL"), ("m", "DS", "B", "activePlan(elderId)"), ("r", "B", "DS", "plan"),
+          ("r", "DS", "DC", "plan.tier ≠ ADVANCED → PLAN_REQUIRED"), ("r", "DC", "D", "403 → bỏ cảnh báo ngã"), ("end",),
+          ("m", "DS", "IS", "raise(elderId, FALL ? 'WEARABLE_FALL' : 'SOS', { location })"), ("m", "IS", "B", "activePlan(elderId)"), ("r", "B", "IS", "plan | null"),
           ("alt", "plan = null"),
           ("m", "IS", "N", "notify([familyId], SOS_NO_PLAN, elderId)"), ("r", "IS", "DS", "{ created: false, noPlan: true }"),
           ("else", "có gói"),
-          ("m", "IS", "I", "gộp vào sự cố mở | create({ source: SOS, status: NEW })"),
+          ("m", "IS", "I", "gộp vào sự cố mở | create({ source, status: NEW })"),
           ("m", "IS", "N", "notify([familyId], INCIDENT_NEW) — chỉ khi tạo mới"),
           ("s", "IS", "socket.emitIncidentNew(incident)"), ("r", "IS", "DS", "incident"), ("end",),
           ("r", "DS", "DC", "{ incidentId | null, noPlan }"), ("r", "DC", "D", "201 → E04")]),
@@ -574,9 +585,9 @@ CAMERAS = dict(
 # =====================================================================================
 WEARABLES = dict(
     key="wearables", title="Vòng tay & nhịp tim (nhóm wearables, heartRate)",
-    intro=("Nhóm `wearables` hiện thực FR-14 Ghép / gỡ vòng tay ElderCare (nRF52840 + MAX30102) cho NCT và phần kho vòng tay của "
+    intro=("Nhóm `wearables` hiện thực FR-14 Ghép / gỡ vòng tay ElderCare (nRF52840 + MAX30102 + MPU6050) cho NCT và phần kho vòng tay của "
            "FR-63 (Admin, mục 11); nhóm `heartRate` hiện thực FR-31 Nhận nhịp tim và phát hiện bất thường, FR-42 Biểu đồ / chỉ số mới "
-           "nhất. Cả hai cần gói Advanced còn hiệu lực (QT-11, PLAN_REQUIRED). Nhịp tim lưu ở collection time-series "
+           "nhất (kèm SpO2 tham khảo — chỉ hiển thị, không ngưỡng, không tạo sự cố — D-56). Cả hai cần gói Advanced còn hiệu lực (QT-11, PLAN_REQUIRED). Nhịp tim lưu ở collection time-series "
            "`heart_rate_readings` tự xóa sau CFG-08 (30 ngày); ngưỡng CFG-02 (< 45 / > 130) liên tục CFG-03 (2 phút) thì gọi "
            "incidents.raise(HEART_RATE). File: routes/wearables.routes.js, routes/heartRate.routes.js, controllers/wearables.controller.js, "
            "controllers/heartRate.controller.js, services/wearables.service.js, services/heartRate.service.js (kèm heartRate.test.js), "
@@ -591,7 +602,7 @@ WEARABLES = dict(
           methods=[("+ pair(req, res): Promise<void>", "#27 → 201 Wearable."), ("+ unpair(req, res): Promise<void>", "#28 → 204.")]),
         C("HeartRateController", "controller", "controllers/heartRate.controller.js.",
           methods=[("+ series(req, res): Promise<void>", "#29 → {points: [{time, avg, min, max}], outOfRangeCount, low: 45, high: 130}."),
-                   ("+ latest(req, res): Promise<void>", "#30 → {bpm, time, abnormal, wearable} | {bpm: null}.")]),
+                   ("+ latest(req, res): Promise<void>", "#30 → {bpm, spo2, time, abnormal, wearable} | {bpm: null}.")]),
         C("WearablesService", "service", "services/wearables.service.js.",
           methods=[("+ pair(user: User, elderId: string, code: string): Promise<Wearable>",
                     "canAccessElder; activePlan.tier ≠ ADVANCED → PLAN_REQUIRED; findOneAndUpdate({code, status: IN_STOCK}, {ASSIGNED, elderId}) → null "
@@ -603,11 +614,11 @@ WEARABLES = dict(
                     "#71 — RECALL gỡ khỏi NCT → IN_STOCK; RESTOCK: BROKEN → IN_STOCK; MARK_BROKEN mọi trạng thái → BROKEN (gỡ elderId).")]),
         C("HeartRateService", "service", "services/heartRate.service.js — nhận dữ liệu từ máy NCT và đọc cho biểu đồ.",
           methods=[("+ ingest(elder: Elder, readings: Reading[]): Promise<{accepted}>",
-                    "plan.tier ≠ ADVANCED → PLAN_REQUIRED; không có vòng ASSIGNED → WEARABLE_NOT_AVAILABLE; insertMany bản worn = true; cập nhật vòng "
+                    "plan.tier ≠ ADVANCED → PLAN_REQUIRED; không có vòng ASSIGNED → WEARABLE_NOT_AVAILABLE; insertMany bản worn = true (kèm spo2, null khi vòng chưa đo); cập nhật vòng "
                     "{battery, worn, lastSeenAt, offlineNotified: false}; pin < CFG-06 và chưa báo hôm nay → WEARABLE_LOW_BATTERY; isAbnormal → raise."),
                    ("+ series(user: User, elderId: string, range: '1h' | '24h' | '7d'): Promise<Series>",
                     "Advanced; $group theo $dateTrunc phút / 10 phút / giờ; outOfRangeCount."),
-                   ("+ latest(elderId: string): Promise<Latest | null>", "Bản ghi mới nhất + abnormal theo ngưỡng CFG-02."),
+                   ("+ latest(elderId: string): Promise<Latest | null>", "Bản ghi mới nhất (bpm, spo2) + abnormal theo ngưỡng CFG-02 (chỉ xét bpm)."),
                    ("+ isAbnormal(rows: {bpm}[], opts?: {low, high, minCount}): 'LOW' | 'HIGH' | null",
                     "Hàm thuần (có heartRate.test.js): < minCount (6 bản ghi ≈ 2 phút × CFG-04) → null; mọi bpm < 45 → LOW; mọi bpm > 130 → HIGH.")]),
         BILLING("+ activePlan(elderId)"),
@@ -618,7 +629,8 @@ WEARABLES = dict(
                   ("battery · worn · lastSeenAt", "Từ bản ghi mới nhất."), ("offlineNotified · lowBatteryNotifiedAt", "QT-10, CFG-06.")]),
         C("HeartRateReading", "model", "models/HeartRateReading.model.js — collection time-series heart_rate_readings (LLD §1.8), không có createdAt / updatedAt.",
           fields=[("time: Date", "timeField — thời điểm đo thật."), ("meta: {elderId, wearableId}", "metaField."),
-                  ("bpm: Number", "20–250; chỉ lưu khi đang đeo.")]),
+                  ("bpm: Number", "20–250; chỉ lưu khi đang đeo."),
+                  ("spo2: Number | null", "70–100 % hoặc null (vòng chưa đo được); chỉ hiển thị nhãn \"tham khảo\", không ngưỡng (D-56, CR-05).")]),
     ],
     grid=[[None, "WearablesRoutes", None],
           ["WearablesController", None, "HeartRateController"],
@@ -652,7 +664,7 @@ WEARABLES = dict(
           ("alt", "plan.tier ≠ ADVANCED"), ("r", "H", "DC", "PLAN_REQUIRED"), ("r", "DC", "D", "403 → bỏ đệm"),
           ("else", "Advanced"),
           ("m", "H", "W", "findOne({ elderId, status: ASSIGNED })"), ("r", "W", "H", "wearable"),
-          ("m", "H", "HR", "insertMany(bản ghi worn = true)"),
+          ("m", "H", "HR", "insertMany(bản ghi worn = true, kèm spo2)"),
           ("m", "H", "W", "updateOne({ battery, worn, lastSeenAt, offlineNotified: false })"),
           ("s", "H", "pin < CFG-06, chưa báo hôm nay → WEARABLE_LOW_BATTERY"),
           ("m", "H", "HR", "find({ meta.elderId, time ≥ now − CFG-03 })"), ("r", "HR", "H", "rows"),
