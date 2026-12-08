@@ -41,4 +41,10 @@ async function destroy({ publicId, resourceType }) {
 // Nhận 1 tệp multipart vào RAM (không ghi đĩa). Giới hạn cứng 5 MB; service kiểm lại loại tệp (V-FILE).
 const uploadOne = (field) => multer({ storage: multer.memoryStorage(), limits: { fileSize: C.MEDICAL_FILE_MAX_BYTES } }).single(field);
 
-module.exports = { upload, signedUrl, destroy, uploadOne };
+// Phát hiện ngã từ AI (#78): ô image (JPG) + clip (MP4). Giới hạn cứng theo clip 20 MB; service kiểm từng tệp.
+const uploadDetection = multer({ storage: multer.memoryStorage(), limits: { fileSize: C.DETECTION_CLIP_MAX_BYTES } }).fields([
+  { name: 'image', maxCount: 1 },
+  { name: 'clip', maxCount: 1 },
+]);
+
+module.exports = { upload, signedUrl, destroy, uploadOne, uploadDetection };

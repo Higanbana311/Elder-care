@@ -1,5 +1,6 @@
 // Nghiệp vụ tài khoản: FR-01 đăng ký, FR-02 đăng nhập / đăng xuất, FR-03 TOTP, FR-04 đổi mật khẩu, FR-05 hồ sơ.
 // Trình tự theo LLD §4.6. Mỗi hàm tự kiểm dữ liệu gửi lên ở đầu hàm; sai thì throw AppError.
+const crypto = require('node:crypto');
 const argon2 = require('argon2');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
@@ -98,6 +99,15 @@ async function checkLogin(req) {
     throw new AppError('PASSWORD_CHANGE_REQUIRED');
   }
   return { user, channel: payload.ch };
+}
+
+// API nội bộ (/internal/*): header X-Service-Token phải bằng AI_SERVICE_TOKEN (so sánh thời gian hằng — LLD §2.2)
+function checkServiceToken(req) {
+  const given = Buffer.from(req.headers['x-service-token'] || '');
+  const expected = Buffer.from(env.AI_SERVICE_TOKEN || '');
+  if (!env.AI_SERVICE_TOKEN || given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    throw new AppError('AUTH_TOKEN_INVALID');
+  }
 }
 
 // Chỉ cho 2 API TOTP: nhận mã tạm (purpose 'totp') cấp sau bước mật khẩu của Admin (FR-03)
@@ -266,6 +276,7 @@ async function setPushToken(user, { fcmToken } = {}) {
 module.exports = {
   checkLogin,
   checkTotpToken,
+  checkServiceToken,
   register,
   login,
   totpSetup,

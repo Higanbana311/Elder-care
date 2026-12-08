@@ -1,6 +1,8 @@
 // Gọi backend. Mọi trang dùng hàm callApi() ở file này.
 // Backend trả { data } khi thành công, { error: { code, message, details } } khi lỗi (api-spec §1.3).
 
+import { closeSocket } from './socket.js'
+
 // ----- Phiên đăng nhập: lưu trong localStorage của trình duyệt -----
 export function saveSession(token, me) {
   localStorage.setItem('token', token)
@@ -15,6 +17,7 @@ export function getMe() {
 export function clearSession() {
   localStorage.removeItem('token')
   localStorage.removeItem('me')
+  closeSocket()
 }
 
 // ----- Lỗi trả về từ backend -----

@@ -16,6 +16,8 @@ const doc = {
       bearerAuth: { type: 'http', scheme: 'bearer' },
       // Máy NCT: dán deviceKey lấy ở data.deviceKey của POST /device/pair
       deviceKey: { type: 'apiKey', in: 'header', name: 'X-Device-Key' },
+      // Dịch vụ AI: giá trị AI_SERVICE_TOKEN trong .env
+      serviceToken: { type: 'apiKey', in: 'header', name: 'X-Service-Token' },
     },
   },
   security: [{ bearerAuth: [] }],

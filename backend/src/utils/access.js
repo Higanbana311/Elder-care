@@ -1,6 +1,7 @@
 // Quyền theo dữ liệu (QT-02, LLD §2.2). Service gọi ở đầu mỗi hàm có :id.
 const mongoose = require('mongoose');
 const Elder = require('../models/Elder.model');
+const Incident = require('../models/Incident.model');
 const { AppError } = require('./errors');
 
 // Trả elder nếu user được xem / sửa, ngược lại throw NOT_FOUND / FORBIDDEN.
@@ -18,4 +19,22 @@ async function canAccessElder(user, elderId) {
   throw new AppError('FORBIDDEN');
 }
 
-module.exports = { canAccessElder };
+// Trả { incident, elder } nếu user được xem sự cố (QT-02, LLD §2.2):
+//   FAMILY : sự cố của NCT mình
+//   MONITOR: người xử lý là mình hoặc chưa có, hoặc NCT đang giao cho mình (xem sự cố cũ — FR-45)
+async function canAccessIncident(user, incidentId) {
+  if (!mongoose.isValidObjectId(incidentId)) throw new AppError('NOT_FOUND');
+  const incident = await Incident.findById(incidentId);
+  if (!incident) throw new AppError('NOT_FOUND');
+  const elder = await Elder.findById(incident.elderId);
+  const me = user._id.toString();
+  if (user.role === 'FAMILY' && elder.familyId.toString() === me) return { incident, elder };
+  if (user.role === 'MONITOR') {
+    const handler = incident.handledBy ? incident.handledBy.toString() : null;
+    const assigned = elder.assignedTo ? elder.assignedTo.toString() : null;
+    if (!handler || handler === me || assigned === me) return { incident, elder };
+  }
+  throw new AppError('FORBIDDEN');
+}
+
+module.exports = { canAccessElder, canAccessIncident };

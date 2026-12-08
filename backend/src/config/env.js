@@ -12,6 +12,8 @@ const env = {
   MONGO_URI: process.env.MONGO_URI || 'mongodb://localhost:27017/eldercare?replicaSet=rs0&directConnection=true',
   JWT_SECRET: required('JWT_SECRET'),
   FIELD_ENC_KEY: required('FIELD_ENC_KEY'), // 64 ký tự hex = khóa AES 32 byte
+  // Mã bí mật dịch vụ AI / MediaMTX gửi ở header X-Service-Token (/internal/*). Thiếu thì mọi API nội bộ bị từ chối.
+  AI_SERVICE_TOKEN: process.env.AI_SERVICE_TOKEN || null,
   CLOUDINARY_URL: process.env.CLOUDINARY_URL || null, // chỉ cần khi có tải tệp (FR-11, FR-30)
 
   // Địa chỉ backend nhìn từ Internet (Tailscale Funnel) — cổng thanh toán gọi IPN / trả người dùng về đây

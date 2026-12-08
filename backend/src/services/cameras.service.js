@@ -4,9 +4,12 @@
 const mongoose = require('mongoose');
 const C = require('../config/constants');
 const Camera = require('../models/Camera.model');
+const Elder = require('../models/Elder.model');
 const { AppError } = require('../utils/errors');
 const { canAccessElder } = require('../utils/access');
-const { encrypt } = require('../utils/crypto');
+const { encrypt, decrypt } = require('../utils/crypto');
+const Subscription = require('../models/Subscription.model');
+const socket = require('../socket');
 const check = require('../utils/validators');
 
 // ---------- Hàm phụ ----------
@@ -106,4 +109,32 @@ async function removeAllOfElder(elderId) {
   await Camera.deleteMany({ elderId });
 }
 
-module.exports = { list, create, update, remove, briefOfElder, removeAllOfElder };
+// ---------- API nội bộ cho dịch vụ AI ----------
+
+// #77 GET /internal/cameras — camera bật giám sát của NCT có gói còn hiệu lực (QT-11). AI gọi mỗi 60 giây.
+async function listForAi() {
+  const now = new Date();
+  const paid = await Subscription.find({ status: 'ACTIVE', startDate: { $lte: now }, endDate: { $gt: now } }).distinct('elderId');
+  const cams = await Camera.find({ enabled: true, elderId: { $in: paid } });
+  return cams.map((c) => ({ id: c.id, elderId: c.elderId.toString(), rtspUrl: decrypt(c.rtspUrl) }));
+}
+
+// #79 PUT /internal/cameras/:id/status { status } — AI báo đọc được / mất luồng RTSP (FR-33)
+// shortcut: chưa push DEVICE_OFFLINE tới người thân (chưa có utils/push.js) — thêm khi làm FR-55.
+async function setStatus(cameraId, { status } = {}) {
+  check.throwIfInvalid({ status: status ? check.oneOf(status, ['ONLINE', 'OFFLINE']) : 'Thiếu trạng thái' });
+  if (!mongoose.isValidObjectId(cameraId)) throw new AppError('NOT_FOUND');
+  const cam = await Camera.findById(cameraId);
+  if (!cam) throw new AppError('NOT_FOUND');
+  const now = new Date();
+  if (status === 'ONLINE') cam.lastSeenAt = now;
+  const changed = cam.status !== status;
+  if (changed) {
+    cam.status = status;
+    cam.statusChangedAt = now;
+  }
+  await cam.save();
+  if (changed) socket.emitElderUpdated(await Elder.findById(cam.elderId)); // dòng C04 đổi trạng thái camera
+}
+
+module.exports = { list, create, update, remove, briefOfElder, removeAllOfElder, listForAi, setStatus };

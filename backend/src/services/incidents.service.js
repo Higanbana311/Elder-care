@@ -1,0 +1,320 @@
+// Nghiệp vụ sự cố: FR-30 (tạo từ phát hiện), FR-43 (báo CMS), FR-44 (xử lý), FR-45 (danh sách / chi tiết).
+// api-spec #38, #39, #52, #53, #57, #58. raise() là CỬA DUY NHẤT tạo / gộp sự cố (LLD §4.2).
+// shortcut: chưa có nhiệm vụ cứu hộ (#54–#56) → missions luôn rỗng, đóng sự cố chưa kiểm INCIDENT_HAS_ACTIVE_MISSION;
+//           chưa có utils/push.js → chưa push INCIDENT_NEW / INCIDENT_CLOSED tới người thân, máy NCT. Thêm khi làm FR-50..55.
+const mongoose = require('mongoose');
+const C = require('../config/constants');
+const Incident = require('../models/Incident.model');
+const Media = require('../models/Media.model');
+const Camera = require('../models/Camera.model');
+const Elder = require('../models/Elder.model');
+const Profile = require('../models/Profile.model');
+const { AppError } = require('../utils/errors');
+const { INCIDENT_STATUS, INCIDENT_SOURCES, INCIDENT_RESULTS, EXTERNAL_UNITS } = require('../utils/enums');
+const { canAccessElder, canAccessIncident } = require('../utils/access');
+const media = require('../utils/media');
+const check = require('../utils/validators');
+const socket = require('../socket');
+const billingService = require('./billing.service');
+const medicalRecordsService = require('./medicalRecords.service');
+
+const OPEN = ['NEW', 'IN_PROGRESS'];
+
+// ---------- Hàm phụ ----------
+
+function requireMonitor(user) {
+  if (user.role !== 'MONITOR') throw new AppError('FORBIDDEN');
+}
+
+// Họ tên theo userId
+async function namesOf(userIds) {
+  const profiles = await Profile.find({ userId: { $in: userIds.filter(Boolean) } });
+  return new Map(profiles.map((p) => [p.userId.toString(), p.fullName]));
+}
+
+// IncidentSummary (api-spec §1.5) cho nhiều sự cố, mỗi loại dữ liệu phụ chỉ 1 truy vấn
+async function toSummaries(incidents) {
+  const [elders, names] = await Promise.all([
+    Elder.find({ _id: { $in: incidents.map((i) => i.elderId) } }),
+    namesOf(incidents.map((i) => i.handledBy)),
+  ]);
+  const elderName = new Map(elders.map((e) => [e.id, e.fullName]));
+  return incidents.map((i) => {
+    const handler = i.handledBy ? i.handledBy.toString() : null;
+    return {
+      id: i.id,
+      elderId: i.elderId.toString(),
+      elderName: elderName.get(i.elderId.toString()) || null,
+      source: i.source,
+      sources: [...new Set(i.sources.map((s) => s.source))],
+      status: i.status,
+      result: i.result || null,
+      familyResponse: i.familyResponse || null,
+      handledBy: handler ? { id: handler, fullName: names.get(handler) || null } : null,
+      familyRespondedAt: i.familyRespondedAt || null,
+      createdAt: i.createdAt,
+      startedAt: i.startedAt || null,
+      closedAt: i.closedAt || null,
+    };
+  });
+}
+
+// Incident (api-spec §1.5). Người thân không nhận note, timeline, medicalRecords.
+async function toIncident(user, incident, elder) {
+  const [summary] = await toSummaries([incident]);
+  const files = await Media.find({ incidentId: incident._id }).sort({ capturedAt: 1, type: 1 });
+  const out = {
+    ...summary,
+    elder: { id: elder.id, fullName: elder.fullName, age: check.ageFromDob(elder.dob), address: elder.address, phone: elder.phone || null },
+    location: incident.location || null,
+    heartRateSeries: incident.heartRateSeries,
+    externalCall: incident.externalCall || null,
+    media: files.map((m) => ({ id: m.id, type: m.type, status: m.status, url: m.status === 'READY' ? media.signedUrl(m) : null })),
+    missions: [],
+  };
+  if (user.role === 'FAMILY') return out;
+
+  const actors = await namesOf(incident.timeline.map((t) => t.actorId));
+  out.note = incident.note || null;
+  out.timeline = incident.timeline.map((t) => ({
+    at: t.at,
+    actor: t.actorId ? { fullName: actors.get(t.actorId.toString()) || null } : null,
+    action: t.action,
+    detail: t.detail || null,
+  }));
+  // NCT đã xóa / không còn giao cho mình thì không xem được hồ sơ y tế → bỏ qua, vẫn trả sự cố
+  out.medicalRecords = await medicalRecordsService.list(user, elder.id).catch(() => []);
+  return out;
+}
+
+// Sự cố để NV theo dõi thao tác: phải là người xử lý, hoặc sự cố chưa có người xử lý (bấm trước thành người xử lý — FR-44)
+async function findForAction(user, incidentId) {
+  requireMonitor(user);
+  const { incident, elder } = await canAccessIncident(user, incidentId);
+  if (incident.status === 'CLOSED') throw new AppError('INCIDENT_CLOSED');
+  if (incident.handledBy && !incident.handledBy.equals(user._id)) throw new AppError('FORBIDDEN');
+  return { incident, elder };
+}
+
+// Đổi trạng thái bằng MỘT lệnh có điều kiện: hai NV bấm cùng lúc thì chỉ một người thành công.
+// fromStatus: trạng thái được phép đi; wrongStatusMessage: câu báo khi sự cố đang ở trạng thái khác.
+async function transition(user, incidentId, fromStatus, set, entry, wrongStatusMessage) {
+  await findForAction(user, incidentId);
+  const updated = await Incident.findOneAndUpdate(
+    { _id: incidentId, status: { $in: fromStatus }, handledBy: { $in: [null, user._id] } },
+    { $set: { ...set, handledBy: user._id }, $push: { timeline: { ...entry, at: new Date(), actorId: user._id } } },
+    { new: true },
+  );
+  if (!updated) {
+    await findForAction(user, incidentId); // người khác vừa nhận / vừa đóng → lỗi tương ứng
+    throw new AppError('VALIDATION_ERROR', { details: [{ field: 'status', message: wrongStatusMessage }] });
+  }
+  socket.emitIncidentUpdated(updated);
+  return toIncident(user, updated, await Elder.findById(updated.elderId));
+}
+
+// Tải ảnh / clip lên Cloudinary ở nền: thử 3 lần, cách nhau CFG (FR-30 ngoại lệ). Xong thì báo C07 tải lại.
+async function uploadWithRetry(doc, buffer, incident) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const saved = await media.upload(buffer, { folder: 'eldercare/incidents/' + doc.incidentId });
+      doc.set({ ...saved, status: 'READY' });
+      await doc.save();
+      socket.emitIncidentUpdated(incident);
+      return;
+    } catch (err) {
+      console.error(`Tải media sự cố lỗi (lần ${attempt}/3)`, err.message);
+      if (attempt < 3) await new Promise((r) => setTimeout(r, C.MEDIA_RETRY_SECONDS * 1000));
+    }
+  }
+  doc.status = 'FAILED';
+  await doc.save();
+}
+
+// ---------- Dùng chung với service khác ----------
+
+// LLD §4.2 — tạo sự cố mới hoặc gộp vào sự cố đang mở của NCT (QT-05). Người xử lý = NV được giao lúc tạo (QT-06).
+// payload: { at, cameraId, confidence, location }. Không có gói còn hiệu lực → không tạo (QT-11).
+// shortcut: nguồn HEART_RATE chưa có cách "không phát lại khi đã có" (LLD §4.2) — thêm khi làm FR-31.
+async function raise(elderId, source, { at = new Date(), cameraId, confidence, location } = {}) {
+  if (!(await billingService.activePlan(elderId))) return { incident: null, noPlan: true };
+  const entry = { source, at, cameraId, confidence };
+  const merge = { $push: { sources: entry, timeline: { at: new Date(), action: 'MERGED', detail: source } } };
+  if (location) merge.$set = { location };
+
+  // Gộp nếu đang có sự cố mở; không có thì tạo. Hai phát hiện cùng lúc: lần tạo sau lỗi trùng khóa (11000) → vòng sau gộp.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const merged = await Incident.findOneAndUpdate({ elderId, status: { $in: OPEN } }, merge, { new: true });
+    if (merged) {
+      socket.emitIncidentNew(merged); // vẫn báo để NV chú ý (QT-05)
+      return { incident: merged, created: false };
+    }
+    try {
+      const elder = await Elder.findById(elderId);
+      const incident = await Incident.create({
+        elderId,
+        source,
+        sources: [entry],
+        handledBy: elder.assignedTo || null,
+        location: location || null,
+        timeline: [{ at: new Date(), action: 'CREATED', detail: source }],
+      });
+      socket.emitIncidentNew(incident);
+      return { incident, created: true };
+    } catch (err) {
+      if (err.code !== 11000) throw err;
+    }
+  }
+  throw new Error('Không tạo / gộp được sự cố cho NCT ' + elderId);
+}
+
+// Lưu ảnh / clip của phát hiện camera: tạo bản ghi UPLOADING rồi tải nền (không chờ) — LLD §4.2
+async function saveEvidence(incident, files, capturedAt) {
+  for (const [type, file] of [['IMAGE', files.image], ['VIDEO', files.clip]]) {
+    if (!file) continue;
+    const doc = await Media.create({ incidentId: incident._id, elderId: incident.elderId, type, capturedAt });
+    uploadWithRetry(doc, file.buffer, incident); // cố ý không await
+  }
+}
+
+// Sự cố đang mở của nhiều NCT → Map elderId → { id, status, source, createdAt } (ElderSummary.openIncident)
+async function openOf(elderIds) {
+  const open = await Incident.find({ elderId: { $in: elderIds }, status: { $in: OPEN } });
+  return new Map(open.map((i) => [i.elderId.toString(), { id: i.id, status: i.status, source: i.source, createdAt: i.createdAt }]));
+}
+
+// QT-06: Admin đổi phân công → sự cố đang mở của các NCT đó chuyển sang người mới (LLD §4.9)
+async function reassignOpen(elderIds, monitorId, actorId) {
+  const open = await Incident.find({ elderId: { $in: elderIds }, status: { $in: OPEN } });
+  for (const incident of open) {
+    const old = incident.handledBy || null;
+    if (old && old.equals(monitorId)) continue;
+    incident.handledBy = monitorId;
+    incident.timeline.push({ at: new Date(), actorId, action: 'REASSIGNED' });
+    await incident.save();
+    socket.emitIncidentNew(incident); // người mới: âm báo
+    socket.emitIncidentUpdated(incident, old); // người cũ: sự cố biến mất khỏi C06
+  }
+}
+
+// ---------- API ----------
+
+// #78 POST /internal/detections (multipart: cameraId, detectedAt, confidence, image JPG ≤ 2 MB, clip MP4 ≤ 20 MB)
+// → { incidentId | null } (null khi NCT hết gói — QT-11). Ảnh / clip tải nền, không bắt AI chờ.
+async function handleDetection({ cameraId, detectedAt, confidence } = {}, files = {}) {
+  const image = files.image && files.image[0];
+  const clip = files.clip && files.clip[0];
+  const conf = Number(confidence);
+  check.throwIfInvalid({
+    cameraId: mongoose.isValidObjectId(cameraId) ? null : 'Camera không hợp lệ',
+    detectedAt: detectedAt && !isNaN(new Date(detectedAt)) ? null : 'Thời điểm không hợp lệ',
+    confidence: conf >= 0 && conf <= 1 ? null : 'Độ tin cậy từ 0 đến 1',
+    image: image && image.mimetype === 'image/jpeg' && image.size <= C.DETECTION_IMAGE_MAX_BYTES ? null : 'Ảnh JPG ≤ 2 MB bắt buộc',
+    clip: !clip || clip.mimetype === 'video/mp4' ? null : 'Clip phải là MP4',
+  });
+  const cam = await Camera.findById(cameraId);
+  if (!cam) throw new AppError('NOT_FOUND');
+  const at = new Date(detectedAt);
+  const { incident } = await raise(cam.elderId, 'CAMERA', { at, cameraId: cam._id, confidence: conf });
+  if (!incident) return { incidentId: null };
+  await saveEvidence(incident, { image, clip }, at);
+  return { incidentId: incident.id };
+}
+
+// #38 GET /incidents [P] — elderId, status (NEW|IN_PROGRESS|CLOSED|open), source, result, from, to; mới trước
+//   FAMILY : sự cố NCT của mình · MONITOR: mình xử lý, chưa có người xử lý, hoặc NCT đang giao cho mình
+async function list(user, query = {}) {
+  const { elderId, status, source, result, from, to } = query;
+  check.throwIfInvalid({
+    elderId: !elderId || mongoose.isValidObjectId(elderId) ? null : 'Người cao tuổi không hợp lệ',
+    status: check.oneOf(status || null, [...INCIDENT_STATUS, 'open']),
+    source: check.oneOf(source || null, INCIDENT_SOURCES),
+    result: check.oneOf(result || null, INCIDENT_RESULTS),
+    from: from && isNaN(new Date(from)) ? 'Thời điểm không hợp lệ' : null,
+    to: to && isNaN(new Date(to)) ? 'Thời điểm không hợp lệ' : null,
+  });
+  const { page, size, skip } = check.readPage(query);
+
+  const conds = [];
+  if (user.role === 'FAMILY') {
+    conds.push({ elderId: { $in: await Elder.find({ familyId: user._id }).distinct('_id') } });
+  } else if (user.role === 'MONITOR') {
+    const mine = await Elder.find({ assignedTo: user._id }).distinct('_id');
+    conds.push({ $or: [{ handledBy: user._id }, { handledBy: null }, { elderId: { $in: mine } }] });
+  } else {
+    throw new AppError('FORBIDDEN');
+  }
+  if (elderId) conds.push({ elderId });
+  if (status) conds.push({ status: status === 'open' ? { $in: OPEN } : status });
+  if (source) conds.push({ 'sources.source': source });
+  if (result) conds.push({ result });
+  if (from) conds.push({ createdAt: { $gte: new Date(from) } });
+  if (to) conds.push({ createdAt: { $lte: new Date(to) } });
+
+  const filter = { $and: conds };
+  const [incidents, total] = await Promise.all([
+    Incident.find(filter).sort({ createdAt: -1 }).skip(skip).limit(size),
+    Incident.countDocuments(filter),
+  ]);
+  return { items: await toSummaries(incidents), page, size, total };
+}
+
+// #39 GET /incidents/:id
+async function get(user, incidentId) {
+  const { incident, elder } = await canAccessIncident(user, incidentId);
+  return toIncident(user, incident, elder);
+}
+
+// #52 POST /incidents { elderId, note } — NV theo dõi tạo sự cố khi thấy bất thường (nguồn MANUAL, nhận luôn)
+async function createManual(user, { elderId, note } = {}) {
+  requireMonitor(user);
+  check.throwIfInvalid({ note: check.requiredText(note) });
+  const elder = await canAccessElder(user, elderId);
+  const now = new Date();
+  try {
+    const incident = await Incident.create({
+      elderId: elder._id,
+      source: 'MANUAL',
+      sources: [{ source: 'MANUAL', at: now }],
+      status: 'IN_PROGRESS',
+      handledBy: user._id,
+      startedAt: now,
+      note: note.trim(),
+      timeline: [{ at: now, actorId: user._id, action: 'CREATED', detail: note.trim() }],
+    });
+    socket.emitIncidentUpdated(incident);
+    return toIncident(user, incident, elder);
+  } catch (err) {
+    if (err.code !== 11000) throw err;
+    const open = await Incident.findOne({ elderId: elder._id, status: { $in: OPEN } });
+    throw new AppError('VALIDATION_ERROR', { details: [{ field: 'elderId', message: 'NCT đang có sự cố mở', incidentId: open && open.id }] });
+  }
+}
+
+// #53 POST /incidents/:id/start — "Xử lý": NEW → IN_PROGRESS, người bấm thành người xử lý; tắt âm báo ở CMS
+async function start(user, incidentId) {
+  const { incident, elder } = await findForAction(user, incidentId);
+  if (incident.status === 'IN_PROGRESS') return toIncident(user, incident, elder); // đã nhận rồi → trả bản hiện tại
+  return transition(user, incidentId, ['NEW'], { status: 'IN_PROGRESS', startedAt: new Date() }, { action: 'STARTED' }, 'Sự cố đã được nhận');
+}
+
+// #57 POST /incidents/:id/external-call { unit, vehicleInfo?, note? } — gọi xe bên ngoài → CLOSED EXTERNAL
+async function recordExternal(user, incidentId, { unit, vehicleInfo, note } = {}) {
+  check.throwIfInvalid({
+    unit: unit ? check.oneOf(unit, EXTERNAL_UNITS) : 'Vui lòng chọn đơn vị',
+    vehicleInfo: vehicleInfo && (typeof vehicleInfo !== 'string' || vehicleInfo.trim().length > 100) ? 'Tối đa 100 ký tự' : null,
+    note: check.text(note),
+  });
+  const externalCall = { unit, vehicleInfo: vehicleInfo ? vehicleInfo.trim() : undefined, note: note ? note.trim() : undefined };
+  const set = { status: 'CLOSED', result: 'EXTERNAL', closedAt: new Date(), externalCall };
+  return transition(user, incidentId, ['IN_PROGRESS'], set, { action: 'EXTERNAL_CALL', detail: unit }, 'Hãy bấm "Xử lý" trước');
+}
+
+// #58 POST /incidents/:id/close { note? } — "Đóng — không cần xử lý" (báo nhầm), từ NEW hoặc IN_PROGRESS
+async function close(user, incidentId, { note } = {}) {
+  check.throwIfInvalid({ note: check.text(note) });
+  const set = { status: 'CLOSED', result: 'NO_ACTION', closedAt: new Date() };
+  return transition(user, incidentId, OPEN, set, { action: 'CLOSED', detail: note ? note.trim() : undefined }, 'Sự cố đã đóng');
+}
+
+module.exports = { raise, saveEvidence, openOf, reassignOpen, handleDetection, list, get, createManual, start, recordExternal, close };

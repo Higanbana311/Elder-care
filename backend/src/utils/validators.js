@@ -115,6 +115,17 @@ function fcmToken(v) {
   return typeof v === 'string' && v.length >= 1 && v.length <= 4096 ? null : 'fcmToken không hợp lệ';
 }
 
+// Phân trang (api-spec §1.4): page ≥ 1, size mặc định 20, ≤ 100
+function readPage({ page, size } = {}) {
+  const p = page === undefined ? 1 : Number(page);
+  const s = size === undefined ? 20 : Number(size);
+  throwIfInvalid({
+    page: Number.isInteger(p) && p >= 1 ? null : 'Trang phải là số nguyên ≥ 1',
+    size: Number.isInteger(s) && s >= 1 && s <= 100 ? null : 'Cỡ trang từ 1–100',
+  });
+  return { page: p, size: s, skip: (p - 1) * s };
+}
+
 // Nhận { tênTrường: kếtQuảCheck }. Có trường sai → VALIDATION_ERROR, details = [{ field, message }].
 // Ví dụ: throwIfInvalid({ phone: check.phone(phone), password: check.password(password) });
 function throwIfInvalid(results) {
@@ -145,4 +156,5 @@ module.exports = {
   totpCode,
   fcmToken,
   throwIfInvalid,
+  readPage,
 };

@@ -864,6 +864,278 @@
         }
       }
     },
+    "/api/v1/incidents/": {
+      "get": {
+        "tags": [
+          "Incidents"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Incidents"
+        ],
+        "description": "",
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "elderId": "id-NCT",
+                "note": "Gọi điện không nghe máy, camera thấy nằm lâu"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{id}": {
+      "get": {
+        "tags": [
+          "Incidents"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{id}/start": {
+      "post": {
+        "tags": [
+          "Incidents"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{id}/external-call": {
+      "post": {
+        "tags": [
+          "Incidents"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "unit": "AMBULANCE_115",
+                "vehicleInfo": "51B-123.45",
+                "note": "Xe tới sau 10 phút"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/{id}/close": {
+      "post": {
+        "tags": [
+          "Incidents"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "note": "Camera nhận nhầm, đã gọi xác nhận"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/elders": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/internal/cameras": {
+      "get": {
+        "tags": [
+          "Internal"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ]
+      }
+    },
+    "/api/v1/internal/detections": {
+      "post": {
+        "tags": [
+          "Internal"
+        ],
+        "description": "",
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "cameraId",
+                  "detectedAt",
+                  "confidence",
+                  "image"
+                ],
+                "properties": {
+                  "cameraId": {
+                    "type": "string"
+                  },
+                  "detectedAt": {
+                    "type": "string",
+                    "example": "2026-12-08T10:00:00Z"
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "example": 0.91
+                  },
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "clip": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/internal/cameras/{id}/status": {
+      "put": {
+        "tags": [
+          "Internal"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "status": "ONLINE"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/packages/": {
       "get": {
         "tags": [
@@ -953,6 +1225,11 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-Device-Key"
+      },
+      "serviceToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Service-Token"
       }
     }
   },

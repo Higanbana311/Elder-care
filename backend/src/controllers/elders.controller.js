@@ -2,6 +2,12 @@
 const authService = require('../services/auth.service');
 const eldersService = require('../services/elders.service');
 
+// #51 GET /monitor/elders
+async function listForMonitor(req, res) {
+  const { user } = await authService.checkLogin(req);
+  res.json({ data: await eldersService.listForMonitor(user) });
+}
+
 async function list(req, res) {
   const { user } = await authService.checkLogin(req);
   res.json({ data: await eldersService.list(user) });
@@ -44,4 +50,4 @@ async function unpairDevice(req, res) {
   res.status(204).end();
 }
 
-module.exports = { list, create, get, update, remove, createPairCode, pairStatus, unpairDevice };
+module.exports = { listForMonitor, list, create, get, update, remove, createPairCode, pairStatus, unpairDevice };
