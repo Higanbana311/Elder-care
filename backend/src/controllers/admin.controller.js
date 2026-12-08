@@ -1,6 +1,17 @@
 // Controller CMS Admin: kiểm đăng nhập → gọi service (service kiểm vai trò ADMIN) → trả { data }.
 const authService = require('../services/auth.service');
 const adminService = require('../services/admin.service');
+const billingService = require('../services/billing.service');
+const wearablesService = require('../services/wearables.service');
+const camerasService = require('../services/cameras.service');
+
+// Mọi API Admin cùng một khuôn: kiểm đăng nhập → gọi fn(user, req) → { data }
+function handle(fn, status = 200) {
+  return async (req, res) => {
+    const { user } = await authService.checkLogin(req);
+    res.status(status).json({ data: await fn(user, req) });
+  };
+}
 
 async function listUsers(req, res) {
   const { user } = await authService.checkLogin(req);
@@ -17,4 +28,31 @@ async function assign(req, res) {
   res.json({ data: await adminService.assign(user, req.body) });
 }
 
-module.exports = { listUsers, listElders, assign };
+// #76 CSV có BOM để Excel đọc đúng tiếng Việt
+async function exportStats(req, res) {
+  const { user } = await authService.checkLogin(req);
+  const { filename, csv } = await adminService.exportCsv(user, req.query);
+  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${filename}"` });
+  res.send('\uFEFF' + csv);
+}
+
+module.exports = {
+  listUsers,
+  listElders,
+  assign,
+  getUser: handle((u, req) => adminService.getUser(u, req.params.id)),
+  createUser: handle((u, req) => adminService.createUser(u, req.body), 201),
+  updateUser: handle((u, req) => adminService.updateUser(u, req.params.id, req.body)),
+  lock: handle((u, req) => adminService.lock(u, req.params.id, req.body)),
+  unlock: handle((u, req) => adminService.unlock(u, req.params.id)),
+  resetPassword: handle((u, req) => adminService.resetPassword(u, req.params.id)),
+  listPackages: handle((u) => billingService.adminListPackages(u)),
+  createPackage: handle((u, req) => billingService.adminCreatePackage(u, req.body), 201),
+  updatePackage: handle((u, req) => billingService.adminUpdatePackage(u, req.params.id, req.body)),
+  listWearables: handle((u, req) => wearablesService.adminList(u, req.query)),
+  createWearable: handle((u, req) => wearablesService.adminCreate(u, req.body), 201),
+  updateWearable: handle((u, req) => wearablesService.adminUpdate(u, req.params.id, req.body)),
+  listCameras: handle((u, req) => camerasService.adminList(u, req.query)),
+  stats: handle((u, req) => adminService.stats(u, req.query)),
+  exportStats,
+};

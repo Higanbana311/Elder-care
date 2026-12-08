@@ -115,6 +115,16 @@ function fcmToken(v) {
   return typeof v === 'string' && v.length >= 1 && v.length <= 4096 ? null : 'fcmToken không hợp lệ';
 }
 
+// V-MONEY: số nguyên 1.000–100.000.000 (VND)
+function money(v) {
+  return Number.isInteger(v) && v >= 1000 && v <= 100000000 ? null : 'Số tiền từ 1.000 đến 100.000.000 đ';
+}
+
+// Tìm theo chữ người dùng gõ: thoát ký tự đặc biệt của regex
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 // Phân trang (api-spec §1.4): page ≥ 1, size mặc định 20, ≤ 100
 function readPage({ page, size } = {}) {
   const p = page === undefined ? 1 : Number(page);
@@ -155,6 +165,8 @@ module.exports = {
   oneOf,
   totpCode,
   fcmToken,
+  money,
+  escapeRegex,
   throwIfInvalid,
   readPage,
 };

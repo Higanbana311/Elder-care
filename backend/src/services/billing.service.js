@@ -8,7 +8,7 @@ const ServicePackage = require('../models/ServicePackage.model');
 const Subscription = require('../models/Subscription.model');
 const Payment = require('../models/Payment.model');
 const { AppError } = require('../utils/errors');
-const { PROVIDERS } = require('../utils/enums');
+const { PROVIDERS, TIERS } = require('../utils/enums');
 const { canAccessElder } = require('../utils/access');
 const gateway = require('../utils/payGateway');
 const check = require('../utils/validators');
@@ -18,6 +18,10 @@ const notifications = require('./notifications.service');
 const DAY = 24 * 3600 * 1000;
 
 // ---------- Hàm phụ ----------
+
+function requireAdmin(user) {
+  if (user.role !== 'ADMIN') throw new AppError('FORBIDDEN');
+}
 
 function requireFamily(user) {
   if (user.role !== 'FAMILY') throw new AppError('FORBIDDEN');
@@ -78,6 +82,56 @@ async function activePlan(elderId) {
 // QT-12: còn gói đang chạy hoặc đã trả tiền chờ tới lượt → không cho xóa NCT
 async function hasPaidTime(elderId) {
   return !!(await latestActive(elderId));
+}
+
+// Kiểm form C11 (FR-62). editing = sửa: không nhận tier (loại gói cố định sau khi tạo)
+function readPackageInput({ name, tier, durationDays, price, description, active } = {}, editing = false) {
+  check.throwIfInvalid({
+    name: typeof name === 'string' && name.trim().length >= 2 && name.trim().length <= 50 ? null : 'Tên gói từ 2–50 ký tự',
+    tier: editing ? null : tier ? check.oneOf(tier, TIERS) : 'Vui lòng chọn loại gói',
+    durationDays: Number.isInteger(durationDays) && durationDays >= 1 && durationDays <= 365 ? null : 'Thời hạn từ 1–365 ngày',
+    price: check.money(price),
+    description: check.text(description),
+    active: typeof active === 'boolean' ? null : 'Vui lòng chọn đang bán / ngừng bán',
+  });
+  const data = { name: name.trim(), durationDays, price, description: description ? description.trim() : undefined, active };
+  if (!editing) data.tier = tier;
+  return data;
+}
+
+// ---------- API Admin (FR-62) ----------
+
+// #66 GET /admin/packages → Package[] + activeCount (số NCT đang dùng gói, C11)
+async function adminListPackages(user) {
+  requireAdmin(user);
+  const now = new Date();
+  const [packages, counts] = await Promise.all([
+    ServicePackage.find().sort({ active: -1, tier: 1, price: 1 }),
+    Subscription.aggregate([
+      { $match: { status: 'ACTIVE', startDate: { $lte: now }, endDate: { $gt: now } } },
+      { $group: { _id: '$packageId', n: { $sum: 1 } } },
+    ]),
+  ]);
+  const countOf = new Map(counts.map((c) => [c._id.toString(), c.n]));
+  return packages.map((p) => ({ ...toPackage(p), activeCount: countOf.get(p.id) || 0 }));
+}
+
+// #67 POST /admin/packages { name, tier, durationDays, price, description?, active } → 201 Package
+async function adminCreatePackage(user, body) {
+  requireAdmin(user);
+  return toPackage(await ServicePackage.create(readPackageInput(body)));
+}
+
+// #68 PUT /admin/packages/:id — như #67 trừ tier. Đơn cũ giữ số tiền riêng nên đổi giá không ảnh hưởng (FR-62).
+async function adminUpdatePackage(user, packageId, body) {
+  requireAdmin(user);
+  if (!mongoose.isValidObjectId(packageId)) throw new AppError('NOT_FOUND');
+  const pkg = await ServicePackage.findById(packageId);
+  if (!pkg) throw new AppError('NOT_FOUND');
+  pkg.set(readPackageInput(body, true));
+  if (!body.description) pkg.description = undefined;
+  await pkg.save();
+  return toPackage(pkg);
 }
 
 // ---------- API người thân ----------
@@ -280,4 +334,7 @@ module.exports = {
   handleVnpayIpn,
   handleMomoIpn,
   paymentIdForReturn,
+  adminListPackages,
+  adminCreatePackage,
+  adminUpdatePackage,
 };
