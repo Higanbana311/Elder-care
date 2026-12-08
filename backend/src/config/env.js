@@ -14,6 +14,8 @@ const env = {
   FIELD_ENC_KEY: required('FIELD_ENC_KEY'), // 64 ký tự hex = khóa AES 32 byte
   // Mã bí mật dịch vụ AI / MediaMTX gửi ở header X-Service-Token (/internal/*). Thiếu thì mọi API nội bộ bị từ chối.
   AI_SERVICE_TOKEN: process.env.AI_SERVICE_TOKEN || null,
+  // Đường dẫn tệp JSON khóa dịch vụ Firebase (Project settings → Service accounts). Thiếu thì không gửi push (FR-55).
+  FIREBASE_SERVICE_ACCOUNT: process.env.FIREBASE_SERVICE_ACCOUNT || null,
   CLOUDINARY_URL: process.env.CLOUDINARY_URL || null, // chỉ cần khi có tải tệp (FR-11, FR-30)
 
   // Địa chỉ backend nhìn từ Internet (Tailscale Funnel) — cổng thanh toán gọi IPN / trả người dùng về đây

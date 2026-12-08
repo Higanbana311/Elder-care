@@ -49,6 +49,21 @@ Widget planChip(Map<String, dynamic>? plan) {
   return Chip(label: Text(text), backgroundColor: color);
 }
 
+// Nguồn / kết quả sự cố (R02, F18, F19)
+const sourceLabels = {
+  'CAMERA': 'Camera phát hiện ngã',
+  'HEART_RATE': 'Nhịp tim bất thường',
+  'SOS': 'Bấm SOS',
+  'WEARABLE_FALL': 'Vòng tay phát hiện ngã',
+  'MANUAL': 'Trung tâm tạo',
+};
+const resultLabels = {
+  'NO_ACTION': 'Không cần xử lý',
+  'RESCUED': 'Đã cứu hộ',
+  'EXTERNAL': 'Gọi xe ngoài',
+  'FAMILY_HANDLED': 'Người thân tự xử lý',
+};
+
 const roleLabels = {
   'FAMILY': 'Người thân',
   'RESPONDER': 'Nhân viên hiện trường',

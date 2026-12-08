@@ -1,12 +1,22 @@
 // SCR-E03 — Màn hình chính máy NCT (FR-32, FR-33). API #43 GET /device/me
-// Hiện tên NCT, giờ, ngày. Máy bị gỡ (DEVICE_KEY_INVALID) → xóa khóa thiết bị → về E01.
-// TODO(FR-32): nút SOS giữ 3 giây; TODO(FR-31): trạng thái vòng tay; dòng "Chưa có gói" khi plan = null.
+// Tên NCT, giờ, ngày; nút SOS đỏ: giữ 3 giây (CFG-12, vòng tiến trình + rung mỗi giây) → E04 gửi SOS; thả sớm → không gửi.
+// Không có gói → dòng "Chưa có gói dịch vụ — SOS sẽ báo người thân". Máy bị gỡ (DEVICE_KEY_INVALID) → xóa khóa → về E01.
+// Push INCIDENT_DISPATCHED khi đang mở → mở E04 "Người hỗ trợ đang đến".
+// TODO(FR-31): trạng thái vòng tay; TODO(E02): màn kiểm tra quyền — hiện chỉ xin quyền vị trí khi mở màn.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../shared/api_client.dart';
+import '../shared/push.dart';
 import '../shared/session.dart';
 import '../shared/theme.dart';
 import 'e01_pair_screen.dart';
+import 'e04_help_screen.dart';
+
+const sosHoldSeconds = 3; // CFG-12
 
 class ElderHome extends StatefulWidget {
   const ElderHome({super.key});
@@ -15,20 +25,40 @@ class ElderHome extends StatefulWidget {
   State<ElderHome> createState() => _ElderHomeState();
 }
 
-class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver {
+class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   Map<String, dynamic>? info;
   String? error;
+  late final hold = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: sosHoldSeconds),
+  );
+  Timer? vibrate;
+  StreamSubscription? sub;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    hold.addStatusListener((s) {
+      if (s == AnimationStatus.completed) openHelp();
+    });
     load();
+    registerPushToken();
+    askLocationPermission();
+    sub = pushEvents.stream.listen((data) {
+      load();
+      if (data['type'] == 'INCIDENT_DISPATCHED' && mounted) {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen()));
+      }
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    hold.dispose();
+    vibrate?.cancel();
+    sub?.cancel();
     super.dispose();
   }
 
@@ -36,6 +66,11 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) load();
+  }
+
+  // Xin quyền vị trí sẵn để lúc bấm SOS không phải hỏi (FR-32 gửi kèm GPS)
+  Future<void> askLocationPermission() async {
+    if (await Geolocator.checkPermission() == LocationPermission.denied) await Geolocator.requestPermission();
   }
 
   Future<void> load() async {
@@ -60,39 +95,109 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver {
     }
   }
 
+  // Giữ nút: chạy vòng tiến trình, rung ngay và mỗi giây
+  void startHold() {
+    HapticFeedback.heavyImpact();
+    vibrate = Timer.periodic(const Duration(seconds: 1), (_) => HapticFeedback.heavyImpact());
+    hold.forward(from: 0);
+  }
+
+  // Thả tay trước 3 giây → không gửi
+  void stopHold() {
+    vibrate?.cancel();
+    if (hold.status != AnimationStatus.completed) hold.reset();
+  }
+
+  Future<void> openHelp() async {
+    vibrate?.cancel();
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen(send: true)));
+    hold.reset();
+    load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final time = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final size = MediaQuery.sizeOf(context).width * 0.75; // nút SOS ≥ 1/2 màn
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  info?['elder']['fullName'] ?? '',
-                  style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              // 1. Tên NCT, giờ, ngày
+              Text(
+                info?['elder']['fullName'] ?? '',
+                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              Text('$time · ${formatDate(now.toIso8601String())}', style: const TextStyle(fontSize: 24)),
+              const Spacer(),
+
+              // 2. Nút SOS: giữ 3 giây
+              Semantics(
+                button: true,
+                label: 'Nút SOS. Giữ 3 giây để gọi trợ giúp',
+                child: Listener(
+                  onPointerDown: (_) => startHold(),
+                  onPointerUp: (_) => stopHold(),
+                  onPointerCancel: (_) => stopHold(),
+                  child: SizedBox(
+                    width: size,
+                    height: size,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Container(
+                          width: size,
+                          height: size,
+                          decoration: const BoxDecoration(color: danger, shape: BoxShape.circle),
+                        ),
+                        AnimatedBuilder(
+                          animation: hold,
+                          builder: (_, _) => SizedBox(
+                            width: size - 16,
+                            height: size - 16,
+                            child: CircularProgressIndicator(value: hold.value, strokeWidth: 12, color: Colors.white),
+                          ),
+                        ),
+                        const Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'SOS',
+                              style: TextStyle(fontSize: 72, fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
+                            Text('Giữ 3 giây', style: TextStyle(fontSize: 24, color: Colors.white)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 8),
-                Text(time, style: const TextStyle(fontSize: 48)),
-                Text(formatDate(now.toIso8601String()), style: const TextStyle(fontSize: 24)),
-                if (error != null) ...[
-                  const SizedBox(height: 24),
-                  Text(
-                    error!,
-                    style: const TextStyle(fontSize: 22, color: danger),
-                    textAlign: TextAlign.center,
-                  ),
-                  TextButton(
-                    onPressed: load,
-                    child: const Text('Thử lại', style: TextStyle(fontSize: 22)),
-                  ),
-                ],
+              ),
+              const Spacer(),
+
+              // 4. Dòng gói — chỉ khi không có gói còn hiệu lực
+              if (info != null && info!['plan'] == null)
+                const Text(
+                  'Chưa có gói dịch vụ — SOS sẽ báo người thân',
+                  style: TextStyle(fontSize: 20, color: textMuted),
+                  textAlign: TextAlign.center,
+                ),
+              if (error != null) ...[
+                Text(
+                  error!,
+                  style: const TextStyle(fontSize: 22, color: danger),
+                  textAlign: TextAlign.center,
+                ),
+                TextButton(
+                  onPressed: load,
+                  child: const Text('Thử lại', style: TextStyle(fontSize: 22)),
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),

@@ -1,6 +1,6 @@
 // SCR-C06 — Cảnh báo đang mở (FR-43) — NV theo dõi
 // API: #38 GET /incidents?status=open. Tải lại khi có incident.new / incident.updated và mỗi 30 giây (dự phòng mất socket).
-// shortcut: cột nhiệm vụ hiện "—" vì chưa có nhóm missions — thêm khi làm điều nhân viên hiện trường (#54–#56).
+// shortcut: cột nhiệm vụ hiện "—" vì IncidentSummary (#38) không có nhiệm vụ — thêm trường mission vào #38 nếu nhóm cần.
 import { App, Button, Table, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'

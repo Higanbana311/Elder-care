@@ -9,12 +9,25 @@ import 'elder_mode/e01_pair_screen.dart';
 import 'elder_mode/e03_elder_home.dart';
 import 'shared/api_client.dart';
 import 'shared/open_home.dart';
+import 'shared/push.dart';
 import 'shared/session.dart';
 import 'shared/theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await initPush(); // FCM; build không có cấu hình Firebase thì bỏ qua
+  } catch (e) {
+    debugPrint('Không khởi động được push: $e'); // app vẫn chạy, chỉ không nhận push
+  }
   runApp(
-    MaterialApp(title: 'ElderCare', theme: appTheme, debugShowCheckedModeBanner: false, home: const StartScreen()),
+    MaterialApp(
+      title: 'ElderCare',
+      theme: appTheme,
+      debugShowCheckedModeBanner: false,
+      navigatorKey: navigatorKey, // để mở màn khi chạm thông báo
+      home: const StartScreen(),
+    ),
   );
 }
 

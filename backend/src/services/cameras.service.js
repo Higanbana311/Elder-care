@@ -10,6 +10,7 @@ const { canAccessElder } = require('../utils/access');
 const { encrypt, decrypt } = require('../utils/crypto');
 const Subscription = require('../models/Subscription.model');
 const socket = require('../socket');
+const notifications = require('./notifications.service');
 const check = require('../utils/validators');
 
 // ---------- Hàm phụ ----------
@@ -120,7 +121,7 @@ async function listForAi() {
 }
 
 // #79 PUT /internal/cameras/:id/status { status } — AI báo đọc được / mất luồng RTSP (FR-33)
-// shortcut: chưa push DEVICE_OFFLINE tới người thân (chưa có utils/push.js) — thêm khi làm FR-55.
+// ONLINE → OFFLINE thì push DEVICE_OFFLINE tới người thân (QT-10, mỗi lần chuyển 1 lần)
 async function setStatus(cameraId, { status } = {}) {
   check.throwIfInvalid({ status: status ? check.oneOf(status, ['ONLINE', 'OFFLINE']) : 'Thiếu trạng thái' });
   if (!mongoose.isValidObjectId(cameraId)) throw new AppError('NOT_FOUND');
@@ -134,7 +135,10 @@ async function setStatus(cameraId, { status } = {}) {
     cam.statusChangedAt = now;
   }
   await cam.save();
-  if (changed) socket.emitElderUpdated(await Elder.findById(cam.elderId)); // dòng C04 đổi trạng thái camera
+  if (!changed) return;
+  const elder = await Elder.findById(cam.elderId);
+  socket.emitElderUpdated(elder); // dòng C04 đổi trạng thái camera
+  if (status === 'OFFLINE') await notifications.notify([elder.familyId], 'DEVICE_OFFLINE', elder._id);
 }
 
 module.exports = { list, create, update, remove, briefOfElder, removeAllOfElder, listForAi, setStatus };

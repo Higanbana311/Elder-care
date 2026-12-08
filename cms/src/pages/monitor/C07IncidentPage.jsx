@@ -1,13 +1,14 @@
 // SCR-C07 — Xử lý sự cố (FR-44) — NV theo dõi
-// API: #39 GET /incidents/:id · #53 start · #57 external-call · #58 close. Tải lại khi có incident.updated của sự cố này.
-// Nút theo trạng thái: NEW → Xử lý, Đóng · IN_PROGRESS → Ghi nhận gọi xe bên ngoài, Đóng · CLOSED → chỉ xem.
-// shortcut: chưa có "Điều nhân viên hiện trường" / "Hủy nhiệm vụ" (#54–#56), camera trực tiếp (FR-41), biểu đồ nhịp tim
-//           (FR-31) — thêm khi làm các nhóm đó.
-import { Alert, App, Button, Card, Col, Descriptions, Empty, Form, Image, Input, List, Modal, Row, Select, Space, Spin, Tag, Timeline, Typography } from 'antd'
+// API: #39 GET /incidents/:id · #53 start · #54 responders/available · #55 missions · #56 missions/:id/cancel
+//      · #57 external-call · #58 close. Tải lại khi có incident.updated của sự cố này.
+// Nút theo trạng thái (FSD SCR-C07): NEW → Xử lý, Đóng · IN_PROGRESS không có nhiệm vụ chạy → Điều NV hiện trường,
+// Gọi xe bên ngoài, Đóng · IN_PROGRESS có nhiệm vụ chạy → Hủy nhiệm vụ · CLOSED → chỉ xem.
+// shortcut: chưa có camera trực tiếp (FR-41), biểu đồ nhịp tim (FR-31) — thêm khi làm các nhóm đó.
+import { Alert, App, Button, Card, Col, Descriptions, Empty, Form, Image, Input, List, Modal, Radio, Row, Select, Space, Spin, Tag, Timeline, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { callApi } from '../../api.js'
-import { FAMILY_LABELS, RESULT_LABELS, SOURCE_LABELS, STATUS_LABELS, UNIT_LABELS, formatTime } from '../../labels.js'
+import { FAMILY_LABELS, MISSION_LABELS, RESULT_LABELS, SOURCE_LABELS, STATUS_LABELS, UNIT_LABELS, formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
 
 const MEDICAL_LABELS = { CHRONIC: 'Bệnh nền', HISTORY: 'Tiền sử bệnh', ALLERGY: 'Dị ứng', MEDICATION: 'Thuốc đang dùng', OTHER: 'Khác' }
@@ -16,15 +17,26 @@ const ACTION_LABELS = {
   MERGED: 'Phát hiện thêm',
   STARTED: 'Nhận xử lý',
   REASSIGNED: 'Chuyển người xử lý',
+  DISPATCHED: 'Điều nhân viên hiện trường',
+  MISSION_STATUS: 'Nhân viên hiện trường cập nhật',
+  MISSION_CANCELLED: 'Hủy nhiệm vụ',
   EXTERNAL_CALL: 'Gọi xe bên ngoài',
-  CLOSED: 'Đóng — không cần xử lý',
+  CLOSED: 'Đóng sự cố',
+  FAMILY_RESPONSE: 'Người thân trả lời',
+}
+const DIALOG_TITLES = {
+  close: 'Đóng — không cần xử lý',
+  external: 'Ghi nhận gọi xe bên ngoài',
+  dispatch: 'Điều nhân viên hiện trường',
+  cancel: 'Hủy nhiệm vụ',
 }
 
 export default function C07IncidentPage() {
   const { id } = useParams()
   const [inc, setInc] = useState(null)
   const [error, setError] = useState(null)
-  const [dialog, setDialog] = useState(null) // 'close' | 'external'
+  const [dialog, setDialog] = useState(null) // 'close' | 'external' | 'dispatch' | 'cancel'
+  const [responders, setResponders] = useState(null) // NV hiện trường đang Rảnh (hộp điều người)
   const [busy, setBusy] = useState(false)
   const [form] = Form.useForm()
   const { message } = App.useApp()
@@ -40,27 +52,47 @@ export default function C07IncidentPage() {
   useSocketEvent('incident.updated', onUpdated)
   useSocketEvent('incident.new', onUpdated) // phát hiện mới gộp vào sự cố này
 
-  // Gọi một hành động; lỗi trạng thái (người khác vừa nhận / vừa đóng) → báo và tải lại
+  // Gọi một hành động (path tính từ /api/v1); lỗi trạng thái (người khác vừa nhận / vừa đóng) → báo và tải lại
   async function act(path, body) {
     setBusy(true)
     try {
-      setInc(await callApi('POST', `/incidents/${id}/${path}`, body))
+      await callApi('POST', path, body)
       setDialog(null)
       message.success('Đã cập nhật')
     } catch (e) {
-      if (e.code === 'VALIDATION_ERROR' && dialog) form.setFields(e.formErrors())
-      else {
-        message.error(e.details?.[0]?.message || e.message)
-        load()
-      }
+      if (e.code === 'VALIDATION_ERROR' && dialog && Array.isArray(e.details)) form.setFields(e.formErrors())
+      else message.error(e.details?.[0]?.message || e.message)
+      if (e.code === 'RESPONDER_NOT_AVAILABLE') loadResponders() // người đó vừa được người khác điều
     }
+    load()
     setBusy(false)
+  }
+
+  // Hộp "Điều nhân viên hiện trường": tải danh sách NV đang Rảnh (#54)
+  function loadResponders() {
+    setResponders(null)
+    callApi('GET', '/responders/available')
+      .then(setResponders)
+      .catch((e) => message.error(e.message))
+  }
+
+  function openDialog(name) {
+    if (name === 'dispatch') loadResponders()
+    setDialog(name)
+  }
+
+  // Gửi form của hộp đang mở
+  function submit(values) {
+    if (dialog === 'dispatch') return act(`/incidents/${id}/missions`, values)
+    if (dialog === 'cancel') return act(`/missions/${running.id}/cancel`, values)
+    return act(`/incidents/${id}/${dialog === 'external' ? 'external-call' : 'close'}`, values)
   }
 
   if (error) return <Alert type="error" message={error} />
   if (!inc) return <Spin />
 
   const open = inc.status !== 'CLOSED'
+  const running = inc.missions.find((m) => m.status === 'ASSIGNED' || m.status === 'HANDLING') // nhiệm vụ đang chạy
   const images = inc.media.filter((m) => m.type === 'IMAGE')
   const videos = inc.media.filter((m) => m.type === 'VIDEO')
 
@@ -72,6 +104,9 @@ export default function C07IncidentPage() {
       </Typography.Title>
       {open && !inc.familyResponse && (
         <Alert type="warning" showIcon style={{ marginBottom: 16 }} message="Người thân chưa trả lời — cân nhắc gọi điện cho người thân trước khi điều phối" />
+      )}
+      {open && inc.familyResponse === 'NEED_HELP' && (
+        <Alert type="error" showIcon style={{ marginBottom: 16 }} message={`Người thân cần hỗ trợ (trả lời lúc ${formatTime(inc.familyRespondedAt)})`} />
       )}
       {inc.result === 'FAMILY_HANDLED' && (
         <Alert type="info" showIcon style={{ marginBottom: 16 }} message={`Người thân đã tự xử lý lúc ${formatTime(inc.familyRespondedAt)}`} />
@@ -141,7 +176,25 @@ export default function C07IncidentPage() {
             <Descriptions column={1} size="small">
               <Descriptions.Item label="Người xử lý">{inc.handledBy?.fullName ?? 'Chưa có'}</Descriptions.Item>
               <Descriptions.Item label="Người thân">{FAMILY_LABELS[inc.familyResponse] ?? 'Chưa trả lời'}</Descriptions.Item>
-              <Descriptions.Item label="Nhiệm vụ">Chưa có</Descriptions.Item>
+              <Descriptions.Item label="Nhiệm vụ">
+                {inc.missions.length === 0
+                  ? 'Chưa có'
+                  : (() => {
+                      const m = running ?? inc.missions.at(-1)
+                      return (
+                        <div>
+                          {m.responder.fullName} (<a href={`tel:${m.responder.phone}`}>{m.responder.phone}</a>) ·{' '}
+                          <Tag color={running ? 'blue' : undefined}>{MISSION_LABELS[m.status]}</Tag>
+                          <div style={{ color: '#5B6570' }}>
+                            Giao {formatTime(m.assignedAt)}
+                            {m.handlingAt && ` · bắt đầu ${formatTime(m.handlingAt)}`}
+                            {m.completedAt && ` · xong ${formatTime(m.completedAt)}`}
+                            {m.cancelReason && ` · hủy: ${m.cancelReason}`}
+                          </div>
+                        </div>
+                      )
+                    })()}
+              </Descriptions.Item>
               {inc.result && <Descriptions.Item label="Kết quả">{RESULT_LABELS[inc.result]}</Descriptions.Item>}
               {inc.externalCall && (
                 <Descriptions.Item label="Xe bên ngoài">
@@ -152,16 +205,25 @@ export default function C07IncidentPage() {
             {open && (
               <Space wrap style={{ marginTop: 16 }}>
                 {inc.status === 'NEW' && (
-                  <Button type="primary" loading={busy} onClick={() => act('start')}>
+                  <Button type="primary" loading={busy} onClick={() => act(`/incidents/${id}/start`)}>
                     Xử lý
                   </Button>
                 )}
-                {inc.status === 'IN_PROGRESS' && (
-                  <Button type="primary" onClick={() => setDialog('external')}>
-                    Ghi nhận gọi xe bên ngoài
-                  </Button>
+                {inc.status === 'IN_PROGRESS' && !running && (
+                  <>
+                    <Button type="primary" onClick={() => openDialog('dispatch')}>
+                      Điều nhân viên hiện trường
+                    </Button>
+                    <Button onClick={() => openDialog('external')}>Ghi nhận gọi xe bên ngoài</Button>
+                  </>
                 )}
-                <Button onClick={() => setDialog('close')}>Đóng — không cần xử lý</Button>
+                {running ? (
+                  <Button danger onClick={() => openDialog('cancel')}>
+                    Hủy nhiệm vụ
+                  </Button>
+                ) : (
+                  <Button onClick={() => openDialog('close')}>Đóng — không cần xử lý</Button>
+                )}
               </Space>
             )}
           </Card>
@@ -172,7 +234,7 @@ export default function C07IncidentPage() {
                   <>
                     <b>{ACTION_LABELS[t.action] ?? t.action}</b> · {formatTime(t.at)}
                     {t.actor && ` · ${t.actor.fullName}`}
-                    {t.detail && <div style={{ color: '#5B6570' }}>{SOURCE_LABELS[t.detail] ?? UNIT_LABELS[t.detail] ?? t.detail}</div>}
+                    {t.detail && <div style={{ color: '#5B6570' }}>{SOURCE_LABELS[t.detail] ?? UNIT_LABELS[t.detail] ?? MISSION_LABELS[t.detail] ?? RESULT_LABELS[t.detail] ?? FAMILY_LABELS[t.detail] ?? t.detail}</div>}
                   </>
                 ),
               }))}
@@ -182,17 +244,44 @@ export default function C07IncidentPage() {
       </Row>
 
       <Modal
-        title={dialog === 'external' ? 'Ghi nhận gọi xe bên ngoài' : 'Đóng — không cần xử lý'}
+        title={DIALOG_TITLES[dialog]}
         open={!!dialog}
         okText="Lưu"
         cancelText="Hủy"
-        okButtonProps={{ loading: busy }}
+        okButtonProps={{ loading: busy, disabled: dialog === 'dispatch' && !responders?.length }}
         onOk={() => form.submit()}
         onCancel={() => setDialog(null)}
         afterClose={() => form.resetFields()}
         destroyOnHidden
       >
-        <Form form={form} layout="vertical" onFinish={(v) => act(dialog === 'external' ? 'external-call' : 'close', v)}>
+        <Form form={form} layout="vertical" onFinish={submit}>
+          {dialog === 'dispatch' &&
+            (responders === null ? (
+              <Spin />
+            ) : responders.length === 0 ? (
+              <Alert
+                type="warning"
+                message="Không có nhân viên hiện trường rảnh — hãy gọi xe bên ngoài"
+                action={<Button onClick={() => setDialog('external')}>Ghi nhận gọi xe bên ngoài</Button>}
+              />
+            ) : (
+              <Form.Item name="responderId" rules={[{ required: true, message: 'Vui lòng chọn nhân viên hiện trường' }]}>
+                <Radio.Group>
+                  <Space direction="vertical">
+                    {responders.map((r) => (
+                      <Radio key={r.id} value={r.id}>
+                        {r.fullName} · {r.phone}
+                      </Radio>
+                    ))}
+                  </Space>
+                </Radio.Group>
+              </Form.Item>
+            ))}
+          {dialog === 'cancel' && (
+            <Form.Item name="reason" label="Lý do" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập lý do' }]}>
+              <Input.TextArea rows={3} maxLength={500} />
+            </Form.Item>
+          )}
           {dialog === 'external' && (
             <>
               <Form.Item name="unit" label="Đơn vị" rules={[{ required: true, message: 'Vui lòng chọn đơn vị' }]}>
@@ -203,9 +292,11 @@ export default function C07IncidentPage() {
               </Form.Item>
             </>
           )}
-          <Form.Item name="note" label="Ghi chú">
-            <Input.TextArea rows={3} maxLength={1000} placeholder={dialog === 'external' ? 'Đơn vị "Khác": ghi tên đơn vị ở đây' : 'Lý do đóng (không bắt buộc)'} />
-          </Form.Item>
+          {(dialog === 'close' || dialog === 'external') && (
+            <Form.Item name="note" label="Ghi chú">
+              <Input.TextArea rows={3} maxLength={1000} placeholder={dialog === 'external' ? 'Đơn vị "Khác": ghi tên đơn vị ở đây' : 'Lý do đóng (không bắt buộc)'} />
+            </Form.Item>
+          )}
         </Form>
       </Modal>
     </>

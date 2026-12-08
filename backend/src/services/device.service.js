@@ -7,6 +7,8 @@ const { sha256, randomToken } = require('../utils/crypto');
 const check = require('../utils/validators');
 const billingService = require('./billing.service');
 const incidentsService = require('./incidents.service');
+const missionsService = require('./missions.service');
+const notifications = require('./notifications.service');
 
 // ---------- Kiểm máy NCT (controller gọi ở dòng đầu) ----------
 
@@ -52,15 +54,21 @@ async function pair({ code } = {}) {
   return { deviceKey: key, elder: { id: elder.id, fullName: elder.fullName } };
 }
 
+// Nhiệm vụ đang chạy của sự cố → { status } cho E04 ("Đang có người tới")
+async function runningMission(incidentId) {
+  const m = await missionsService.runningOf(incidentId);
+  return m ? { status: m.status } : null;
+}
+
 // #43 GET /device/me — E03 gọi khi mở màn; dịch vụ nền gọi mỗi 60 giây
-// shortcut: wearableCode luôn null, openIncident.mission luôn null vì chưa có nhóm wearables, missions.
+// shortcut: wearableCode luôn null vì chưa có nhóm wearables.
 async function me(elder) {
   const open = (await incidentsService.openOf([elder._id])).get(elder.id);
   return {
     elder: { id: elder.id, fullName: elder.fullName },
     plan: await billingService.activePlan(elder._id),
     wearableCode: null,
-    openIncident: open ? { id: open.id, status: open.status, mission: null } : null,
+    openIncident: open ? { id: open.id, status: open.status, mission: await runningMission(open.id) } : null,
   };
 }
 
@@ -71,4 +79,33 @@ async function setPushToken(elder, { fcmToken } = {}) {
   await elder.save();
 }
 
-module.exports = { checkDevice, pair, me, setPushToken };
+// Vị trí GPS máy NCT gửi: null (không lấy được GPS) hoặc { lat, lng, accuracyM, at }
+function readLocation(loc) {
+  if (loc === null || loc === undefined) return null;
+  const isNum = (v, min, max) => typeof v === 'number' && v >= min && v <= max;
+  const ok =
+    typeof loc === 'object' &&
+    isNum(loc.lat, -90, 90) &&
+    isNum(loc.lng, -180, 180) &&
+    (loc.accuracyM === undefined || isNum(loc.accuracyM, 0, 100000)) &&
+    (loc.at === undefined || !isNaN(new Date(loc.at)));
+  if (!ok) check.throwIfInvalid({ location: 'Vị trí không hợp lệ' });
+  return { lat: loc.lat, lng: loc.lng, accuracyM: loc.accuracyM ?? null, at: loc.at ? new Date(loc.at) : new Date() };
+}
+
+// #45 POST /device/sos { location, cause } → { incidentId | null, noPlan } (FR-32, FR-34)
+//   cause SOS (mặc định): có gói → sự cố nguồn SOS có vị trí (hoặc gộp — QT-05); không gói → SOS_NO_PLAN tới người thân (QT-11)
+//   cause FALL (vòng tay phát hiện ngã): cần Advanced còn hiệu lực, không có → PLAN_REQUIRED
+async function sos(elder, { location, cause = 'SOS' } = {}) {
+  check.throwIfInvalid({ cause: check.oneOf(cause, ['SOS', 'FALL']) });
+  const loc = readLocation(location);
+  if (cause === 'FALL') {
+    const plan = await billingService.activePlan(elder._id);
+    if (!plan || plan.tier !== 'ADVANCED') throw new AppError('PLAN_REQUIRED');
+  }
+  const { incident, noPlan } = await incidentsService.raise(elder._id, cause === 'FALL' ? 'WEARABLE_FALL' : 'SOS', { location: loc });
+  if (noPlan) await notifications.notify([elder.familyId], 'SOS_NO_PLAN', elder._id);
+  return { incidentId: incident ? incident.id : null, noPlan: !!noPlan };
+}
+
+module.exports = { checkDevice, pair, me, setPushToken, sos };

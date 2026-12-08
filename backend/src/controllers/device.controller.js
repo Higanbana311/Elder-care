@@ -16,4 +16,9 @@ async function setPushToken(req, res) {
   res.status(204).end();
 }
 
-module.exports = { pair, me, setPushToken };
+async function sos(req, res) {
+  const elder = await deviceService.checkDevice(req);
+  res.status(201).json({ data: await deviceService.sos(elder, req.body) });
+}
+
+module.exports = { pair, me, setPushToken, sos };
