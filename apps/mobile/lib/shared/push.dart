@@ -45,6 +45,17 @@ Future<void> initPush() async {
   if (first != null) Future.delayed(const Duration(seconds: 2), () => openFromPush(first.data));
 }
 
+// Token của máy này — gửi kèm khi đăng xuất (#5) để server gỡ, máy thôi nhận push của tài khoản cũ
+Future<String?> pushToken() async {
+  if (!pushEnabled) return null;
+  try {
+    // ignore: deprecated_member_use
+    return await FirebaseMessaging.instance.getToken();
+  } catch (_) {
+    return null;
+  }
+}
+
 // Gửi push token lên server: máy NCT → #44, người thân / NV hiện trường → #9. Gọi sau khi đăng nhập / gắn máy.
 Future<void> registerPushToken() async {
   if (!pushEnabled) return;

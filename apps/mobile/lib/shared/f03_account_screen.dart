@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../elder_mode/e01_pair_screen.dart';
 import 'api_client.dart';
 import 'open_home.dart';
+import 'push.dart';
 import 'session.dart';
 import 'theme.dart';
 
@@ -158,7 +159,8 @@ class _AccountScreenState extends State<AccountScreen> {
     if (ok != true) return;
 
     try {
-      await callApi('POST', '/auth/logout', {});
+      final fcmToken = await pushToken();
+      await callApi('POST', '/auth/logout', {'fcmToken': ?fcmToken});
     } on ApiError {
       // Mất mạng vẫn cho đăng xuất trên máy
     }
