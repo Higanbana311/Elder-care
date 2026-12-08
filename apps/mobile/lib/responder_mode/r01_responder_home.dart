@@ -1,8 +1,18 @@
 // Chế độ nhân viên hiện trường: thanh dưới 3 tab (FSD §3.2) — Nhiệm vụ (R01) · Lịch sử (R03) · Tài khoản (F03)
-// TODO(FR-50, FR-51): R01 công tắc Rảnh / Bận + nhiệm vụ đang chạy. Hiện chỉ có trạng thái trống.
+// SCR-R01 (FR-50, FR-51). API #6 GET /me · #47 PUT /responder/availability · #48 GET /responder/missions?status=active
+// shortcut: chưa có push MISSION_ASSIGNED (FR-55) → R01 tự hỏi lại mỗi 10 giây để thấy nhiệm vụ mới.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../shared/api_client.dart';
 import '../shared/f03_account_screen.dart';
+import '../shared/theme.dart';
+import 'r02_mission_screen.dart';
+import 'r03_history_screen.dart';
+
+// Nhãn trạng thái nhiệm vụ (dùng chung R01–R03)
+const missionStatusLabels = {'ASSIGNED': 'Đã giao', 'HANDLING': 'Đang xử lý', 'COMPLETED': 'Hoàn tất', 'CANCELLED': 'Đã hủy'};
 
 class ResponderHome extends StatefulWidget {
   const ResponderHome({super.key});
@@ -16,20 +26,9 @@ class _ResponderHomeState extends State<ResponderHome> {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = [
-      Scaffold(
-        appBar: AppBar(title: const Text('Nhiệm vụ')),
-        body: const Center(child: Text('Chưa có nhiệm vụ. Bật Rảnh để nhận nhiệm vụ.')),
-      ),
-      Scaffold(
-        appBar: AppBar(title: const Text('Lịch sử cứu hộ')),
-        body: const Center(child: Text('Chưa có lịch sử')), // TODO(FR-53): R03
-      ),
-      const AccountScreen(),
-    ];
-
+    final tabs = [const MissionsTab(), const HistoryScreen(), const AccountScreen()];
     return Scaffold(
-      body: tabs[tab],
+      body: tabs[tab], // đổi tab thì tạo lại màn → Lịch sử luôn mới
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
@@ -39,6 +38,133 @@ class _ResponderHomeState extends State<ResponderHome> {
           NavigationDestination(icon: Icon(Icons.person), label: 'Tài khoản'),
         ],
       ),
+    );
+  }
+}
+
+// Tab Nhiệm vụ (R01): công tắc Rảnh / Bận + thẻ nhiệm vụ đang chạy
+class MissionsTab extends StatefulWidget {
+  const MissionsTab({super.key});
+
+  @override
+  State<MissionsTab> createState() => _MissionsTabState();
+}
+
+class _MissionsTabState extends State<MissionsTab> {
+  String? availability; // AVAILABLE | BUSY
+  Map<String, dynamic>? mission; // nhiệm vụ đang chạy (null = không có)
+  bool loaded = false;
+  bool switching = false;
+  String? error;
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+    timer = Timer.periodic(const Duration(seconds: 10), (_) => load());
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    try {
+      final results = await Future.wait([callApi('GET', '/me'), callApi('GET', '/responder/missions?status=active')]);
+      if (!mounted) return;
+      final List active = results[1];
+      setState(() {
+        availability = results[0]['availability'];
+        mission = active.isEmpty ? null : active.first;
+        loaded = true;
+        error = null;
+      });
+    } on ApiError catch (e) {
+      if (mounted) setState(() => error = e.message);
+    }
+  }
+
+  // Đổi Rảnh / Bận (#47). Còn nhiệm vụ đang chạy thì backend trả RESPONDER_HAS_ACTIVE_MISSION.
+  Future<void> setAvailable(bool available) async {
+    setState(() => switching = true);
+    try {
+      final me = await callApi('PUT', '/responder/availability', {'availability': available ? 'AVAILABLE' : 'BUSY'});
+      if (mounted) setState(() => availability = me['availability']);
+    } on ApiError catch (e) {
+      if (mounted) showToast(context, e.message);
+    }
+    if (mounted) setState(() => switching = false);
+  }
+
+  Future<void> openMission() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => MissionScreen(missionId: mission!['id'])));
+    load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Nhiệm vụ')),
+      body: !loaded
+          ? Center(
+              child: error == null
+                  ? const CircularProgressIndicator()
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(error!),
+                        TextButton(onPressed: load, child: const Text('Thử lại')),
+                      ],
+                    ),
+            )
+          : RefreshIndicator(
+              onRefresh: load,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  // 1. Công tắc lớn Rảnh / Bận — khóa ở Bận khi có nhiệm vụ đang chạy
+                  Card(
+                    color: availability == 'AVAILABLE' ? const Color(0xFFD7F0DD) : null,
+                    child: SwitchListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      title: Text(availability == 'AVAILABLE' ? 'Rảnh' : 'Bận', style: Theme.of(context).textTheme.headlineSmall),
+                      subtitle: Text(
+                        mission != null ? 'Hoàn tất nhiệm vụ để chuyển sang Rảnh' : 'Bật Rảnh để trung tâm giao nhiệm vụ',
+                      ),
+                      value: availability == 'AVAILABLE',
+                      onChanged: switching || mission != null ? null : setAvailable,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 2. Thẻ nhiệm vụ đang chạy / 3. trạng thái trống
+                  if (mission == null)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 48),
+                      child: Text('Chưa có nhiệm vụ. Bật Rảnh để nhận nhiệm vụ.', textAlign: TextAlign.center),
+                    )
+                  else
+                    Card(
+                      color: const Color(0xFFFDECEA),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.all(16),
+                        leading: const Icon(Icons.emergency, color: danger, size: 36),
+                        title: Text(mission!['elder']['fullName'], style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text(
+                          '${mission!['elder']['address']}\n'
+                          '${missionStatusLabels[mission!['status']]} · giao lúc ${formatDateTime(mission!['assignedAt'])}',
+                        ),
+                        isThreeLine: true,
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: openMission,
+                      ),
+                    ),
+                ],
+              ),
+            ),
     );
   }
 }

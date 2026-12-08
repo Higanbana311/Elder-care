@@ -7,6 +7,7 @@ const { sha256, randomToken } = require('../utils/crypto');
 const check = require('../utils/validators');
 const billingService = require('./billing.service');
 const incidentsService = require('./incidents.service');
+const missionsService = require('./missions.service');
 
 // ---------- Kiểm máy NCT (controller gọi ở dòng đầu) ----------
 
@@ -52,15 +53,21 @@ async function pair({ code } = {}) {
   return { deviceKey: key, elder: { id: elder.id, fullName: elder.fullName } };
 }
 
+// Nhiệm vụ đang chạy của sự cố → { status } cho E04 ("Đang có người tới")
+async function runningMission(incidentId) {
+  const m = await missionsService.runningOf(incidentId);
+  return m ? { status: m.status } : null;
+}
+
 // #43 GET /device/me — E03 gọi khi mở màn; dịch vụ nền gọi mỗi 60 giây
-// shortcut: wearableCode luôn null, openIncident.mission luôn null vì chưa có nhóm wearables, missions.
+// shortcut: wearableCode luôn null vì chưa có nhóm wearables.
 async function me(elder) {
   const open = (await incidentsService.openOf([elder._id])).get(elder.id);
   return {
     elder: { id: elder.id, fullName: elder.fullName },
     plan: await billingService.activePlan(elder._id),
     wearableCode: null,
-    openIncident: open ? { id: open.id, status: open.status, mission: null } : null,
+    openIncident: open ? { id: open.id, status: open.status, mission: await runningMission(open.id) } : null,
   };
 }
 

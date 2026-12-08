@@ -1,0 +1,247 @@
+// SCR-R02 — Chi tiết nhiệm vụ (FR-51, FR-52). API #49 GET /missions/:id (khi vào, mỗi 10 giây) · #50 PUT /missions/:id/status
+// Một nút theo bước (swimlane Receive → Handle → Complete): "Bắt đầu xử lý" → "Hoàn tất" (ghi chú tùy chọn + xác nhận).
+// Nhiệm vụ bị hủy (NV theo dõi hủy / người thân tự xử lý) → hộp "Nhiệm vụ đã bị hủy: {lý do}" → về R01.
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../shared/api_client.dart';
+import '../shared/theme.dart';
+import 'r01_responder_home.dart';
+
+const sourceLabels = {
+  'CAMERA': 'Camera phát hiện ngã',
+  'HEART_RATE': 'Nhịp tim bất thường',
+  'SOS': 'Bấm SOS',
+  'WEARABLE_FALL': 'Vòng tay phát hiện ngã',
+  'MANUAL': 'Trung tâm tạo',
+};
+const medicalLabels = {'ALLERGY': 'Dị ứng', 'CHRONIC': 'Bệnh nền'};
+
+class MissionScreen extends StatefulWidget {
+  const MissionScreen({super.key, required this.missionId});
+
+  final String missionId;
+
+  @override
+  State<MissionScreen> createState() => _MissionScreenState();
+}
+
+class _MissionScreenState extends State<MissionScreen> {
+  Map<String, dynamic>? mission;
+  String? error;
+  bool busy = false;
+  bool cancelShown = false;
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+    timer = Timer.periodic(const Duration(seconds: 10), (_) => load());
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    try {
+      final data = await callApi('GET', '/missions/${widget.missionId}');
+      if (!mounted) return;
+      setState(() {
+        mission = data;
+        error = null;
+      });
+      if (data['status'] == 'CANCELLED') showCancelled(data['cancelReason']);
+    } on ApiError catch (e) {
+      if (mounted) setState(() => error = e.message);
+    }
+  }
+
+  // Hộp báo nhiệm vụ đã bị hủy → về R01 (chỉ hiện 1 lần)
+  Future<void> showCancelled(String? reason) async {
+    if (cancelShown) return;
+    cancelShown = true;
+    timer?.cancel();
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        title: const Text('Nhiệm vụ đã bị hủy'),
+        content: Text(reason ?? ''),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Đóng'))],
+      ),
+    );
+    if (mounted) Navigator.pop(context);
+  }
+
+  // Chỉ đường: tọa độ GPS nếu có, không thì địa chỉ
+  void openMap() {
+    final loc = mission!['location'];
+    final dest = loc != null ? '${loc['lat']},${loc['lng']}' : Uri.encodeComponent(mission!['elder']['address']);
+    launchUrl(Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$dest'), mode: LaunchMode.externalApplication);
+  }
+
+  void call(String? phone) {
+    if (phone != null) launchUrl(Uri.parse('tel:$phone'));
+  }
+
+  // LUỒNG CẬP NHẬT (R02):
+  // Bước 1: ASSIGNED → "Bắt đầu xử lý" (HANDLING); HANDLING → "Hoàn tất" hỏi ghi chú + xác nhận (COMPLETED)
+  // Bước 2: PUT /missions/:id/status → hiện trạng thái mới; Hoàn tất → về R01 (backend đã đóng sự cố, chuyển mình về Rảnh)
+  // Lỗi:   MISSION_INVALID_TRANSITION + current CANCELLED → hộp "Nhiệm vụ đã bị hủy"
+  Future<void> nextStep() async {
+    final completing = mission!['status'] == 'HANDLING';
+    String? note;
+    if (completing) {
+      note = await askCompleteNote();
+      if (note == null) return; // bấm Hủy
+    }
+    setState(() => busy = true);
+    try {
+      final data = await callApi('PUT', '/missions/${widget.missionId}/status', {
+        'status': completing ? 'COMPLETED' : 'HANDLING',
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
+      if (!mounted) return;
+      if (completing) {
+        showToast(context, 'Đã hoàn tất nhiệm vụ', success: true);
+        Navigator.pop(context);
+        return;
+      }
+      setState(() => mission = data);
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      if (e.code == 'MISSION_INVALID_TRANSITION' && e.details is Map && e.details['current'] == 'CANCELLED') {
+        load();
+      } else {
+        showToast(context, e.message);
+        load();
+      }
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  // Hộp xác nhận Hoàn tất kèm ghi chú tùy chọn. Trả null nếu bấm Hủy.
+  Future<String?> askCompleteNote() {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Hoàn tất nhiệm vụ?'),
+        content: TextField(
+          controller: controller,
+          maxLines: 3,
+          maxLength: 1000,
+          decoration: const InputDecoration(labelText: 'Ghi chú (không bắt buộc)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Hủy')),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('Hoàn tất')),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = mission;
+    if (m == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: error == null
+              ? const CircularProgressIndicator()
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(error!),
+                    TextButton(onPressed: load, child: const Text('Thử lại')),
+                  ],
+                ),
+        ),
+      );
+    }
+
+    final elder = m['elder'];
+    final List notes = m['medicalNotes'];
+    final running = m['status'] == 'ASSIGNED' || m['status'] == 'HANDLING';
+    return Scaffold(
+      appBar: AppBar(title: const Text('Nhiệm vụ cứu hộ')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // 1. NCT, nguồn sự cố, thời điểm giao
+          Text('${elder['fullName']} · ${elder['age']} tuổi', style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 4),
+          Text('${sourceLabels[m['incidentSource']] ?? m['incidentSource']} · giao lúc ${formatDateTime(m['assignedAt'])}'),
+          const SizedBox(height: 16),
+
+          // 2. Địa chỉ + Chỉ đường
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.place, color: danger),
+              title: Text(elder['address']),
+              subtitle: m['location'] != null ? const Text('Có vị trí GPS') : null,
+              trailing: FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                onPressed: openMap,
+                icon: const Icon(Icons.directions),
+                label: const Text('Chỉ đường'),
+              ),
+            ),
+          ),
+
+          // 3. Nút gọi
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: elder['phone'] == null ? null : () => call(elder['phone']),
+                  icon: const Icon(Icons.call),
+                  label: const Text('Gọi NCT'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => call(m['assignedBy']['phone']),
+                  icon: const Icon(Icons.support_agent),
+                  label: const Text('Gọi trung tâm'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // 4. Ghi chú y tế quan trọng (tối đa 3 dòng)
+          if (notes.isNotEmpty) ...[
+            Text('Lưu ý y tế', style: Theme.of(context).textTheme.titleMedium),
+            for (final n in notes.take(3))
+              Text('• ${medicalLabels[n['type']]}: ${n['medicalHistory']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 16),
+          ],
+
+          // 6. Dòng thời gian trạng thái
+          Text('Trạng thái: ${missionStatusLabels[m['status']]}', style: Theme.of(context).textTheme.titleMedium),
+          Text('Giao: ${formatDateTime(m['assignedAt'])}'),
+          if (m['handlingAt'] != null) Text('Bắt đầu: ${formatDateTime(m['handlingAt'])}'),
+          if (m['completedAt'] != null) Text('Hoàn tất: ${formatDateTime(m['completedAt'])}'),
+          const SizedBox(height: 24),
+
+          // 5. Nút bước lớn
+          if (running)
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64), textStyle: const TextStyle(fontSize: 20)),
+              onPressed: busy ? null : nextStep,
+              child: busy ? const CircularProgressIndicator() : Text(m['status'] == 'ASSIGNED' ? 'Bắt đầu xử lý' : 'Hoàn tất'),
+            ),
+        ],
+      ),
+    );
+  }
+}

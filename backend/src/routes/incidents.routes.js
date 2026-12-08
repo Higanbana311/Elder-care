@@ -1,6 +1,7 @@
-// /api/v1/incidents — api-spec #38, #39, #52, #53, #57, #58 (sự cố). Mọi API cần đăng nhập.
+// /api/v1/incidents — api-spec #38, #39, #52, #53, #55, #57, #58 (sự cố). Mọi API cần đăng nhập.
 const express = require('express');
 const controller = require('../controllers/incidents.controller');
+const missions = require('../controllers/missions.controller');
 
 const router = express.Router();
 
@@ -20,6 +21,14 @@ router.get('/:id', /* #swagger.tags = ['Incidents'] */ controller.get);
 
 // #53 Nhận xử lý (NEW → IN_PROGRESS)
 router.post('/:id/start', /* #swagger.tags = ['Incidents'] */ controller.start);
+
+// #55 Điều nhân viên hiện trường
+router.post(
+  '/:id/missions',
+  // #swagger.tags = ['Missions']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { responderId: 'id-NV-hiện-trường' } } } } */
+  missions.dispatch,
+);
 
 // #57 Ghi nhận gọi xe bên ngoài → đóng sự cố
 router.post(

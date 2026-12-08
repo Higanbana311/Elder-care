@@ -47,6 +47,10 @@ app.use('/api/v1/admin', require('./routes/admin.routes'));
 app.use('/api/v1/incidents', require('./routes/incidents.routes'));
 app.use('/api/v1/monitor', require('./routes/monitor.routes'));
 app.use('/api/v1/internal', require('./routes/internal.routes'));
+app.use('/api/v1/responder', require('./routes/responder.routes'));
+app.use('/api/v1/missions', require('./routes/missions.routes'));
+// #54 NV hiện trường đang Rảnh (một API lẻ nên khai thẳng ở đây)
+app.get('/api/v1/responders/available', /* #swagger.tags = ['Missions'] */ require('./controllers/missions.controller').listAvailable);
 app.use('/api/v1/packages', require('./routes/packages.routes'));
 app.use('/api/v1/payments', require('./routes/payments.routes'));
 

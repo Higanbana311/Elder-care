@@ -1,0 +1,178 @@
+// Test nhiệm vụ cứu hộ: FR-44 điều / hủy (#54–#56), FR-50..53 NV hiện trường (#47–#50), QT-07..09.
+const mongoose = require('mongoose');
+const argon2 = require('argon2');
+const jwt = require('jsonwebtoken');
+const app = require('../src/app');
+const { connectDb } = require('../src/config/db');
+const User = require('../src/models/User.model');
+const Profile = require('../src/models/Profile.model');
+const Elder = require('../src/models/Elder.model');
+const Subscription = require('../src/models/Subscription.model');
+const Incident = require('../src/models/Incident.model');
+const RescueMission = require('../src/models/RescueMission.model');
+
+let server;
+let baseUrl;
+
+async function api(method, path, { token, body } = {}) {
+  const headers = {};
+  if (token) headers.Authorization = 'Bearer ' + token;
+  if (body) headers['Content-Type'] = 'application/json';
+  const res = await fetch(baseUrl + '/api/v1' + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null };
+}
+
+async function createUser(phone, role, fullName, extra = {}) {
+  const user = await User.create({ phone, role, passwordHash: await argon2.hash('Matkhau123'), ...extra });
+  await Profile.create({ userId: user._id, fullName });
+  return user;
+}
+const tokenOf = (user, ch) => jwt.sign({ sub: user.id, role: user.role, tv: 0, ch }, process.env.JWT_SECRET);
+
+let fam, monA, monB, res1, res2, res1User, elderId;
+
+// Sự cố của NCT đã được A nhận (IN_PROGRESS)
+async function openIncident() {
+  const created = await api('POST', '/incidents', { token: monA, body: { elderId, note: 'Ngã trong nhà tắm' } });
+  return created.body.data.id;
+}
+
+beforeAll(async () => {
+  await connectDb();
+  await mongoose.connection.dropDatabase();
+  await Promise.all([User, Incident, RescueMission].map((m) => m.syncIndexes()));
+  server = app.listen(0);
+  baseUrl = 'http://localhost:' + server.address().port;
+  const family = await createUser('0912500001', 'FAMILY', 'Người Thân');
+  const a = await createUser('0912500002', 'MONITOR', 'Nhân viên An');
+  const b = await createUser('0912500003', 'MONITOR', 'Nhân viên Bình');
+  res1User = await createUser('0912500004', 'RESPONDER', 'Hiện trường Một', { availability: 'BUSY' });
+  const r2 = await createUser('0912500005', 'RESPONDER', 'Hiện trường Hai', { availability: 'AVAILABLE' });
+  [fam, monA, monB, res1, res2] = [tokenOf(family, 'APP'), tokenOf(a, 'CMS'), tokenOf(b, 'CMS'), tokenOf(res1User, 'APP'), tokenOf(r2, 'APP')];
+  elderId = (await api('POST', '/elders', { token: fam, body: { fullName: 'Bà Mai', dob: '1945-01-01', address: '7 Pasteur' } })).body.data.id;
+  await Elder.updateOne({ _id: elderId }, { assignedTo: a._id });
+  const now = Date.now();
+  await Subscription.create({
+    elderId, packageId: new mongoose.Types.ObjectId(), purchasedBy: family._id, tier: 'BASIC', durationDays: 30, amount: 99000,
+    status: 'ACTIVE', startDate: new Date(now - 3600e3), endDate: new Date(now + 30 * 86400e3), consent: { termsAt: new Date(), cameraAt: new Date() },
+  });
+});
+
+afterAll(async () => {
+  server.close();
+  await mongoose.disconnect();
+});
+
+test('FR-50: NV hiện trường bật Rảnh → có trong danh sách điều người; NV theo dõi không đổi được Rảnh / Bận', async () => {
+  expect((await api('GET', '/responders/available', { token: monA })).body.data.map((r) => r.fullName)).toEqual(['Hiện trường Hai']);
+  const me = await api('PUT', '/responder/availability', { token: res1, body: { availability: 'AVAILABLE' } });
+  expect(me.body.data).toMatchObject({ role: 'RESPONDER', availability: 'AVAILABLE' });
+  expect((await api('GET', '/responders/available', { token: monA })).body.data).toHaveLength(2);
+  expect((await api('PUT', '/responder/availability', { token: monA, body: { availability: 'AVAILABLE' } })).status).toBe(403);
+});
+
+describe('một vòng cứu hộ đầy đủ', () => {
+  let incidentId;
+  let missionId;
+
+  test('#55 điều người: sự cố chưa nhận / không phải người xử lý → chặn', async () => {
+    incidentId = await openIncident();
+    expect((await api('POST', `/incidents/${incidentId}/missions`, { token: monB, body: { responderId: res1User.id } })).status).toBe(403);
+    expect((await api('POST', `/incidents/${incidentId}/missions`, { token: monA, body: {} })).body.error.details[0].field).toBe('responderId');
+  });
+
+  test('#55 điều người → ASSIGNED, NV hiện trường thành Bận, sự cố có nhiệm vụ + DISPATCHED', async () => {
+    const res = await api('POST', `/incidents/${incidentId}/missions`, { token: monA, body: { responderId: res1User.id } });
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ status: 'ASSIGNED', responder: { fullName: 'Hiện trường Một', phone: '0912500004' }, assignedBy: { fullName: 'Nhân viên An' } });
+    missionId = res.body.data.id;
+    expect((await User.findById(res1User._id)).availability).toBe('BUSY');
+    const inc = await api('GET', `/incidents/${incidentId}`, { token: monA });
+    expect(inc.body.data.missions.map((m) => m.status)).toEqual(['ASSIGNED']);
+    expect(inc.body.data.timeline.map((t) => t.action)).toEqual(['CREATED', 'DISPATCHED']);
+  });
+
+  test('QT-07: điều thêm người khi đã có nhiệm vụ chạy → INCIDENT_HAS_ACTIVE_MISSION, người kia vẫn Rảnh; đóng sự cố bị chặn', async () => {
+    const res = await api('POST', `/incidents/${incidentId}/missions`, { token: monA, body: { responderId: (await User.findOne({ phone: '0912500005' })).id } });
+    expect(res.body.error.code).toBe('INCIDENT_HAS_ACTIVE_MISSION');
+    expect((await User.findOne({ phone: '0912500005' })).availability).toBe('AVAILABLE');
+    expect((await api('POST', `/incidents/${incidentId}/close`, { token: monA, body: {} })).body.error.code).toBe('INCIDENT_HAS_ACTIVE_MISSION');
+  });
+
+  test('QT-07: điều người đang Bận → RESPONDER_NOT_AVAILABLE', async () => {
+    const other = await openIncidentOfNewElder();
+    const res = await api('POST', `/incidents/${other}/missions`, { token: monA, body: { responderId: res1User.id } });
+    expect(res.body.error.code).toBe('RESPONDER_NOT_AVAILABLE');
+  });
+
+  test('FR-51: R01 thấy nhiệm vụ đang chạy kèm địa chỉ, ghi chú y tế; người khác không xem được', async () => {
+    const active = await api('GET', '/responder/missions?status=active', { token: res1 });
+    expect(active.body.data).toHaveLength(1);
+    expect(active.body.data[0]).toMatchObject({ id: missionId, elder: { fullName: 'Bà Mai', address: '7 Pasteur' }, incidentSource: 'MANUAL' });
+    expect((await api('GET', `/missions/${missionId}`, { token: res2 })).status).toBe(403);
+    expect((await api('GET', `/missions/${missionId}`, { token: monA })).status).toBe(200);
+  });
+
+  test('FR-50: còn nhiệm vụ → không sang Rảnh được', async () => {
+    const res = await api('PUT', '/responder/availability', { token: res1, body: { availability: 'AVAILABLE' } });
+    expect(res.body.error.code).toBe('RESPONDER_HAS_ACTIVE_MISSION');
+  });
+
+  test('FR-52: bỏ bước (ASSIGNED → COMPLETED) → MISSION_INVALID_TRANSITION kèm trạng thái hiện tại', async () => {
+    const res = await api('PUT', `/missions/${missionId}/status`, { token: res1, body: { status: 'COMPLETED' } });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatchObject({ code: 'MISSION_INVALID_TRANSITION', details: { current: 'ASSIGNED' } });
+  });
+
+  test('FR-52: Bắt đầu xử lý → Hoàn tất → sự cố CLOSED RESCUED, NV về Rảnh, R03 có lịch sử', async () => {
+    expect((await api('PUT', `/missions/${missionId}/status`, { token: res1, body: { status: 'HANDLING' } })).body.data.status).toBe('HANDLING');
+    const done = await api('PUT', `/missions/${missionId}/status`, { token: res1, body: { status: 'COMPLETED', note: 'Đã sơ cứu' } });
+    expect(done.body.data).toMatchObject({ status: 'COMPLETED', note: 'Đã sơ cứu' });
+    expect((await User.findById(res1User._id)).availability).toBe('AVAILABLE');
+    const inc = await api('GET', `/incidents/${incidentId}`, { token: monA });
+    expect(inc.body.data).toMatchObject({ status: 'CLOSED', result: 'RESCUED' });
+    expect(inc.body.data.timeline.map((t) => t.action)).toEqual(['CREATED', 'DISPATCHED', 'MISSION_STATUS', 'MISSION_STATUS', 'CLOSED']);
+    const history = await api('GET', '/responder/missions?status=history', { token: res1 });
+    expect(history.body.data).toMatchObject({ total: 1, items: [{ id: missionId, status: 'COMPLETED', elder: { fullName: 'Bà Mai' } }] });
+  });
+});
+
+// NCT mới (có gói, giao cho A) + sự cố A đã nhận — để thử lỗi không đụng sự cố chính
+let extraCount = 0;
+async function openIncidentOfNewElder() {
+  extraCount += 1;
+  const id = (await api('POST', '/elders', { token: fam, body: { fullName: 'Ông Phụ ' + 'ABCDEFGH'[extraCount], dob: '1946-01-01', address: 'HN' } })).body.data.id;
+  const elder = await Elder.findById(id);
+  await Elder.updateOne({ _id: id }, { assignedTo: (await User.findOne({ phone: '0912500002' }))._id });
+  const now = Date.now();
+  await Subscription.create({
+    elderId: id, packageId: new mongoose.Types.ObjectId(), purchasedBy: elder.familyId, tier: 'BASIC', durationDays: 30, amount: 99000,
+    status: 'ACTIVE', startDate: new Date(now - 3600e3), endDate: new Date(now + 30 * 86400e3), consent: { termsAt: new Date(), cameraAt: new Date() },
+  });
+  return (await api('POST', '/incidents', { token: monA, body: { elderId: id, note: 'Thử' } })).body.data.id;
+}
+
+test('#56 hủy nhiệm vụ: thiếu lý do → lỗi; hủy → CANCELLED, NV về Rảnh; NV hiện trường bấm tiếp → MISSION_INVALID_TRANSITION (CANCELLED)', async () => {
+  const incidentId = await openIncidentOfNewElder();
+  const mission = (await api('POST', `/incidents/${incidentId}/missions`, { token: monA, body: { responderId: res1User.id } })).body.data;
+  expect((await api('POST', `/missions/${mission.id}/cancel`, { token: monA, body: { reason: ' ' } })).body.error.details[0].field).toBe('reason');
+  expect((await api('POST', `/missions/${mission.id}/cancel`, { token: monB, body: { reason: 'x' } })).status).toBe(403);
+  const res = await api('POST', `/missions/${mission.id}/cancel`, { token: monA, body: { reason: 'Người thân đưa đi viện' } });
+  expect(res.body.data).toMatchObject({ status: 'CANCELLED', cancelledBy: 'MONITOR', cancelReason: 'Người thân đưa đi viện' });
+  expect((await User.findById(res1User._id)).availability).toBe('AVAILABLE');
+  const late = await api('PUT', `/missions/${mission.id}/status`, { token: res1, body: { status: 'HANDLING' } });
+  expect(late.body.error.details).toEqual({ current: 'CANCELLED' });
+  // Sau khi hủy, sự cố đóng được
+  expect((await api('POST', `/incidents/${incidentId}/close`, { token: monA, body: {} })).body.data.result).toBe('NO_ACTION');
+});
+
+test('QT-07: hai NV theo dõi điều cùng một người cùng lúc → chỉ 1 thành công', async () => {
+  const [i1, i2] = [await openIncidentOfNewElder(), await openIncidentOfNewElder()];
+  const results = await Promise.all([
+    api('POST', `/incidents/${i1}/missions`, { token: monA, body: { responderId: res1User.id } }),
+    api('POST', `/incidents/${i2}/missions`, { token: monA, body: { responderId: res1User.id } }),
+  ]);
+  expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+  expect(results.find((r) => r.status === 409).body.error.code).toBe('RESPONDER_NOT_AVAILABLE');
+});

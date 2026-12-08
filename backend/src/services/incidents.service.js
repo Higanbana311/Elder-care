@@ -1,7 +1,6 @@
 // Nghiệp vụ sự cố: FR-30 (tạo từ phát hiện), FR-43 (báo CMS), FR-44 (xử lý), FR-45 (danh sách / chi tiết).
 // api-spec #38, #39, #52, #53, #57, #58. raise() là CỬA DUY NHẤT tạo / gộp sự cố (LLD §4.2).
-// shortcut: chưa có nhiệm vụ cứu hộ (#54–#56) → missions luôn rỗng, đóng sự cố chưa kiểm INCIDENT_HAS_ACTIVE_MISSION;
-//           chưa có utils/push.js → chưa push INCIDENT_NEW / INCIDENT_CLOSED tới người thân, máy NCT. Thêm khi làm FR-50..55.
+// shortcut: chưa có utils/push.js → chưa push INCIDENT_NEW / INCIDENT_CLOSED tới người thân, máy NCT. Thêm khi làm FR-50..55.
 const mongoose = require('mongoose');
 const C = require('../config/constants');
 const Incident = require('../models/Incident.model');
@@ -17,6 +16,7 @@ const check = require('../utils/validators');
 const socket = require('../socket');
 const billingService = require('./billing.service');
 const medicalRecordsService = require('./medicalRecords.service');
+const missionsService = require('./missions.service');
 
 const OPEN = ['NEW', 'IN_PROGRESS'];
 
@@ -70,7 +70,7 @@ async function toIncident(user, incident, elder) {
     heartRateSeries: incident.heartRateSeries,
     externalCall: incident.externalCall || null,
     media: files.map((m) => ({ id: m.id, type: m.type, status: m.status, url: m.status === 'READY' ? media.signedUrl(m) : null })),
-    missions: [],
+    missions: await missionsService.listOfIncident(incident._id),
   };
   if (user.role === 'FAMILY') return out;
 
@@ -98,8 +98,10 @@ async function findForAction(user, incidentId) {
 
 // Đổi trạng thái bằng MỘT lệnh có điều kiện: hai NV bấm cùng lúc thì chỉ một người thành công.
 // fromStatus: trạng thái được phép đi; wrongStatusMessage: câu báo khi sự cố đang ở trạng thái khác.
-async function transition(user, incidentId, fromStatus, set, entry, wrongStatusMessage) {
+// closing = true: đóng sự cố → còn nhiệm vụ cứu hộ đang chạy thì chặn (QT-09)
+async function transition(user, incidentId, fromStatus, set, entry, wrongStatusMessage, closing = false) {
   await findForAction(user, incidentId);
+  if (closing && (await missionsService.runningOf(incidentId))) throw new AppError('INCIDENT_HAS_ACTIVE_MISSION');
   const updated = await Incident.findOneAndUpdate(
     { _id: incidentId, status: { $in: fromStatus }, handledBy: { $in: [null, user._id] } },
     { $set: { ...set, handledBy: user._id }, $push: { timeline: { ...entry, at: new Date(), actorId: user._id } } },
@@ -307,14 +309,14 @@ async function recordExternal(user, incidentId, { unit, vehicleInfo, note } = {}
   });
   const externalCall = { unit, vehicleInfo: vehicleInfo ? vehicleInfo.trim() : undefined, note: note ? note.trim() : undefined };
   const set = { status: 'CLOSED', result: 'EXTERNAL', closedAt: new Date(), externalCall };
-  return transition(user, incidentId, ['IN_PROGRESS'], set, { action: 'EXTERNAL_CALL', detail: unit }, 'Hãy bấm "Xử lý" trước');
+  return transition(user, incidentId, ['IN_PROGRESS'], set, { action: 'EXTERNAL_CALL', detail: unit }, 'Hãy bấm "Xử lý" trước', true);
 }
 
 // #58 POST /incidents/:id/close { note? } — "Đóng — không cần xử lý" (báo nhầm), từ NEW hoặc IN_PROGRESS
 async function close(user, incidentId, { note } = {}) {
   check.throwIfInvalid({ note: check.text(note) });
   const set = { status: 'CLOSED', result: 'NO_ACTION', closedAt: new Date() };
-  return transition(user, incidentId, OPEN, set, { action: 'CLOSED', detail: note ? note.trim() : undefined }, 'Sự cố đã đóng');
+  return transition(user, incidentId, OPEN, set, { action: 'CLOSED', detail: note ? note.trim() : undefined }, 'Sự cố đã đóng', true);
 }
 
 module.exports = { raise, saveEvidence, openOf, reassignOpen, handleDetection, list, get, createManual, start, recordExternal, close };

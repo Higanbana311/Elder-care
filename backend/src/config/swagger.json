@@ -28,6 +28,19 @@
         "security": []
       }
     },
+    "/api/v1/responders/available": {
+      "get": {
+        "tags": [
+          "Missions"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "tags": [
@@ -945,6 +958,39 @@
         }
       }
     },
+    "/api/v1/incidents/{id}/missions": {
+      "post": {
+        "tags": [
+          "Missions"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "responderId": "id-NV-hiện-trường"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/incidents/{id}/external-call": {
       "post": {
         "tags": [
@@ -1130,6 +1176,131 @@
             "application/json": {
               "example": {
                 "status": "ONLINE"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/responder/availability": {
+      "put": {
+        "tags": [
+          "Missions"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "availability": "AVAILABLE"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/responder/missions": {
+      "get": {
+        "tags": [
+          "Missions"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/missions/{id}": {
+      "get": {
+        "tags": [
+          "Missions"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/missions/{id}/status": {
+      "put": {
+        "tags": [
+          "Missions"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "status": "HANDLING"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/missions/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Missions"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "reason": "Người thân đã đưa đi viện"
               }
             }
           }

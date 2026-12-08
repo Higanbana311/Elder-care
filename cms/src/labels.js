@@ -4,6 +4,7 @@ export const STATUS_LABELS = { NEW: 'Mới', IN_PROGRESS: 'Đang xử lý', CLOS
 export const RESULT_LABELS = { NO_ACTION: 'Không cần xử lý', RESCUED: 'Đã cứu hộ', EXTERNAL: 'Gọi xe bên ngoài', FAMILY_HANDLED: 'Người thân tự xử lý' }
 export const FAMILY_LABELS = { NEED_HELP: 'Cần trung tâm hỗ trợ', SELF_HANDLE: 'Tự xử lý được' }
 export const UNIT_LABELS = { AMBULANCE_115: 'Cấp cứu 115', HOSPITAL: 'Bệnh viện', OTHER: 'Khác' }
+export const MISSION_LABELS = { ASSIGNED: 'Đã giao', HANDLING: 'Đang xử lý', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy' }
 export const TIER_LABELS = { BASIC: 'Basic', ADVANCED: 'Advanced' }
 
 // "08/12 10:05"
