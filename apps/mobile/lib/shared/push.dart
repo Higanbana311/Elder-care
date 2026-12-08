@@ -11,9 +11,9 @@ import 'package:flutter/material.dart';
 
 import '../elder_mode/e04_help_screen.dart';
 import '../family_mode/f06_elder_screen.dart';
+import '../family_mode/f19_incident_screen.dart';
 import '../responder_mode/r02_mission_screen.dart';
 import 'api_client.dart';
-import 'f20_notifications_screen.dart';
 import 'session.dart';
 
 const _apiKey = String.fromEnvironment('FIREBASE_API_KEY');
@@ -60,7 +60,6 @@ Future<void> registerPushToken() async {
 }
 
 // Chạm thông báo (hoặc một dòng ở F20) → mở màn theo FSD §2.5
-// shortcut: chưa có F19 (chi tiết sự cố cho người thân, FR-45/46) → các loại INCIDENT_* mở F20. Đổi sang F19 khi làm FR-46.
 void openFromPush(Map<String, dynamic> data) {
   final nav = navigatorKey.currentState;
   final id = data['id'] as String?;
@@ -78,7 +77,7 @@ void openFromPush(Map<String, dynamic> data) {
     case 'SOS_NO_PLAN' || 'SUBSCRIPTION_ACTIVE' || 'DEVICE_OFFLINE' || 'WEARABLE_LOW_BATTERY':
       nav.push(MaterialPageRoute(builder: (_) => ElderScreen(elderId: id)));
     case 'INCIDENT_NEW' || 'INCIDENT_DISPATCHED' || 'INCIDENT_CLOSED':
-      nav.push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+      nav.push(MaterialPageRoute(builder: (_) => IncidentScreen(incidentId: id)));
     // MISSION_CANCELLED: R01 là màn chính, tự hỏi lại — không cần mở gì
   }
 }

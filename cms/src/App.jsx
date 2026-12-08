@@ -10,6 +10,7 @@ import C03AccountPage from './pages/auth/C03AccountPage.jsx'
 import C04MonitorPage from './pages/monitor/C04MonitorPage.jsx'
 import C06AlertsPage from './pages/monitor/C06AlertsPage.jsx'
 import C07IncidentPage from './pages/monitor/C07IncidentPage.jsx'
+import C08HistoryPage from './pages/monitor/C08HistoryPage.jsx'
 import IncidentAlert from './pages/monitor/IncidentAlert.jsx'
 
 export default function App() {
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="/monitor" element={<C04MonitorPage />} />
           <Route path="/alerts" element={<C06AlertsPage />} />
           <Route path="/incidents/:id" element={<C07IncidentPage />} />
+          <Route path="/history" element={<C08HistoryPage />} />
           <Route path="/admin/users" element={<C09UsersPage />} />
           <Route path="/admin/assign" element={<C13AssignPage />} />
           <Route path="/account" element={<C03AccountPage />} />
@@ -41,11 +43,12 @@ function HomeRedirect() {
   return <Navigate to={me.role === 'ADMIN' ? '/admin/users' : '/monitor'} replace />
 }
 
-// Menu trái theo vai trò. TODO: thêm C05, C08 (NV theo dõi), C10–C12, C14 (Admin) khi làm các trang đó
+// Menu trái theo vai trò. TODO: thêm C05 (NV theo dõi), C10–C12, C14 (Admin) khi làm các trang đó
 const MENU = {
   MONITOR: [
     { key: '/monitor', label: 'Bảng theo dõi' },
     { key: '/alerts', label: 'Cảnh báo đang mở' },
+    { key: '/history', label: 'Lịch sử sự cố' },
     { key: '/account', label: 'Tài khoản' },
   ],
   ADMIN: [

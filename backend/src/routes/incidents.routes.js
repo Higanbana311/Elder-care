@@ -1,4 +1,4 @@
-// /api/v1/incidents — api-spec #38, #39, #52, #53, #55, #57, #58 (sự cố). Mọi API cần đăng nhập.
+// /api/v1/incidents — api-spec #38, #39, #52, #53, #55, #57, #58, #81 (sự cố). Mọi API cần đăng nhập.
 const express = require('express');
 const controller = require('../controllers/incidents.controller');
 const missions = require('../controllers/missions.controller');
@@ -44,6 +44,14 @@ router.post(
   // #swagger.tags = ['Incidents']
   /* #swagger.requestBody = { content: { 'application/json': { example: { note: 'Camera nhận nhầm, đã gọi xác nhận' } } } } */
   controller.close,
+);
+
+// #81 Người thân phản hồi: tự xử lý (đóng sự cố, hủy nhiệm vụ) / cần trung tâm hỗ trợ
+router.post(
+  '/:id/family-response',
+  // #swagger.tags = ['Incidents']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { response: 'NEED_HELP' } } } } */
+  controller.familyResponse,
 );
 
 module.exports = router;

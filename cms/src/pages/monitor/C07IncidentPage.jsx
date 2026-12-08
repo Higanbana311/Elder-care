@@ -22,6 +22,7 @@ const ACTION_LABELS = {
   MISSION_CANCELLED: 'Hủy nhiệm vụ',
   EXTERNAL_CALL: 'Gọi xe bên ngoài',
   CLOSED: 'Đóng sự cố',
+  FAMILY_RESPONSE: 'Người thân trả lời',
 }
 const DIALOG_TITLES = {
   close: 'Đóng — không cần xử lý',
@@ -103,6 +104,9 @@ export default function C07IncidentPage() {
       </Typography.Title>
       {open && !inc.familyResponse && (
         <Alert type="warning" showIcon style={{ marginBottom: 16 }} message="Người thân chưa trả lời — cân nhắc gọi điện cho người thân trước khi điều phối" />
+      )}
+      {open && inc.familyResponse === 'NEED_HELP' && (
+        <Alert type="error" showIcon style={{ marginBottom: 16 }} message={`Người thân cần hỗ trợ (trả lời lúc ${formatTime(inc.familyRespondedAt)})`} />
       )}
       {inc.result === 'FAMILY_HANDLED' && (
         <Alert type="info" showIcon style={{ marginBottom: 16 }} message={`Người thân đã tự xử lý lúc ${formatTime(inc.familyRespondedAt)}`} />
@@ -230,7 +234,7 @@ export default function C07IncidentPage() {
                   <>
                     <b>{ACTION_LABELS[t.action] ?? t.action}</b> · {formatTime(t.at)}
                     {t.actor && ` · ${t.actor.fullName}`}
-                    {t.detail && <div style={{ color: '#5B6570' }}>{SOURCE_LABELS[t.detail] ?? UNIT_LABELS[t.detail] ?? MISSION_LABELS[t.detail] ?? RESULT_LABELS[t.detail] ?? t.detail}</div>}
+                    {t.detail && <div style={{ color: '#5B6570' }}>{SOURCE_LABELS[t.detail] ?? UNIT_LABELS[t.detail] ?? MISSION_LABELS[t.detail] ?? RESULT_LABELS[t.detail] ?? FAMILY_LABELS[t.detail] ?? t.detail}</div>}
                   </>
                 ),
               }))}

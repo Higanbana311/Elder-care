@@ -52,8 +52,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       callApi('PUT', '/notifications/${n['id']}/read').ignore();
       setState(() => n['readAt'] = DateTime.now().toIso8601String());
     }
-    // Loại INCIDENT_* đang mở chính màn này (chưa có F19) → chỉ đánh dấu đã đọc
-    if (!(n['type'] as String).startsWith('INCIDENT_')) openFromPush({'type': n['type'], 'id': n['refId']});
+    openFromPush({'type': n['type'], 'id': n['refId']});
   }
 
   Future<void> readAll() async {

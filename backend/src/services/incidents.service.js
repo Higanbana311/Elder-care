@@ -1,5 +1,5 @@
-// Nghiệp vụ sự cố: FR-30 (tạo từ phát hiện), FR-43 (báo CMS), FR-44 (xử lý), FR-45 (danh sách / chi tiết).
-// api-spec #38, #39, #52, #53, #57, #58. raise() là CỬA DUY NHẤT tạo / gộp sự cố (LLD §4.2).
+// Nghiệp vụ sự cố: FR-30 (tạo từ phát hiện), FR-43 (báo CMS), FR-44 (xử lý), FR-45 (danh sách / chi tiết),
+// FR-46 (người thân phản hồi). api-spec #38, #39, #52, #53, #57, #58, #81. raise() là CỬA DUY NHẤT tạo / gộp sự cố (LLD §4.2).
 const mongoose = require('mongoose');
 const C = require('../config/constants');
 const Incident = require('../models/Incident.model');
@@ -7,8 +7,10 @@ const Media = require('../models/Media.model');
 const Camera = require('../models/Camera.model');
 const Elder = require('../models/Elder.model');
 const Profile = require('../models/Profile.model');
+const RescueMission = require('../models/RescueMission.model');
+const User = require('../models/User.model');
 const { AppError } = require('../utils/errors');
-const { INCIDENT_STATUS, INCIDENT_SOURCES, INCIDENT_RESULTS, EXTERNAL_UNITS } = require('../utils/enums');
+const { INCIDENT_STATUS, INCIDENT_SOURCES, INCIDENT_RESULTS, EXTERNAL_UNITS, FAMILY_RESPONSES } = require('../utils/enums');
 const { canAccessElder, canAccessIncident } = require('../utils/access');
 const media = require('../utils/media');
 const check = require('../utils/validators');
@@ -328,4 +330,53 @@ async function close(user, incidentId, { note } = {}) {
   return transition(user, incidentId, OPEN, set, { action: 'CLOSED', detail: note ? note.trim() : undefined }, 'Sự cố đã đóng', true);
 }
 
-module.exports = { notifyClosed, raise, saveEvidence, openOf, reassignOpen, handleDetection, list, get, createManual, start, recordExternal, close };
+// #81 POST /incidents/:id/family-response { response: NEED_HELP|SELF_HANDLE } — người thân trả lời (FR-46, QT-17, LLD §4.4)
+//   NEED_HELP  : lưu một lần; đã trả lời rồi → trả bản hiện tại (không lỗi). NV theo dõi thấy "Người thân cần hỗ trợ".
+//   SELF_HANDLE: một transaction đóng sự cố FAMILY_HANDLED + hủy nhiệm vụ đang chạy, NV hiện trường về Rảnh.
+async function familyRespond(user, incidentId, { response } = {}) {
+  if (user.role !== 'FAMILY') throw new AppError('FORBIDDEN');
+  check.throwIfInvalid({ response: response ? check.oneOf(response, FAMILY_RESPONSES) : 'Vui lòng chọn phản hồi' });
+  const { incident, elder } = await canAccessIncident(user, incidentId);
+  if (incident.status === 'CLOSED') throw new AppError('INCIDENT_CLOSED');
+  const now = new Date();
+  const entry = { $push: { timeline: { at: now, actorId: user._id, action: 'FAMILY_RESPONSE', detail: response } } };
+
+  if (response === 'NEED_HELP') {
+    const updated = await Incident.findOneAndUpdate(
+      { _id: incident._id, status: { $ne: 'CLOSED' }, familyResponse: null },
+      { $set: { familyResponse: response, familyRespondedAt: now }, ...entry },
+      { new: true },
+    );
+    if (!updated) {
+      const current = await Incident.findById(incident._id);
+      if (current.status === 'CLOSED') throw new AppError('INCIDENT_CLOSED');
+      return toIncident(user, current, elder); // đã trả lời rồi
+    }
+    socket.emitIncidentUpdated(updated);
+    return toIncident(user, updated, elder);
+  }
+
+  let updated;
+  let mission;
+  await mongoose.connection.transaction(async (session) => {
+    updated = await Incident.findOneAndUpdate(
+      { _id: incident._id, status: { $ne: 'CLOSED' } },
+      { $set: { status: 'CLOSED', result: 'FAMILY_HANDLED', familyResponse: response, familyRespondedAt: now, closedAt: now }, ...entry },
+      { new: true, session },
+    );
+    if (!updated) return;
+    mission = await RescueMission.findOneAndUpdate(
+      { incidentId: incident._id, status: { $in: ['ASSIGNED', 'HANDLING'] } },
+      { status: 'CANCELLED', cancelledAt: now, cancelledBy: 'FAMILY', cancelReason: 'Người thân tự xử lý' },
+      { new: true, session },
+    );
+    if (mission) await User.updateOne({ _id: mission.responderId }, { availability: 'AVAILABLE' }, { session });
+  });
+  if (!updated) throw new AppError('INCIDENT_CLOSED');
+  socket.emitIncidentUpdated(updated);
+  if (mission) await notifications.notify([mission.responderId], 'MISSION_CANCELLED', mission._id);
+  await notifications.notifyDevice(updated.elderId, 'INCIDENT_CLOSED', updated._id);
+  return toIncident(user, updated, elder);
+}
+
+module.exports = { notifyClosed, raise, saveEvidence, openOf, reassignOpen, handleDetection, list, get, createManual, start, recordExternal, close, familyRespond };

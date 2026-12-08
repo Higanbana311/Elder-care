@@ -176,3 +176,48 @@ test('QT-07: hai NV theo dõi điều cùng một người cùng lúc → chỉ 
   expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
   expect(results.find((r) => r.status === 409).body.error.code).toBe('RESPONDER_NOT_AVAILABLE');
 });
+
+describe('FR-46 người thân phản hồi sự cố (#81)', () => {
+  test('NEED_HELP: lưu một lần, gửi lại trả bản hiện tại; sai giá trị / NV theo dõi gửi → lỗi', async () => {
+    const incidentId = await openIncidentOfNewElder();
+    expect((await api('POST', `/incidents/${incidentId}/family-response`, { token: fam, body: { response: 'X' } })).body.error.code).toBe('VALIDATION_ERROR');
+    expect((await api('POST', `/incidents/${incidentId}/family-response`, { token: monA, body: { response: 'NEED_HELP' } })).status).toBe(403);
+    const first = await api('POST', `/incidents/${incidentId}/family-response`, { token: fam, body: { response: 'NEED_HELP' } });
+    expect(first.body.data).toMatchObject({ familyResponse: 'NEED_HELP', status: 'IN_PROGRESS' });
+    const again = await api('POST', `/incidents/${incidentId}/family-response`, { token: fam, body: { response: 'NEED_HELP' } });
+    expect(again.body.data.familyRespondedAt).toBe(first.body.data.familyRespondedAt);
+    // C07 thấy dòng "Người thân trả lời" trong lịch sử thao tác
+    const forMonitor = (await api('GET', `/incidents/${incidentId}`, { token: monA })).body.data;
+    expect(forMonitor.timeline.filter((t) => t.action === 'FAMILY_RESPONSE')).toHaveLength(1);
+  });
+
+  test('SELF_HANDLE khi nhiệm vụ ASSIGNED → nhiệm vụ CANCELLED (FAMILY), NV hiện trường về Rảnh, sự cố CLOSED FAMILY_HANDLED; gửi lại → INCIDENT_CLOSED', async () => {
+    const res3 = await createUser('0912500006', 'RESPONDER', 'Hiện trường Ba', { availability: 'AVAILABLE' });
+    const incidentId = await openIncidentOfNewElder();
+    await api('POST', `/incidents/${incidentId}/family-response`, { token: fam, body: { response: 'NEED_HELP' } });
+    const mission = (await api('POST', `/incidents/${incidentId}/missions`, { token: monA, body: { responderId: res3.id } })).body.data;
+    expect((await User.findById(res3._id)).availability).toBe('BUSY');
+    const res = await api('POST', `/incidents/${incidentId}/family-response`, { token: fam, body: { response: 'SELF_HANDLE' } });
+    expect(res.body.data).toMatchObject({ status: 'CLOSED', result: 'FAMILY_HANDLED', familyResponse: 'SELF_HANDLE' });
+    expect(res.body.data.timeline).toBeUndefined(); // người thân không thấy lịch sử nội bộ
+    expect(res.body.data.missions[0]).toMatchObject({ id: mission.id, status: 'CANCELLED', cancelledBy: 'FAMILY', cancelReason: 'Người thân tự xử lý' });
+    expect((await User.findById(res3._id)).availability).toBe('AVAILABLE');
+    expect((await api('POST', `/incidents/${incidentId}/family-response`, { token: fam, body: { response: 'NEED_HELP' } })).body.error.code).toBe('INCIDENT_CLOSED');
+    // FR-45: lịch sử của người thân lọc theo kết quả
+    const history = (await api('GET', '/incidents?status=CLOSED&result=FAMILY_HANDLED', { token: fam })).body.data;
+    expect(history.items.map((i) => i.id)).toContain(incidentId);
+  });
+
+  test('SELF_HANDLE khi chưa ai nhận (NEW, không có nhiệm vụ) → đóng luôn', async () => {
+    const id = (await api('POST', '/elders', { token: fam, body: { fullName: 'Ông Tư', dob: '1940-01-01', address: '9 Hai Bà Trưng' } })).body.data.id;
+    const elder = await Elder.findById(id);
+    const now = Date.now();
+    await Subscription.create({
+      elderId: id, packageId: new mongoose.Types.ObjectId(), purchasedBy: elder.familyId, tier: 'BASIC', durationDays: 30, amount: 99000,
+      status: 'ACTIVE', startDate: new Date(now - 3600e3), endDate: new Date(now + 30 * 86400e3), consent: { termsAt: new Date(), cameraAt: new Date() },
+    });
+    const incident = await Incident.create({ elderId: id, source: 'SOS', sources: [{ source: 'SOS', at: new Date() }] });
+    const res = await api('POST', `/incidents/${incident.id}/family-response`, { token: fam, body: { response: 'SELF_HANDLE' } });
+    expect(res.body.data).toMatchObject({ status: 'CLOSED', result: 'FAMILY_HANDLED', missions: [] });
+  });
+});

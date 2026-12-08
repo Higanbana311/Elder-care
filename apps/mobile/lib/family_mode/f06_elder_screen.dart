@@ -1,6 +1,7 @@
-// SCR-F06 — Trang NCT (FR-10, FR-12). API #12 GET /elders/:id · #17 DELETE /elders/:id/device
-// Có: thông tin NCT + nút Sửa (F05), thẻ Máy NCT (gắn → F07, gỡ máy), mục Hồ sơ y tế (F08), Camera (F10), Gói dịch vụ (F15).
-// TODO(FR-14, 42, 45): thẻ sự cố đang mở và các mục còn lại của lưới (vòng tay, nhịp tim, lịch sử).
+// SCR-F06 — Trang NCT (FR-10, FR-12, FR-45). API #12 GET /elders/:id · #17 DELETE /elders/:id/device
+// Có: thông tin NCT + nút Sửa (F05), thẻ Sự cố đang mở (F19), thẻ Máy NCT (gắn → F07, gỡ máy), mục Hồ sơ y tế (F08),
+// Camera (F10), Gói dịch vụ (F15), Lịch sử sự cố (F18).
+// TODO(FR-14, 42): mục Vòng tay, Nhịp tim của lưới.
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
@@ -10,6 +11,8 @@ import 'f07_pair_code_screen.dart';
 import 'f08_medical_records_screen.dart';
 import 'f10_cameras_screen.dart';
 import 'f15_packages_screen.dart';
+import 'f18_incident_history_screen.dart';
+import 'f19_incident_screen.dart';
 
 class ElderScreen extends StatefulWidget {
   const ElderScreen({super.key, required this.elderId});
@@ -99,6 +102,7 @@ class _ElderScreenState extends State<ElderScreen> {
     final device = e['device'];
     final cameras = e['cameras'] as List;
     final offline = cameras.where((c) => c['state'] == 'OFFLINE').length;
+    final incident = e['openIncident'];
     return Scaffold(
       appBar: AppBar(
         title: Text(e['fullName']),
@@ -121,6 +125,23 @@ class _ElderScreenState extends State<ElderScreen> {
             const SizedBox(height: 8),
             Align(alignment: Alignment.centerLeft, child: planChip(e['plan'])),
             const SizedBox(height: 16),
+
+            // 2. Thẻ Sự cố đang mở → F19
+            if (incident != null)
+              Card(
+                color: const Color(0xFFFDECEA),
+                child: ListTile(
+                  leading: const Icon(Icons.warning_amber, color: danger),
+                  title: const Text('Sự cố đang mở', style: TextStyle(color: danger, fontWeight: FontWeight.bold)),
+                  subtitle: Text(
+                    '${sourceLabels[incident['source']] ?? incident['source']} · ${formatDateTime(incident['createdAt'])}\n'
+                    '${incident['status'] == 'NEW' ? 'Đang chờ trung tâm' : 'Trung tâm đang xử lý'}',
+                  ),
+                  isThreeLine: true,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => open(IncidentScreen(incidentId: incident['id'])),
+                ),
+              ),
 
             // 3. Thẻ Máy NCT
             Card(
@@ -159,7 +180,7 @@ class _ElderScreenState extends State<ElderScreen> {
             ),
             const SizedBox(height: 8),
 
-            // 4. Lưới mục — mới có Hồ sơ y tế, Camera, Gói dịch vụ
+            // 4. Lưới mục — chưa có Vòng tay, Nhịp tim
             Card(
               child: ListTile(
                 leading: const Icon(Icons.medical_information_outlined),
@@ -187,6 +208,14 @@ class _ElderScreenState extends State<ElderScreen> {
                 title: const Text('Gói dịch vụ'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => open(PackagesScreen(elderId: widget.elderId, elderName: e['fullName'])),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.history),
+                title: const Text('Lịch sử sự cố'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => open(IncidentHistoryScreen(elderId: widget.elderId)),
               ),
             ),
           ],

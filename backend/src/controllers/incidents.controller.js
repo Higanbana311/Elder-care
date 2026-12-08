@@ -1,4 +1,4 @@
-// Controller sự cố: kiểm đăng nhập → gọi service → trả { data }. api-spec #38, #39, #52, #53, #57, #58.
+// Controller sự cố: kiểm đăng nhập → gọi service → trả { data }. api-spec #38, #39, #52, #53, #57, #58, #81.
 const authService = require('../services/auth.service');
 const incidentsService = require('../services/incidents.service');
 
@@ -32,4 +32,9 @@ async function close(req, res) {
   res.json({ data: await incidentsService.close(user, req.params.id, req.body) });
 }
 
-module.exports = { list, get, create, start, externalCall, close };
+async function familyResponse(req, res) {
+  const { user } = await authService.checkLogin(req);
+  res.json({ data: await incidentsService.familyRespond(user, req.params.id, req.body) });
+}
+
+module.exports = { list, get, create, start, externalCall, close, familyResponse };

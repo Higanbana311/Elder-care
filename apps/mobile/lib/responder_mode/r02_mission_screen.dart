@@ -11,13 +11,6 @@ import '../shared/push.dart';
 import '../shared/theme.dart';
 import 'r01_responder_home.dart';
 
-const sourceLabels = {
-  'CAMERA': 'Camera phát hiện ngã',
-  'HEART_RATE': 'Nhịp tim bất thường',
-  'SOS': 'Bấm SOS',
-  'WEARABLE_FALL': 'Vòng tay phát hiện ngã',
-  'MANUAL': 'Trung tâm tạo',
-};
 const medicalLabels = {'ALLERGY': 'Dị ứng', 'CHRONIC': 'Bệnh nền'};
 
 class MissionScreen extends StatefulWidget {
