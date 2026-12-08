@@ -1,17 +1,17 @@
-// SCR-C05 — Chi tiết NCT (FR-40, FR-42, FR-11, FR-44) — NV theo dõi
+// SCR-C05 — Chi tiết NCT (FR-40, FR-41, FR-42, FR-11, FR-44) — NV theo dõi
 // API: #12 GET /elders/:id (kèm người thân) · #18 GET /elders/:id/medical-records · #29 / #30 nhịp tim (Advanced)
 // · #38 GET /incidents?elderId= (sự cố gần đây) · #52 POST /incidents (Tạo sự cố — BP: Real emergency? → Create incident).
 // Nhịp tim mới nhất hỏi lại mỗi CFG-04 (10 giây); cả trang tải lại khi có incident.* / elder.updated của NCT này.
-// shortcut: lưới camera chỉ hiện trạng thái, chưa có nút "Xem trực tiếp" — thêm khi làm FR-41 (#26).
+// Camera: danh sách + "Xem trực tiếp" (FR-41, CameraLive.jsx).
 import { App, Button, Card, Col, Descriptions, Empty, Form, Input, List, Modal, Row, Segmented, Space, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { callApi } from '../../api.js'
 import { RESULT_LABELS, SOURCE_LABELS, STATUS_LABELS, TIER_LABELS, formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
+import CameraLive from './CameraLive.jsx'
 
 const MEDICAL_LABELS = { CHRONIC: 'Bệnh nền', HISTORY: 'Tiền sử bệnh', ALLERGY: 'Dị ứng', MEDICATION: 'Thuốc đang dùng', OTHER: 'Khác' }
-const CAMERA_STATE = { ONLINE: ['Hoạt động', 'green'], OFFLINE: ['Mất kết nối', 'red'], DISABLED: ['Tắt giám sát', 'default'] }
 const BAND_STATE = { ONLINE: 'Hoạt động', OFFLINE: 'Mất kết nối', NEVER: 'Chưa kết nối' }
 const PRIMARY = '#0B6E79'
 const DANGER = '#B3261E'
@@ -237,17 +237,7 @@ export default function C05ElderPage() {
         {/* Cột phải: camera, nhịp tim, sự cố gần đây */}
         <Col xs={24} lg={15}>
           <Card title="Camera" style={{ marginBottom: 16 }}>
-            {elder.cameras.length === 0 ? (
-              <Typography.Text type="secondary">Chưa có camera</Typography.Text>
-            ) : (
-              <Space wrap>
-                {elder.cameras.map((c) => (
-                  <Tag key={c.id} color={CAMERA_STATE[c.state][1]}>
-                    {c.name} · {CAMERA_STATE[c.state][0]}
-                  </Tag>
-                ))}
-              </Space>
-            )}
+            <CameraLive elderId={id} />
           </Card>
           {advanced ? (
             <HeartRateCard elderId={id} />

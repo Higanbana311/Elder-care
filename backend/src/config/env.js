@@ -18,6 +18,10 @@ const env = {
   FIREBASE_SERVICE_ACCOUNT: process.env.FIREBASE_SERVICE_ACCOUNT || null,
   CLOUDINARY_URL: process.env.CLOUDINARY_URL || null, // chỉ cần khi có tải tệp (FR-11, FR-30)
 
+  // MediaMTX (FR-41): API điều khiển (khai đường RTSP cho từng camera) và máy chủ HLS. Thiếu thì không xem trực tiếp được.
+  MEDIAMTX_API: process.env.MEDIAMTX_API || null, // vd http://localhost:9997
+  MEDIAMTX_HLS: process.env.MEDIAMTX_HLS || null, // vd http://localhost:8888
+
   // Địa chỉ backend nhìn từ Internet (Tailscale Funnel) — cổng thanh toán gọi IPN / trả người dùng về đây
   PUBLIC_URL: process.env.PUBLIC_URL || 'http://localhost:3000',
   // Cổng thanh toán sandbox (FR-21). Thiếu khóa thì đăng ký gói qua cổng đó báo PAYMENT_GATEWAY_ERROR.

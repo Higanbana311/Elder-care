@@ -10,6 +10,7 @@ import { useParams } from 'react-router'
 import { callApi } from '../../api.js'
 import { FAMILY_LABELS, MISSION_LABELS, RESULT_LABELS, SOURCE_LABELS, STATUS_LABELS, UNIT_LABELS, formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
+import CameraLive from './CameraLive.jsx'
 
 const MEDICAL_LABELS = { CHRONIC: 'Bệnh nền', HISTORY: 'Tiền sử bệnh', ALLERGY: 'Dị ứng', MEDICATION: 'Thuốc đang dùng', OTHER: 'Khác' }
 const ACTION_LABELS = {
@@ -140,8 +141,11 @@ export default function C07IncidentPage() {
           </Card>
         </Col>
 
-        {/* Giữa — Bằng chứng */}
+        {/* Giữa — Camera trực tiếp (FR-41) + Bằng chứng */}
         <Col xs={24} lg={8}>
+          <Card title="Camera" style={{ marginBottom: 16 }}>
+            <CameraLive elderId={inc.elder.id} />
+          </Card>
           <Card title="Bằng chứng" style={{ marginBottom: 16 }}>
             <p>
               {inc.sources.map((s) => SOURCE_LABELS[s]).join(', ')} · {formatTime(inc.createdAt)}

@@ -1,7 +1,11 @@
-// Nghiệp vụ camera: FR-13 (người thân thêm / sửa / xóa; NV theo dõi được giao chỉ xem). api-spec #22–#25.
-// Địa chỉ RTSP có tài khoản camera nên mã hóa AES khi lưu và không bao giờ trả ra API.
-// shortcut: chưa khai / gỡ đường xem trực tiếp trên MediaMTX (utils/mediamtx.js) — thêm khi làm FR-41 (#26).
+// Nghiệp vụ camera: FR-13 (người thân thêm / sửa / xóa; NV theo dõi được giao chỉ xem), FR-41 xem trực tiếp.
+// api-spec #22–#26, #80. Địa chỉ RTSP có tài khoản camera nên mã hóa AES khi lưu và không bao giờ trả ra API.
+// Xem trực tiếp: mỗi camera bật giám sát là một đường "cam_<id>" trên MediaMTX (khai khi thêm / sửa / xóa và lúc khởi động);
+// #26 cấp token xem 5 phút; MediaMTX hỏi #80 mỗi lần có người đọc luồng.
 const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
+const env = require('../config/env');
+const mediamtx = require('../utils/mediamtx');
 const C = require('../config/constants');
 const Camera = require('../models/Camera.model');
 const Elder = require('../models/Elder.model');
@@ -80,6 +84,7 @@ async function create(user, elderId, body) {
   if ((await Camera.countDocuments({ elderId: elder._id })) >= C.MAX_CAMERAS) throw new AppError('CAMERA_LIMIT');
   const data = await readInput(body, elder._id);
   const cam = await Camera.create({ ...data, elderId: elder._id });
+  await syncPath(cam);
   return toCamera(cam);
 }
 
@@ -89,6 +94,7 @@ async function update(user, cameraId, body) {
   const cam = await findCamera(user, cameraId);
   cam.set(await readInput(body, cam.elderId, { cameraId: cam._id, keepRtsp: true }));
   await cam.save();
+  await syncPath(cam);
   return toCamera(cam);
 }
 
@@ -97,6 +103,7 @@ async function remove(user, cameraId) {
   requireFamily(user);
   const cam = await findCamera(user, cameraId);
   await cam.deleteOne();
+  await mediamtx.removePath(cam.id);
 }
 
 // Thẻ camera trong trang NCT (Elder.cameras ở api-spec §1.5)
@@ -107,7 +114,50 @@ async function briefOfElder(elderId) {
 
 // QT-12: xóa hồ sơ NCT thì xóa luôn camera (gọi từ elders.service)
 async function removeAllOfElder(elderId) {
+  const cams = await Camera.find({ elderId });
   await Camera.deleteMany({ elderId });
+  for (const c of cams) await mediamtx.removePath(c.id);
+}
+
+// ---------- Xem trực tiếp (FR-41) ----------
+
+// Camera bật giám sát → khai đường trên MediaMTX; tắt → gỡ (không ai xem được camera đã tắt)
+function syncPath(cam) {
+  return cam.enabled ? mediamtx.setPath(cam.id, decrypt(cam.rtspUrl)) : mediamtx.removePath(cam.id);
+}
+
+// Lúc khởi động backend: khai lại mọi camera (MediaMTX không lưu cấu hình qua API khi khởi động lại)
+async function syncLivePaths() {
+  if (!env.MEDIAMTX_API) return;
+  for (const cam of await Camera.find()) await syncPath(cam);
+}
+
+// #26 POST /cameras/:id/live → { hlsUrl, token, expiresAt } (LLD §4.7, CFG-11).
+// Người thân của NCT hoặc NV theo dõi được giao (canAccessElder chặn Admin — QT-02). Camera phải bật và ONLINE.
+// Trình phát gửi token ở header "Authorization: Bearer" cho mọi yêu cầu HLS (URL đoạn video không mang theo ?token).
+async function startLive(user, cameraId) {
+  const cam = await findCamera(user, cameraId);
+  if (!env.MEDIAMTX_HLS || !cam.enabled || cam.status !== 'ONLINE') throw new AppError('LIVE_NOT_AVAILABLE');
+  const token = jwt.sign({ purpose: 'live', cam: cam.id }, env.JWT_SECRET, { expiresIn: C.LIVE_MINUTES * 60 });
+  return {
+    hlsUrl: `${env.PUBLIC_URL}/live/cam_${cam.id}/index.m3u8?token=${token}`,
+    token,
+    expiresAt: new Date(jwt.decode(token).exp * 1000),
+  };
+}
+
+// #80 POST /internal/live-auth — MediaMTX hỏi mỗi lần có người đọc luồng (body: action, path, token, query…).
+// Chỉ cho đọc (read) đúng đường của token còn hạn → { expireAt } để MediaMTX tự cắt phiên khi hết 5 phút; sai → null (401).
+function liveAuth({ action, path, token, query } = {}) {
+  if (action !== 'read') return null;
+  const t = token || new URLSearchParams(query || '').get('token');
+  try {
+    const p = jwt.verify(t || '', env.JWT_SECRET);
+    if (p.purpose !== 'live' || path !== 'cam_' + p.cam) return null;
+    return { expireAt: new Date(p.exp * 1000).toISOString() };
+  } catch {
+    return null;
+  }
 }
 
 // ---------- API nội bộ cho dịch vụ AI ----------
@@ -168,4 +218,4 @@ async function adminList(user, query = {}) {
   return { items, page, size, total };
 }
 
-module.exports = { list, create, update, remove, briefOfElder, removeAllOfElder, listForAi, setStatus, adminList };
+module.exports = { list, create, update, remove, briefOfElder, removeAllOfElder, syncLivePaths, startLive, liveAuth, listForAi, setStatus, adminList };

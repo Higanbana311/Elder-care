@@ -184,3 +184,46 @@ describe('FR-64 phân công NCT', () => {
     expect((await api('GET', '/admin/elders?assigned=false', { token: admin })).body.data.total).toBe(0);
   });
 });
+
+describe('FR-41 xem trực tiếp (#26, #80)', () => {
+  let camId;
+  const hook = (body) => api('POST', '/internal/live-auth', { body });
+
+  beforeAll(async () => {
+    camId = (await api('POST', `/elders/${elderId}/cameras`, { token: familyA, body: cam('Camera xem thử') })).body.data.id;
+  });
+
+  test('camera OFFLINE → LIVE_NOT_AVAILABLE; người thân khác → FORBIDDEN', async () => {
+    expect((await api('POST', `/cameras/${camId}/live`, { token: familyA })).body.error.code).toBe('LIVE_NOT_AVAILABLE');
+    expect((await api('POST', `/cameras/${camId}/live`, { token: familyB })).status).toBe(403);
+  });
+
+  test('camera ONLINE → token 5 phút; MediaMTX hỏi đúng đường → 200 + expireAt; sai đường / không phải read / không token → 401', async () => {
+    await Camera.updateOne({ _id: camId }, { status: 'ONLINE' });
+    const res = await api('POST', `/cameras/${camId}/live`, { token: monitorToken });
+    expect(res.status).toBe(201);
+    const { hlsUrl, token, expiresAt } = res.body.data;
+    expect(hlsUrl).toContain(`/live/cam_${camId}/index.m3u8?token=${token}`);
+    expect(new Date(expiresAt) - Date.now()).toBeGreaterThan(4 * 60e3);
+
+    const ok = await hook({ action: 'read', path: `cam_${camId}`, protocol: 'hls', token });
+    expect(ok.status).toBe(200);
+    expect(new Date(ok.body.expireAt).getTime()).toBe(new Date(expiresAt).getTime());
+    expect((await hook({ action: 'read', path: `cam_${camId}`, query: `token=${token}` })).status).toBe(200); // token trên URL
+    expect((await hook({ action: 'read', path: 'cam_khac', token })).status).toBe(401);
+    expect((await hook({ action: 'publish', path: `cam_${camId}`, token })).status).toBe(401);
+    expect((await hook({ action: 'read', path: `cam_${camId}` })).status).toBe(401);
+  });
+
+  test('AC: token xem đã hết hạn → MediaMTX bị từ chối', async () => {
+    const old = jwt.sign({ purpose: 'live', cam: camId, exp: Math.floor(Date.now() / 1000) - 10 }, process.env.JWT_SECRET);
+    expect((await hook({ action: 'read', path: `cam_${camId}`, token: old })).status).toBe(401);
+    const login = jwt.sign({ sub: camId, role: 'FAMILY', tv: 0, ch: 'APP' }, process.env.JWT_SECRET); // token đăng nhập không dùng xem được
+    expect((await hook({ action: 'read', path: `cam_${camId}`, token: login })).status).toBe(401);
+  });
+
+  test('tắt giám sát → LIVE_NOT_AVAILABLE', async () => {
+    await api('PUT', `/cameras/${camId}`, { token: familyA, body: { ...cam('Camera xem thử'), rtspUrl: '', enabled: false } });
+    expect((await api('POST', `/cameras/${camId}/live`, { token: familyA })).body.error.code).toBe('LIVE_NOT_AVAILABLE');
+  });
+});

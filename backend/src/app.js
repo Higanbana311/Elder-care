@@ -1,8 +1,10 @@
 // Tạo Express app: chống spam → routes → xử lý lỗi.
 // Tách khỏi server.js để test có thể dùng app mà không cần mở cổng.
+const { Readable } = require('stream');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const swaggerUi = require('swagger-ui-express');
+const env = require('./config/env');
 const { isDbConnected } = require('./config/db');
 const { AppError, ERRORS } = require('./utils/errors');
 
@@ -56,6 +58,23 @@ app.use('/api/v1/packages', require('./routes/packages.routes'));
 app.use('/api/v1/payments', require('./routes/payments.routes'));
 
 // Không route nào khớp → 404
+// Xem camera trực tiếp (FR-41): chuyển /live/* sang máy chủ HLS của MediaMTX để app / CMS chỉ cần một địa chỉ (cả khi dev
+// và qua Tailscale Funnel). Giữ nguyên ?token và header Authorization — MediaMTX tự kiểm qua #80.
+app.get('/live/*splat', async (req, res) => {
+  if (!env.MEDIAMTX_HLS) return res.status(503).end();
+  try {
+    const upstream = await fetch(env.MEDIAMTX_HLS + req.originalUrl.slice('/live'.length), {
+      headers: req.headers.authorization ? { authorization: req.headers.authorization } : {},
+    });
+    res.status(upstream.status);
+    for (const h of ['content-type', 'cache-control']) if (upstream.headers.get(h)) res.set(h, upstream.headers.get(h));
+    if (!upstream.body) return res.end();
+    Readable.fromWeb(upstream.body).pipe(res);
+  } catch {
+    res.status(502).end();
+  }
+});
+
 app.use((req, res, next) => next(new AppError('NOT_FOUND')));
 
 // Xử lý lỗi duy nhất: service throw AppError → envelope { error: { code, message, details } } (api-spec §1.3).

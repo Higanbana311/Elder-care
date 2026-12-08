@@ -1,4 +1,4 @@
-// /api/v1/internal — api-spec #77–#79. Chỉ dịch vụ AI gọi, kèm header X-Service-Token.
+// /api/v1/internal — api-spec #77–#80. #77–#79: dịch vụ AI (header X-Service-Token). #80: hook xác thực của MediaMTX.
 const express = require('express');
 const controller = require('../controllers/internal.controller');
 const { uploadDetection } = require('../utils/media');
@@ -25,6 +25,14 @@ router.put(
   // #swagger.security = [{ serviceToken: [] }]
   /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { status: 'ONLINE' } } } } */
   controller.setCameraStatus,
+);
+
+// #80 MediaMTX hỏi mỗi lần có người đọc luồng HLS → 200 { expireAt } / 401
+router.post(
+  '/live-auth',
+  // #swagger.tags = ['Internal']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { action: 'read', path: 'cam_<id>', protocol: 'hls', token: '<token từ #26>', query: '' } } } } */
+  controller.liveAuth,
 );
 
 module.exports = router;

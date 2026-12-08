@@ -25,6 +25,9 @@ module.exports = {
   // Máy NCT gọi API thì cập nhật lastSeenAt, nhưng chỉ khi bản cũ hơn chừng này giây (đỡ ghi DB — LLD §2.2)
   LAST_SEEN_WRITE_SECONDS: 30,
 
+  // CFG-11: một phiên xem camera trực tiếp tối đa 5 phút (FR-41)
+  LIVE_MINUTES: 5,
+
   // CFG-15: hạn URL có chữ ký để tải media (QT-16)
   MEDIA_URL_MINUTES: 60,
 

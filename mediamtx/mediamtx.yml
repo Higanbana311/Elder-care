@@ -1,0 +1,29 @@
+# MediaMTX cho xem camera trực tiếp (FR-41, HLD §4.6, LLD §2.4 / §4.7).
+# Camera không khai ở đây: backend khai từng đường "cam_<id>" qua API điều khiển (cổng 9997) khi thêm / sửa / xóa camera
+# và lúc backend khởi động. Người xem vào qua backend: <PUBLIC_URL>/live/cam_<id>/index.m3u8 → HLS cổng 8888.
+
+logLevel: info
+
+# API điều khiển: chỉ backend gọi, không mở ra Internet
+api: yes
+apiAddress: :9997
+
+# Mỗi lần có người đọc luồng, hỏi backend token xem còn hợp lệ không (#80). Backend trả { expireAt } → hết 5 phút tự cắt.
+authMethod: http
+authHTTPAddress: http://host.docker.internal:3000/api/v1/internal/live-auth
+authHTTPExclude:
+  - action: api
+  - action: metrics
+  - action: pprof
+
+# Chỉ cần HLS cho người xem; RTSP để nội bộ, tắt các giao thức khác
+hls: yes
+hlsAddress: :8888
+rtsp: yes
+rtspAddress: :8554
+rtmp: no
+webrtc: no
+srt: no
+moq: no
+
+paths: {}
