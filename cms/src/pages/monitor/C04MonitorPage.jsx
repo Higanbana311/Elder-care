@@ -1,7 +1,6 @@
 // SCR-C04 — Bảng theo dõi NCT (FR-40, FR-33) — NV theo dõi
 // API: #51 GET /monitor/elders · #52 POST /incidents (tạo sự cố). Tải lại khi có incident.* / elder.updated và mỗi 10 giây (CFG-04).
-// shortcut: chưa có C05 (chi tiết NCT) nên nút "Tạo sự cố" đặt ở từng dòng; nhịp tim / vòng tay hiện "—" vì chưa có
-//           FR-31, FR-14. Chuyển nút sang C05 khi làm FR-41, FR-42.
+// shortcut: chưa có C05 (chi tiết NCT) nên nút "Tạo sự cố" đặt ở từng dòng. Chuyển nút sang C05 khi làm FR-41, FR-42.
 import { App, Button, Form, Input, Modal, Table, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -74,7 +73,20 @@ export default function C04MonitorPage() {
       dataIndex: 'plan',
       render: (p) => (p ? `${TIER_LABELS[p.tier]} · còn ${p.daysLeft} ngày` : <Tag>Hết gói</Tag>),
     },
-    { title: 'Nhịp tim', render: () => '—' },
+    {
+      title: 'Nhịp tim',
+      dataIndex: 'latestHeartRate',
+      // SpO2 chỉ "tham khảo", không tô đỏ (D-56); nhịp tim ngoài ngưỡng CFG-02 tô đỏ
+      render: (hr) =>
+        hr ? (
+          <>
+            <Typography.Text type={hr.abnormal ? 'danger' : undefined} strong={hr.abnormal}>{hr.bpm}</Typography.Text>
+            {hr.spo2 && <Typography.Text type="secondary"> · SpO2 {hr.spo2}%</Typography.Text>}
+          </>
+        ) : (
+          '—'
+        ),
+    },
     {
       title: 'Camera',
       dataIndex: 'cameraStates',
@@ -85,7 +97,12 @@ export default function C04MonitorPage() {
         return <Typography.Text type={offline ? 'danger' : undefined}>{`${online}/${cams.length} hoạt động`}</Typography.Text>
       },
     },
-    { title: 'Vòng tay', render: () => '—' },
+    {
+      title: 'Vòng tay',
+      dataIndex: 'wearableState',
+      render: (s) =>
+        s === 'ONLINE' ? 'Hoạt động' : s === 'OFFLINE' ? <Typography.Text type="danger">Mất kết nối</Typography.Text> : s === 'NEVER' ? 'Chưa kết nối' : '—',
+    },
     {
       title: 'Máy NCT',
       dataIndex: 'deviceState',

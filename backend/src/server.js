@@ -3,6 +3,7 @@ const env = require('./config/env');
 const { connectDb } = require('./config/db');
 const app = require('./app');
 const socket = require('./socket');
+const deviceMonitor = require('./jobs/deviceMonitor');
 
 async function start() {
   try {
@@ -16,6 +17,7 @@ async function start() {
     console.log(`Backend chạy tại http://localhost:${env.PORT}`);
   });
   socket.init(server); // Socket.IO /cms dùng chung cổng với API
+  deviceMonitor.start(); // FR-33: báo mất kết nối vòng tay / máy NCT
 }
 
 start();

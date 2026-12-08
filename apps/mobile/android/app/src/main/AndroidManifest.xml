@@ -3,6 +3,17 @@
     <!-- SOS gửi kèm vị trí GPS (FR-32) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Vòng tay BLE (FR-14, FR-31): Android 12+ chỉ cần quét / kết nối, không dùng BLE để định vị -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+    <!-- Dịch vụ chạy nền giữ kết nối vòng tay khi tắt màn hình (LLD §2.7) + lấy GPS khi vòng báo SOS / ngã -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- usesCleartextTraffic: cho phép http://10.0.2.2:3000 khi dev. Bản demo đi qua HTTPS (Tailscale Funnel) thì bỏ được. -->
     <application
         android:label="ElderCare"
@@ -40,6 +51,11 @@
                 <data android:scheme="eldercare" android:host="payment-result"/>
             </intent-filter>
         </activity>
+        <!-- Dịch vụ nền của flutter_foreground_task (không đổi tên) -->
+        <service
+            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:foregroundServiceType="connectedDevice|location"
+            android:exported="false"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -1,4 +1,4 @@
-// /api/v1/device — api-spec #42–#45 (máy NCT). Trừ /pair, mọi API cần header X-Device-Key.
+// /api/v1/device — api-spec #42–#46 (máy NCT). Trừ /pair, mọi API cần header X-Device-Key.
 const express = require('express');
 const controller = require('../controllers/device.controller');
 
@@ -37,6 +37,15 @@ router.post(
   // #swagger.security = [{ deviceKey: [] }]
   /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { location: { lat: 10.7769, lng: 106.7009, accuracyM: 15, at: '2026-12-08T10:00:00Z' }, cause: 'SOS' } } } } */
   controller.sos,
+);
+
+// #46 Nhịp tim từ vòng tay (cần Advanced + vòng đã ghép); gửi bù tối đa 360 bản ghi / 1 giờ
+router.post(
+  '/heart-rate',
+  // #swagger.tags = ['Device']
+  // #swagger.security = [{ deviceKey: [] }]
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { readings: [{ bpm: 78, spo2: 97, worn: true, battery: 85, time: '2026-12-08T10:00:00Z' }] } } } } */
+  controller.heartRate,
 );
 
 module.exports = router;

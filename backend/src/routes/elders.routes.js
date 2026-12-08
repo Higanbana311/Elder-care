@@ -65,6 +65,19 @@ router.post(
   cameras.create,
 );
 
+// #27 Ghép vòng tay (cần Advanced) · #28 gỡ vòng tay (vòng về kho)
+router.post(
+  '/:id/wearable',
+  // #swagger.tags = ['Wearables']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { wearableCode: 'EC-0001' } } } } */
+  controller.pairWearable,
+);
+router.delete('/:id/wearable', /* #swagger.tags = ['Wearables'] */ controller.unpairWearable);
+
+// #29 Biểu đồ nhịp tim (?range=1h|24h|7d) · #30 nhịp tim mới nhất + trạng thái vòng (cần Advanced)
+router.get('/:id/heart-rate', /* #swagger.tags = ['Wearables'] */ controller.heartRateSeries);
+router.get('/:id/heart-rate/latest', /* #swagger.tags = ['Wearables'] */ controller.heartRateLatest);
+
 // #32 Gói hiện tại + lịch sử đăng ký gói của NCT
 router.get('/:id/subscriptions', /* #swagger.tags = ['Billing'] */ billing.listSubscriptions);
 

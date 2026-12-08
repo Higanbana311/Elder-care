@@ -41,6 +41,19 @@ module.exports = {
   DETECTION_IMAGE_MAX_BYTES: 2 * 1024 * 1024,
   DETECTION_CLIP_MAX_BYTES: 20 * 1024 * 1024,
 
+  // Nhịp tim (FR-31): CFG-02 ngưỡng thấp / cao, CFG-03 cửa sổ phát hiện, cần ≥ 6 bản ghi đang đeo trong cửa sổ (LLD §4.3)
+  HR_LOW: 45,
+  HR_HIGH: 130,
+  HR_WINDOW_MINUTES: 2,
+  HR_MIN_READINGS: 6,
+  // Mỗi lần gửi tối đa 360 bản ghi (1 giờ × CFG-04 10 s), bản ghi không cũ hơn 1 giờ (api-spec #46)
+  HR_MAX_READINGS: 360,
+  HR_MAX_AGE_MINUTES: 60,
+  // CFG-08: giữ dữ liệu nhịp tim 30 ngày (TTL)
+  HR_KEEP_DAYS: 30,
+  // CFG-06: pin vòng tay yếu
+  LOW_BATTERY_PERCENT: 20,
+
   // CFG-09: đơn thanh toán chờ IPN quá chừng này phút thì hiện là hết hạn (FR-21)
   PAYMENT_PENDING_MINUTES: 15,
 };

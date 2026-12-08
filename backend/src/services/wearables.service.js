@@ -1,12 +1,13 @@
-// Nghiệp vụ vòng tay. Hiện có phần Admin (FR-63: api-spec #69–#71).
-// shortcut: chưa có ghép / gỡ vòng của người thân (#27, #28) — thêm khi làm FR-14.
+// Nghiệp vụ vòng tay: người thân ghép / gỡ (FR-14: api-spec #27, #28), Admin quản lý kho (FR-63: #69–#71).
 const mongoose = require('mongoose');
 const C = require('../config/constants');
 const Wearable = require('../models/Wearable.model');
 const Elder = require('../models/Elder.model');
 const { AppError } = require('../utils/errors');
 const { WEARABLE_STATUS } = require('../utils/enums');
+const { canAccessElder } = require('../utils/access');
 const check = require('../utils/validators');
+const billingService = require('./billing.service');
 
 // action → { từ trạng thái, sang trạng thái } (LLD §5.2: IN_STOCK → ASSIGNED → IN_STOCK; mọi trạng thái → BROKEN)
 const ACTIONS = {
@@ -42,6 +43,52 @@ async function withElders(list) {
     return { ...toWearable(w), elder: id ? { id, fullName: name.get(id) || null } : null };
   });
 }
+
+// ---------- Dùng chung ----------
+
+// Vòng đang gán cho NCT (document) hoặc null
+function assignedOf(elderId) {
+  return Wearable.findOne({ elderId, status: 'ASSIGNED' });
+}
+
+// Gỡ vòng khỏi NCT, vòng về kho (người thân gỡ ở F13, NCT bị xóa — QT-12)
+function release(elderId) {
+  return Wearable.findOneAndUpdate({ elderId, status: 'ASSIGNED' }, { $set: { status: 'IN_STOCK' }, $unset: { elderId: 1 } });
+}
+
+// ---------- API người thân ----------
+
+// #27 POST /elders/:id/wearable { wearableCode } → 201 Wearable. Cần Advanced còn hiệu lực (FR-14).
+// Lấy vòng bằng một lệnh có điều kiện (IN_STOCK → ASSIGNED): hai người cùng ghép một vòng chỉ một người được.
+async function pair(user, elderId, { wearableCode } = {}) {
+  if (user.role !== 'FAMILY') throw new AppError('FORBIDDEN');
+  const elder = await canAccessElder(user, elderId);
+  check.throwIfInvalid({ wearableCode: typeof wearableCode === 'string' && wearableCode.trim() ? null : 'Vui lòng nhập mã vòng' });
+  const plan = await billingService.activePlan(elder._id);
+  if (!plan || plan.tier !== 'ADVANCED') throw new AppError('PLAN_REQUIRED');
+  if (await assignedOf(elder._id)) throw new AppError('WEARABLE_NOT_AVAILABLE'); // mỗi NCT 1 vòng
+  try {
+    const w = await Wearable.findOneAndUpdate(
+      { code: wearableCode.trim().toUpperCase(), status: 'IN_STOCK' },
+      { $set: { status: 'ASSIGNED', elderId: elder._id, offlineNotified: false }, $unset: { battery: 1, worn: 1, lastSeenAt: 1, lowBatteryNotifiedAt: 1 } },
+      { new: true },
+    );
+    if (!w) throw new AppError('WEARABLE_NOT_AVAILABLE');
+    return toWearable(w);
+  } catch (err) {
+    if (err.code === 11000) throw new AppError('WEARABLE_NOT_AVAILABLE'); // NCT vừa được ghép vòng khác cùng lúc
+    throw err;
+  }
+}
+
+// #28 DELETE /elders/:id/wearable → 204. Vòng về kho (trung tâm thu hồi vật lý ngoài hệ thống).
+async function unpair(user, elderId) {
+  if (user.role !== 'FAMILY') throw new AppError('FORBIDDEN');
+  const elder = await canAccessElder(user, elderId);
+  if (!(await release(elder._id))) throw new AppError('NOT_FOUND');
+}
+
+// ---------- API Admin ----------
 
 // #69 GET /admin/wearables?status=&q= [P] → Wearable + elder. q tìm theo mã vòng.
 async function adminList(user, query = {}) {
@@ -94,4 +141,4 @@ async function adminUpdate(user, wearableId, { action } = {}) {
   return (await withElders([updated]))[0];
 }
 
-module.exports = { toWearable, adminList, adminCreate, adminUpdate };
+module.exports = { toWearable, assignedOf, release, pair, unpair, adminList, adminCreate, adminUpdate };
