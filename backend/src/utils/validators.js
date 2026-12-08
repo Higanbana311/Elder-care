@@ -84,6 +84,21 @@ function medicalFile(f) {
   return ok ? null : 'Tệp phải là JPG, PNG hoặc PDF và không quá 5 MB';
 }
 
+// Tên camera: 2–50 ký tự (FR-13)
+function cameraName(v) {
+  return typeof v === 'string' && v.trim().length >= 2 && v.trim().length <= 50 ? null : 'Tên camera từ 2–50 ký tự';
+}
+
+// Vị trí phòng: bắt buộc, ≤ 50 ký tự (FR-13)
+function roomLocation(v) {
+  return typeof v === 'string' && v.trim() !== '' && v.trim().length <= 50 ? null : 'Vị trí phòng bắt buộc, tối đa 50 ký tự';
+}
+
+// V-RTSP: bắt đầu rtsp://, ≤ 300 ký tự
+function rtspUrl(v) {
+  return typeof v === 'string' && /^rtsp:\/\/\S+$/.test(v.trim()) && v.trim().length <= 300 ? null : 'Địa chỉ RTSP không hợp lệ';
+}
+
 // Giá trị phải nằm trong danh sách (enum). Không bắt buộc.
 function oneOf(v, list) {
   if (v === undefined || v === null) return null;
@@ -123,6 +138,9 @@ module.exports = {
   requiredText,
   pastDate,
   medicalFile,
+  cameraName,
+  roomLocation,
+  rtspUrl,
   oneOf,
   totpCode,
   fcmToken,

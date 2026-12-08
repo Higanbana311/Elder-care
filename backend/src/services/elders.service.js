@@ -9,6 +9,7 @@ const { sha256, randomToken } = require('../utils/crypto');
 const check = require('../utils/validators');
 const medicalRecordsService = require('./medicalRecords.service');
 const billingService = require('./billing.service');
+const camerasService = require('./cameras.service');
 
 // ---------- Hàm phụ ----------
 
@@ -38,9 +39,9 @@ function toSummary(elder, plan) {
   };
 }
 
-// Elder (api-spec §1.5) — trang F06
-// shortcut: wearable / cameras rỗng vì chưa có nhóm wearables / cameras.
-function toElder(elder, plan) {
+// Elder (api-spec §1.5) — trang F06. cameras = camerasService.briefOfElder(elder._id)
+// shortcut: wearable luôn null vì chưa có nhóm wearables.
+function toElder(elder, plan, cameras = []) {
   const d = elder.device;
   return {
     ...toSummary(elder, plan),
@@ -50,7 +51,7 @@ function toElder(elder, plan) {
     note: elder.note || null,
     device: d ? { pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt, state: deviceState(d.lastSeenAt) } : null,
     wearable: null,
-    cameras: [],
+    cameras,
   };
 }
 
@@ -96,7 +97,7 @@ async function create(user, body) {
 // #12 GET /elders/:id — người thân của NCT hoặc NV theo dõi được giao
 async function get(user, elderId) {
   const elder = await canAccessElder(user, elderId);
-  return toElder(elder, await billingService.activePlan(elder._id));
+  return toElder(elder, await billingService.activePlan(elder._id), await camerasService.briefOfElder(elder._id));
 }
 
 // #13 PUT /elders/:id
@@ -105,12 +106,12 @@ async function update(user, elderId, body) {
   const elder = await canAccessElder(user, elderId);
   elder.set(readElderInput(body));
   await elder.save();
-  return toElder(elder, await billingService.activePlan(elder._id));
+  return toElder(elder, await billingService.activePlan(elder._id), await camerasService.briefOfElder(elder._id));
 }
 
 // #14 DELETE /elders/:id — xóa mềm (QT-12): còn gói (đang chạy hoặc đã mua nối tiếp) thì chặn;
-// gỡ máy NCT, xóa hồ sơ y tế, hồ sơ chuyển DELETED.
-// shortcut: chưa chặn "sự cố mở" và chưa trả vòng tay / xóa camera — thêm khi làm nhóm incidents, wearables, cameras.
+// gỡ máy NCT, xóa camera và hồ sơ y tế, hồ sơ chuyển DELETED.
+// shortcut: chưa chặn "sự cố mở" và chưa trả vòng tay về kho — thêm khi làm nhóm incidents, wearables.
 async function remove(user, elderId) {
   requireFamily(user);
   const elder = await canAccessElder(user, elderId);
@@ -121,6 +122,7 @@ async function remove(user, elderId) {
   elder.pairCodeHash = undefined;
   elder.pairCodeExpiresAt = undefined;
   await elder.save();
+  await camerasService.removeAllOfElder(elder._id);
   await medicalRecordsService.removeAllOfElder(elder._id);
 }
 

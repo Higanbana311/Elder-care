@@ -32,6 +32,9 @@ module.exports = {
   MEDICAL_FILE_MAX_BYTES: 5 * 1024 * 1024,
   MEDICAL_FILE_TYPES: ['image/jpeg', 'image/png', 'application/pdf'],
 
+  // CFG-14: số camera tối đa của một NCT (FR-13)
+  MAX_CAMERAS: 4,
+
   // CFG-09: đơn thanh toán chờ IPN quá chừng này phút thì hiện là hết hạn (FR-21)
   PAYMENT_PENDING_MINUTES: 15,
 };
