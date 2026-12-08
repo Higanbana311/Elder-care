@@ -141,4 +141,31 @@ async function setStatus(cameraId, { status } = {}) {
   if (status === 'OFFLINE') await notifications.notify([elder.familyId], 'DEVICE_OFFLINE', elder._id);
 }
 
-module.exports = { list, create, update, remove, briefOfElder, removeAllOfElder, listForAi, setStatus };
+// #72 GET /admin/cameras?q=&state= [P] — Admin chỉ xem (FR-63, QT-02: không có luồng hình). q tìm theo tên NCT / tên camera.
+async function adminList(user, query = {}) {
+  if (user.role !== 'ADMIN') throw new AppError('FORBIDDEN');
+  const { q, state } = query;
+  check.throwIfInvalid({ state: check.oneOf(state || null, ['ONLINE', 'OFFLINE', 'DISABLED']) });
+  const { page, size, skip } = check.readPage(query);
+  const conds = [];
+  if (state === 'DISABLED') conds.push({ enabled: false });
+  else if (state) conds.push({ enabled: true, status: state });
+  if (q && q.trim()) {
+    const re = new RegExp(check.escapeRegex(q.trim()), 'i');
+    conds.push({ $or: [{ name: re }, { elderId: { $in: await Elder.find({ fullName: re }).distinct('_id') } }] });
+  }
+  const filter = conds.length ? { $and: conds } : {};
+  const [cams, total] = await Promise.all([Camera.find(filter).sort({ createdAt: -1 }).skip(skip).limit(size), Camera.countDocuments(filter)]);
+  const name = new Map((await Elder.find({ _id: { $in: cams.map((c) => c.elderId) } })).map((e) => [e.id, e.fullName]));
+  const items = cams.map((c) => ({
+    id: c.id,
+    name: c.name,
+    roomLocation: c.roomLocation,
+    state: cameraState(c),
+    lastSeenAt: c.lastSeenAt || null,
+    elder: { id: c.elderId.toString(), fullName: name.get(c.elderId.toString()) || null },
+  }));
+  return { items, page, size, total };
+}
+
+module.exports = { list, create, update, remove, briefOfElder, removeAllOfElder, listForAi, setStatus, adminList };

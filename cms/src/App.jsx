@@ -3,6 +3,10 @@ import { Layout, Menu } from 'antd'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { getMe } from './api.js'
 import C09UsersPage from './pages/admin/C09UsersPage.jsx'
+import C10StaffPage from './pages/admin/C10StaffPage.jsx'
+import C11PackagesPage from './pages/admin/C11PackagesPage.jsx'
+import C12DevicesPage from './pages/admin/C12DevicesPage.jsx'
+import C14StatsPage from './pages/admin/C14StatsPage.jsx'
 import C13AssignPage from './pages/admin/C13AssignPage.jsx'
 import C01LoginPage from './pages/auth/C01LoginPage.jsx'
 import C02TotpPage from './pages/auth/C02TotpPage.jsx'
@@ -29,7 +33,11 @@ export default function App() {
           <Route path="/incidents/:id" element={<C07IncidentPage />} />
           <Route path="/history" element={<C08HistoryPage />} />
           <Route path="/admin/users" element={<C09UsersPage />} />
+          <Route path="/admin/staff" element={<C10StaffPage />} />
+          <Route path="/admin/packages" element={<C11PackagesPage />} />
+          <Route path="/admin/devices" element={<C12DevicesPage />} />
           <Route path="/admin/assign" element={<C13AssignPage />} />
+          <Route path="/admin/stats" element={<C14StatsPage />} />
           <Route path="/account" element={<C03AccountPage />} />
         </Route>
       </Routes>
@@ -43,7 +51,7 @@ function HomeRedirect() {
   return <Navigate to={me.role === 'ADMIN' ? '/admin/users' : '/monitor'} replace />
 }
 
-// Menu trái theo vai trò. TODO: thêm C05 (NV theo dõi), C10–C12, C14 (Admin) khi làm các trang đó
+// Menu trái theo vai trò. TODO: thêm C05 (NV theo dõi) khi làm trang đó
 const MENU = {
   MONITOR: [
     { key: '/monitor', label: 'Bảng theo dõi' },
@@ -53,7 +61,11 @@ const MENU = {
   ],
   ADMIN: [
     { key: '/admin/users', label: 'Người dùng' },
+    { key: '/admin/staff', label: 'Nhân viên' },
+    { key: '/admin/packages', label: 'Gói dịch vụ' },
+    { key: '/admin/devices', label: 'Thiết bị' },
     { key: '/admin/assign', label: 'Phân công' },
+    { key: '/admin/stats', label: 'Báo cáo thống kê' },
     { key: '/account', label: 'Tài khoản' },
   ],
 }
