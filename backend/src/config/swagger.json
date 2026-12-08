@@ -212,6 +212,264 @@
           }
         }
       }
+    },
+    "/api/v1/elders/": {
+      "get": {
+        "tags": [
+          "Elders"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Elders"
+        ],
+        "description": "",
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "fullName": "Nguyễn Thị Hoa",
+                "dob": "1948-03-15",
+                "gender": "FEMALE",
+                "address": "12 Lê Lợi, Quận 1, TP.HCM",
+                "phone": "0912000009",
+                "note": "Hay quên, đi lại chậm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/elders/{id}": {
+      "get": {
+        "tags": [
+          "Elders"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Elders"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "fullName": "Nguyễn Thị Hoa",
+                "dob": "1948-03-15",
+                "gender": "FEMALE",
+                "address": "12 Lê Lợi, Quận 1, TP.HCM",
+                "phone": "0912000009",
+                "note": "Hay quên, đi lại chậm"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Elders"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/elders/{id}/pair-code": {
+      "post": {
+        "tags": [
+          "Elders"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        }
+      }
+    },
+    "/api/v1/elders/{id}/pair-status": {
+      "get": {
+        "tags": [
+          "Elders"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/elders/{id}/device": {
+      "delete": {
+        "tags": [
+          "Elders"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/device/pair": {
+      "post": {
+        "tags": [
+          "Device"
+        ],
+        "description": "",
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "code": "ma-trong-qr"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device/me": {
+      "get": {
+        "tags": [
+          "Device"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/device/push-token": {
+      "put": {
+        "tags": [
+          "Device"
+        ],
+        "description": "",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "fcmToken": "token-fcm-may-nct"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -219,6 +477,11 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "deviceKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Device-Key"
       }
     }
   },

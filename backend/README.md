@@ -50,6 +50,9 @@ Mở http://localhost:3000/api/docs (backend phải đang chạy).
 2. Chép `data.token` trong kết quả → bấm **Authorize** (góc trên) → dán vào → **Authorize** → **Close**.
 3. Gọi các API còn lại, ví dụ `GET /api/v1/me/`. Token tự được gửi kèm.
 
+Máy NCT (`/device/*`): gọi `POST /api/v1/device/pair` với `code` lấy từ `POST /api/v1/elders/{id}/pair-code` (đăng nhập người thân),
+chép `data.deviceKey` → **Authorize** → ô **deviceKey (X-Device-Key)**.
+
 Admin đăng nhập kênh CMS nhận `tempToken` (không phải `token`): dán `tempToken` vào Authorize để gọi `/auth/totp/setup`, `/auth/totp/verify`.
 
 Thêm route mới: khai báo body mẫu bằng chú thích `#swagger.requestBody` ngay trong file routes (xem `routes/auth.routes.js`),
@@ -88,6 +91,9 @@ Ví dụ đọc theo nhóm `auth` (đã làm xong, dùng làm mẫu):
   ```
 - Bắt đăng nhập: dòng đầu controller gọi `const { user } = await authService.checkLogin(req);` rồi truyền `user` cho service.
   Chỉ cho vài vai trò: service tự kiểm, ví dụ `if (user.role !== 'FAMILY') throw new AppError('FORBIDDEN');`.
+- API có `:id` của NCT: đầu service gọi `const elder = await canAccessElder(user, id);` (`utils/access.js`, QT-02) —
+  không có / đã xóa → `NOT_FOUND`, không phải NCT của mình → `FORBIDDEN`.
+- Máy NCT: dòng đầu controller gọi `const elder = await deviceService.checkDevice(req);` (header `X-Device-Key`).
 - Thêm một nhóm API mới (ví dụ `auth`):
   1. `models/User.model.js`
   2. `services/auth.service.js`

@@ -8,11 +8,13 @@ import 'session.dart';
 // Chạy trên máy thật: flutter run --dart-define=API_URL=http://<IP máy tính>:3000/api/v1
 const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:3000/api/v1');
 
-final dio = Dio(BaseOptions(
-  baseUrl: apiUrl,
-  connectTimeout: const Duration(seconds: 10),
-  receiveTimeout: const Duration(seconds: 15),
-));
+final dio = Dio(
+  BaseOptions(
+    baseUrl: apiUrl,
+    connectTimeout: const Duration(seconds: 10),
+    receiveTimeout: const Duration(seconds: 15),
+  ),
+);
 
 // Lỗi trả về từ backend
 class ApiError implements Exception {
@@ -41,9 +43,17 @@ Future<dynamic> callApi(String method, String path, [Object? body]) async {
   if (session.token != null) {
     headers['Authorization'] = 'Bearer ${session.token}';
   }
+  // Máy NCT xác thực bằng khóa thiết bị (api-spec §1.2, chỉ /device/*)
+  if (session.deviceKey != null && path.startsWith('/device/')) {
+    headers['X-Device-Key'] = session.deviceKey!;
+  }
 
   try {
-    final res = await dio.request(path, data: body, options: Options(method: method, headers: headers));
+    final res = await dio.request(
+      path,
+      data: body,
+      options: Options(method: method, headers: headers),
+    );
     if (res.data is Map) return res.data['data'];
     return null;
   } on DioException catch (e) {

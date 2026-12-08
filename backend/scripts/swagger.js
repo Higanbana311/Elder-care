@@ -12,7 +12,11 @@ const doc = {
   },
   servers: [{ url: 'http://localhost:3000' }],
   components: {
-    securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' } },
+    securitySchemes: {
+      bearerAuth: { type: 'http', scheme: 'bearer' },
+      // Máy NCT: dán deviceKey lấy ở data.deviceKey của POST /device/pair
+      deviceKey: { type: 'apiKey', in: 'header', name: 'X-Device-Key' },
+    },
   },
   security: [{ bearerAuth: [] }],
 };

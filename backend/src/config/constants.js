@@ -15,4 +15,13 @@ module.exports = {
 
   // Số push token tối đa giữ cho một tài khoản (LLD users.fcmTokens)
   MAX_FCM_TOKENS: 5,
+
+  // CFG-01: hạn mã QR gắn máy NCT (FR-12)
+  PAIR_CODE_MINUTES: 5,
+
+  // CFG-05: máy NCT / vòng tay không gửi gì quá bao lâu thì coi là mất kết nối (QT-10)
+  OFFLINE_AFTER_MINUTES: 2,
+
+  // Máy NCT gọi API thì cập nhật lastSeenAt, nhưng chỉ khi bản cũ hơn chừng này giây (đỡ ghi DB — LLD §2.2)
+  LAST_SEEN_WRITE_SECONDS: 30,
 };

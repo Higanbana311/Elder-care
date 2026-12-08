@@ -37,6 +37,40 @@ function dob(v) {
   return ok ? null : 'Ngày sinh không hợp lệ';
 }
 
+// V-DOB của NCT: bắt buộc, như dob() và tuổi 50–120
+function elderDob(v) {
+  if (!v || dob(v)) return 'Ngày sinh không hợp lệ';
+  const age = ageFromDob(new Date(v));
+  return age >= 50 && age <= 120 ? null : 'Người cao tuổi phải từ 50 đến 120 tuổi';
+}
+
+// Tuổi tính tới hôm nay (giờ Việt Nam). dob lưu lúc 00:00 UTC của ngày sinh.
+function ageFromDob(d) {
+  const today = new Date(Date.now() + 7 * 3600 * 1000); // đổi sang giờ VN rồi đọc phần UTC
+  let age = today.getUTCFullYear() - d.getUTCFullYear();
+  const beforeBirthday =
+    today.getUTCMonth() < d.getUTCMonth() || (today.getUTCMonth() === d.getUTCMonth() && today.getUTCDate() < d.getUTCDate());
+  return beforeBirthday ? age - 1 : age;
+}
+
+// Địa chỉ NCT: bắt buộc, ≤ 300 ký tự (dùng cho cứu hộ — FR-10)
+function address(v) {
+  const ok = typeof v === 'string' && v.trim() !== '' && v.trim().length <= 300;
+  return ok ? null : 'Địa chỉ bắt buộc, tối đa 300 ký tự';
+}
+
+// V-TEXT (không bắt buộc): ≤ 1000 ký tự
+function text(v) {
+  if (v === undefined || v === null) return null;
+  return typeof v === 'string' && v.trim().length <= 1000 ? null : 'Tối đa 1000 ký tự';
+}
+
+// Giá trị phải nằm trong danh sách (enum). Không bắt buộc.
+function oneOf(v, list) {
+  if (v === undefined || v === null) return null;
+  return list.includes(v) ? null : 'Giá trị không hợp lệ';
+}
+
 // V-TOTP: 6 chữ số
 function totpCode(v) {
   return typeof v === 'string' && /^\d{6}$/.test(v) ? null : 'Mã xác thực gồm 6 chữ số';
@@ -56,4 +90,19 @@ function throwIfInvalid(results) {
   if (details.length > 0) throw new AppError('VALIDATION_ERROR', { details });
 }
 
-module.exports = { normalizePhone, phone, newPassword, password, fullName, dob, totpCode, fcmToken, throwIfInvalid };
+module.exports = {
+  normalizePhone,
+  phone,
+  newPassword,
+  password,
+  fullName,
+  dob,
+  elderDob,
+  ageFromDob,
+  address,
+  text,
+  oneOf,
+  totpCode,
+  fcmToken,
+  throwIfInvalid,
+};

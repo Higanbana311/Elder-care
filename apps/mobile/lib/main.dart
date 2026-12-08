@@ -1,23 +1,21 @@
 // Điểm bắt đầu của app. Chọn màn mở đầu theo FSD §3.1:
+//   - Máy đã gắn làm máy NCT (có deviceKey) → E03
 //   - Chưa có token trên máy            → E01 (Gắn máy, có nút Đăng nhập)
 //   - Có token → hỏi backend GET /me     → FAMILY: F04 · RESPONDER: R01 · mật khẩu tạm: F03 đổi mật khẩu
 //   - Token hết hạn / bị thu hồi         → xóa token → E01
-// TODO(FR-12): máy đã gắn làm máy NCT (có deviceKey) → E03
 import 'package:flutter/material.dart';
 
 import 'elder_mode/e01_pair_screen.dart';
+import 'elder_mode/e03_elder_home.dart';
 import 'shared/api_client.dart';
 import 'shared/open_home.dart';
 import 'shared/session.dart';
 import 'shared/theme.dart';
 
 void main() {
-  runApp(MaterialApp(
-    title: 'ElderCare',
-    theme: appTheme,
-    debugShowCheckedModeBanner: false,
-    home: const StartScreen(),
-  ));
+  runApp(
+    MaterialApp(title: 'ElderCare', theme: appTheme, debugShowCheckedModeBanner: false, home: const StartScreen()),
+  );
 }
 
 class StartScreen extends StatefulWidget {
@@ -39,8 +37,12 @@ class _StartScreenState extends State<StartScreen> {
   Future<void> start() async {
     setState(() => error = null);
 
-    // Bước 1: đọc token đã lưu
+    // Bước 1: đọc token / khóa thiết bị đã lưu
     await session.load();
+    if (session.deviceKey != null) {
+      if (mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const ElderHome()));
+      return;
+    }
     if (session.token == null) {
       openPairScreen();
       return;
@@ -73,10 +75,13 @@ class _StartScreenState extends State<StartScreen> {
       body: Center(
         child: error == null
             ? const CircularProgressIndicator()
-            : Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(error!),
-                TextButton(onPressed: start, child: const Text('Thử lại')),
-              ]),
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(error!),
+                  TextButton(onPressed: start, child: const Text('Thử lại')),
+                ],
+              ),
       ),
     );
   }
