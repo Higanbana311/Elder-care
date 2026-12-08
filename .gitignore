@@ -15,3 +15,4 @@ node_modules/
 backend/secrets/
 *firebase-adminsdk*.json
 google-services.json
+apps/mobile/firebase.json

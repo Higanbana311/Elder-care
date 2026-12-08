@@ -25,6 +25,10 @@ Cần: **Node.js 24** và **Docker Desktop** (để chạy MongoDB).
 
    Mở `.env`, thay `JWT_SECRET` và `FIELD_ENC_KEY` bằng chuỗi ngẫu nhiên (lệnh tạo có ghi trong file).
 
+   **Push FCM (không bắt buộc):** đặt tệp khóa dịch vụ Firebase vào `backend/secrets/firebase-service-account.json`
+   (thư mục này không commit; xin chủ project hoặc tạo ở Firebase → Project settings → Service accounts) và ghi
+   `FIREBASE_SERVICE_ACCOUNT=secrets/firebase-service-account.json` trong `.env`. Bỏ trống thì không gửi push, thông báo vẫn lưu.
+
    **Dùng MongoDB Atlas của nhóm thay cho bước 1:** xin chuỗi kết nối (gửi riêng, không dán vào nhóm chat), dán vào `MONGO_URI`
    trong `.env`, nhớ có `/eldercare` trước dấu `?`. Nhờ chủ project Atlas thêm IP máy mình ở **Network Access**
    (xem IP tại https://api.ipify.org). `npm test` không đụng Atlas hay Mongo trên máy: test tự bật MongoDB tạm trong bộ nhớ.
