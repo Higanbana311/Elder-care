@@ -199,7 +199,7 @@ def M_R03(o):
 OPEN, RUN = "{ $in: OPEN }", "{ $in: RUN }"
 C_OPEN = "const OPEN = ['NEW', 'IN_PROGRESS'], RUN = ['ASSIGNED', 'HANDLING']\n"
 C_RUN = "const RUN = ['ASSIGNED', 'HANDLING']\n"
-DEV_AUTH = ("// requireDevice: X-Device-Key → NCT (null → DEVICE_KEY_INVALID)\n"
+DEV_AUTH = ("// deviceService.checkDevice: X-Device-Key → NCT (null → DEVICE_KEY_INVALID)\n"
             "db.elders.findOne({ 'device.keyHash': sha256(deviceKey), status: 'ACTIVE' },\n"
             "  { fullName: 1, familyId: 1, assignedTo: 1, device: 1 })\n")
 

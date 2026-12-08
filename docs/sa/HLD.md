@@ -250,8 +250,9 @@ now − CFG-05` và `offlineNotified=false` → push `DEVICE_OFFLINE` người t
 ## 7. Xuyên suốt (cross-cutting)
 
 ### 7.1 Xác thực & phân quyền
-- **Middleware** (`middlewares/auth.js`): `requireUser(...roles)` — kiểm JWT, `tokenVersion`, `status`, `mustChangePassword`;
-  `requireDevice` — kiểm `X-Device-Key` (băm SHA-256 so với `elders.device.keyHash`); `requireService` — `X-Service-Token`.
+- **Không dùng middleware riêng** — kiểm tra nằm trong service, dòng đầu controller gọi: `authService.checkLogin(req)` — kiểm JWT,
+  `tokenVersion`, `status`, `mustChangePassword`; vai trò do từng service kiểm (`FORBIDDEN`); `deviceService.checkDevice(req)` — kiểm
+  `X-Device-Key` (băm SHA-256 so với `elders.device.keyHash`); `authService.checkServiceToken(req)` — `X-Service-Token`.
 - **Quan hệ dữ liệu** (QT-02) kiểm trong **service** bằng 3 hàm dùng chung `utils/access.js`: `canAccessElder(user, elder)`,
   `canAccessIncident(user, incident)`, `canAccessMission(user, mission)` — sai → `FORBIDDEN`.
 - CMS và app dùng cùng `POST /auth/login`, phân biệt bằng `channel` (CMS chỉ nhận `ADMIN`/`MONITOR`; app chỉ `FAMILY`/`RESPONDER`).
@@ -263,7 +264,7 @@ now − CFG-05` và `offlineNotified=false` → push `DEVICE_OFFLINE` người t
 - TTL 30 ngày cho `heart_rate_readings`.
 
 ### 7.3 Log, giám sát, lỗi
-- Middleware lỗi duy nhất (`middlewares/error.js`) chuyển `AppError(code, httpStatus, message)` thành envelope lỗi (api-spec §1.3).
+- Hàm xử lý lỗi duy nhất (cuối `app.js`) chuyển `AppError(code, httpStatus, message)` thành envelope lỗi (api-spec §1.3).
 - Healthcheck `GET /health` (backend + Mongo) cho Docker.
 
 ### 7.4 Cấu hình

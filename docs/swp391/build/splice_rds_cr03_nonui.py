@@ -35,11 +35,11 @@ ROWS = [
     ("Xem trực tiếp", "MediaMTX RTSP → HLS + hook live-auth",
      "Backend khai path cam_<id> qua API điều khiển MediaMTX khi thêm / sửa / xóa camera và lúc khởi động (sourceOnDemand: chỉ kéo luồng khi có người xem). Mỗi lần mở luồng MediaMTX gọi POST /internal/live-auth → backend kiểm token phiên xem → 200 / 401."),
     ("Bảo mật", "Xác thực & phân quyền",
-     "Middleware requireUser (JWT + tokenVersion, trạng thái, bắt buộc đổi mật khẩu), requireDevice (khóa thiết bị máy NCT, lưu băm), requireService (token nội bộ, API /internal chỉ mở cổng 3001 trong mạng Docker); quan hệ dữ liệu kiểm bằng canAccessElder / canAccessIncident / canAccessMission → FORBIDDEN."),
+     "Hàm kiểm trong service, controller gọi ở dòng đầu: checkLogin (JWT + tokenVersion, trạng thái, bắt buộc đổi mật khẩu; vai trò do service kiểm), checkDevice (khóa thiết bị máy NCT, lưu băm), checkServiceToken (token nội bộ, API /internal chỉ mở cổng 3001 trong mạng Docker); quan hệ dữ liệu kiểm bằng canAccessElder / canAccessIncident / canAccessMission → FORBIDDEN."),
     ("Bảo mật", "Mã hóa & che dữ liệu nhạy cảm",
      "AES-256-GCM cho địa chỉ RTSP camera, nội dung hồ sơ y tế, TOTP secret; mật khẩu băm argon2id; log (pino) che SĐT, mật khẩu, RTSP, hồ sơ y tế; push không chứa dữ liệu cá nhân."),
     ("Vận hành", "Healthcheck & xử lý lỗi",
-     "GET /health (backend + MongoDB) cho Docker; container tự khởi động lại khi lỗi; một middleware lỗi chuyển AppError thành envelope lỗi chuẩn của API."),
+     "GET /health (backend + MongoDB) cho Docker; container tự khởi động lại khi lỗi; một hàm xử lý lỗi cuối app.js chuyển AppError thành envelope lỗi chuẩn của API."),
 ]
 
 

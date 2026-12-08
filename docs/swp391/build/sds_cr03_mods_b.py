@@ -21,9 +21,9 @@ BILLING_M = dict(
            "models/ServicePackage.model.js, models/Subscription.model.js, models/Payment.model.js."),
     classes=[
         C("BillingRoutes", "routes", "routes/billing.routes.js (#31–#33) + routes/payments.routes.js (#34–#37); #66–#68 khai ở admin.routes.js.",
-          fields=[("GET /packages", "#31 · requireUser('FAMILY') → listPackages."),
+          fields=[("GET /packages", "#31 · FAMILY → listPackages."),
                   ("GET /elders/:id/subscriptions", "#32 · FAMILY → listSubscriptions."),
-                  ("POST /elders/:id/subscriptions", "#33 · FAMILY · validate(acceptTerms, acceptCamera = true) → subscribe."),
+                  ("POST /elders/:id/subscriptions", "#33 · FAMILY → subscribe (service kiểm acceptTerms, acceptCamera = true)."),
                   ("GET /payments/:id", "#34 · FAMILY → getPayment (F17 hỏi mỗi 2 s ≤ 60 s)."),
                   ("GET /payments/vnpay/ipn", "#35 · GW (chữ ký trong tham số) → vnpayIpn."),
                   ("POST /payments/momo/ipn", "#36 · GW → momoIpn."),
@@ -160,9 +160,9 @@ INCIDENTS_M = dict(
            "models/Media.model.js."),
     classes=[
         C("IncidentsRoutes", "routes", "routes/incidents.routes.js.",
-          fields=[("GET /incidents · GET /incidents/:id", "#38, #39 · requireUser('FAMILY', 'MONITOR') → list, get."),
+          fields=[("GET /incidents · GET /incidents/:id", "#38, #39 · FAMILY, MONITOR → list, get."),
                   ("POST /incidents/:id/family-response", "#81 · FAMILY → familyRespond."),
-                  ("POST /incidents", "#52 · requireUser('MONITOR') · validate(note bắt buộc) → createManual."),
+                  ("POST /incidents", "#52 · MONITOR → createManual (service kiểm note bắt buộc)."),
                   ("POST /incidents/:id/start", "#53 · MONITOR → start."),
                   ("POST /incidents/:id/external-call", "#57 · MONITOR → recordExternal."),
                   ("POST /incidents/:id/close", "#58 · MONITOR → close.")]),
@@ -302,13 +302,13 @@ MISSIONS = dict(
            "File: routes/missions.routes.js, controllers/missions.controller.js, services/missions.service.js, models/RescueMission.model.js."),
     classes=[
         C("MissionsRoutes", "routes", "routes/missions.routes.js.",
-          fields=[("PUT /responder/availability", "#47 · requireUser('RESPONDER') → setAvailability."),
+          fields=[("PUT /responder/availability", "#47 · RESPONDER → setAvailability."),
                   ("GET /responder/missions", "#48 · RESPONDER → listForResponder (?status=active|history)."),
-                  ("GET /missions/:id", "#49 · requireUser('RESPONDER', 'MONITOR') → get."),
+                  ("GET /missions/:id", "#49 · RESPONDER, MONITOR → get."),
                   ("PUT /missions/:id/status", "#50 · RESPONDER → updateStatus."),
-                  ("GET /responders/available", "#54 · requireUser('MONITOR') → listAvailable."),
+                  ("GET /responders/available", "#54 · MONITOR → listAvailable."),
                   ("POST /incidents/:id/missions", "#55 · MONITOR → dispatch."),
-                  ("POST /missions/:id/cancel", "#56 · MONITOR · validate(reason 1–500) → cancel.")]),
+                  ("POST /missions/:id/cancel", "#56 · MONITOR → cancel (service kiểm reason 1–500).")]),
         C("MissionsController", "controller", "controllers/missions.controller.js.",
           methods=[("+ setAvailability(req, res): Promise<void>", "#47 → Me."),
                    ("+ listForResponder(req, res): Promise<void>", "#48 → active: MissionDetail[] (0–1) · history: Page<Mission>."),
@@ -416,7 +416,7 @@ NOTIFY_M = dict(
            "services/notifications.service.js, utils/push.js, socket/index.js, jobs/deviceMonitor.js, models/Notification.model.js."),
     classes=[
         C("NotificationsRoutes", "routes", "routes/notifications.routes.js (#40, #41).",
-          fields=[("GET /notifications", "#40 · requireUser('FAMILY', 'RESPONDER') → list (phân trang, kèm unreadCount)."),
+          fields=[("GET /notifications", "#40 · FAMILY, RESPONDER → list (phân trang, kèm unreadCount)."),
                   ("PUT /notifications/:id/read", "#41 · FAMILY, RESPONDER → markRead (id = all: đánh dấu tất cả).")]),
         C("NotificationsController", "controller", "controllers/notifications.controller.js.",
           methods=[("+ list(req, res): Promise<void>", "#40 → {items, page, size, total, unreadCount}."), ("+ markRead(req, res): Promise<void>", "#41 → 204.")]),
@@ -433,7 +433,7 @@ NOTIFY_M = dict(
                     "admin.messaging().sendEachForMulticast({tokens, notification: {title, body}, data: {type, id}, android: {priority: 'high'}}); "
                     "trả danh sách token lỗi registration-token-not-registered.")]),
         C("SocketHub", "socket", "socket/index.js — Socket.IO namespace /cms (api-spec §4); CMS chỉ nhận, không gửi sự kiện.",
-          methods=[("+ init(httpServer: Server): void", "io.of('/cms').use(kiểm token như requireUser('MONITOR', 'ADMIN')); khi kết nối join user:<id>, MONITOR thêm monitors."),
+          methods=[("+ init(httpServer: Server): void", "io.of('/cms').use(kiểm token giống authService.checkLogin + vai trò MONITOR / ADMIN); khi kết nối join user:<id>, MONITOR thêm monitors."),
                    ("+ emitIncidentNew(incident: Incident): void", "'incident.new' {incidentId, elderId} → handledBy ? user:<handledBy> : monitors."),
                    ("+ emitIncidentUpdated(incident: Incident, oldHandler?: string): void", "'incident.updated' như trên + phòng người xử lý cũ khi đổi phân công."),
                    ("+ emitElderUpdated(elder: Elder): void", "'elder.updated' {elderId} → assignedTo ? user:<assignedTo> : monitors.")]),
@@ -508,10 +508,10 @@ ADMIN = dict(
     intro=("Nhóm `admin` hiện thực các chức năng của Admin trên Web CMS: FR-60 Xem / khóa tài khoản người thân, FR-61 Quản lý tài "
            "khoản nhân sự (nhân viên theo dõi, nhân viên hiện trường, Admin — mật khẩu tạm 12 ký tự hiện một lần, QT-13), FR-62 Gói "
            "dịch vụ (gọi billing), FR-63 Kho vòng tay và danh sách camera (gọi wearables, cameras), FR-64 Phân công NCT cho nhân viên "
-           "theo dõi (QT-06, QT-14) và FR-65 Thống kê / xuất CSV. Admin không xem camera, nhịp tim, hồ sơ y tế (QT-02). Mọi route "
-           "requireUser('ADMIN'). File: routes/admin.routes.js, controllers/admin.controller.js, services/admin.service.js."),
+           "theo dõi (QT-06, QT-14) và FR-65 Thống kê / xuất CSV. Admin không xem camera, nhịp tim, hồ sơ y tế (QT-02). Mọi API "
+           "chỉ cho ADMIN (checkLogin + service kiểm vai trò). File: routes/admin.routes.js, controllers/admin.controller.js, services/admin.service.js."),
     classes=[
-        C("AdminRoutes", "routes", "routes/admin.routes.js (#59–#76), mọi route requireUser('ADMIN').",
+        C("AdminRoutes", "routes", "routes/admin.routes.js (#59–#76), mọi API chỉ cho ADMIN.",
           fields=[("GET · POST /admin/users · GET · PUT /admin/users/:id", "#59, #60, #65, #61 → listUsers, createUser, getUser, updateUser."),
                   ("POST /admin/users/:id/lock · unlock · reset-password", "#62–#64."),
                   ("GET · POST /admin/packages · PUT /admin/packages/:id", "#66–#68 → BillingService.admin*."),
@@ -622,9 +622,9 @@ INTERNAL = dict(
            "ai/detector.py, ai/backend_client.py."),
     classes=[
         C("InternalRoutes", "routes", "routes/internal.routes.js — gắn vào internalApp.listen(3001) trong server.js, không có tiền tố /api/v1.",
-          fields=[("GET /internal/cameras", "#77 · requireService → listCameras."),
-                  ("POST /internal/detections", "#78 · requireService · upload.detectionFiles → detections."),
-                  ("PUT /internal/cameras/:id/status", "#79 · requireService → setCameraStatus."),
+          fields=[("GET /internal/cameras", "#77 · SVC (authService.checkServiceToken) → listCameras."),
+                  ("POST /internal/detections", "#78 · SVC · fileUpload.fields([image, clip]) → detections."),
+                  ("PUT /internal/cameras/:id/status", "#79 · SVC → setCameraStatus."),
                   ("POST /internal/live-auth", "#80 · MediaMTX (mạng Docker) → liveAuth; trả 200 / 401 rỗng.")]),
         C("InternalController", "controller", "controllers/internal.controller.js.",
           methods=[("+ listCameras(req, res): Promise<void>", "#77 → [{id, elderId, rtspUrl}] = CamerasService.listForAi()."),

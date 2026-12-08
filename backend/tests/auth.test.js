@@ -1,4 +1,4 @@
-// Test API tài khoản (FR-01..05). Cần MongoDB đang chạy (xem README) — dùng database riêng eldercare_test.
+// Test API tài khoản (FR-01..05). MongoDB tạm do tests/global-setup.js bật.
 const mongoose = require('mongoose');
 const argon2 = require('argon2');
 const { authenticator } = require('otplib');

@@ -98,7 +98,7 @@ for k, codes in {1: "E01 E02 F01 F02 F03 F04 F05 F06 F07 F08 F09 C01 C02 C03 C09
 # Chức năng không UI: code | tên | feature | iteration | FR / NFR | nhóm service | mô tả (nguồn: HLD / LLD v2.1, RDS §2.4)
 SYS_TXT = """
 SYS-01|Hạ tầng triển khai (Docker Compose, Tailscale Funnel)|Nền tảng|1|NFR-08, NFR-19|deploy|Docker Compose 3 service (backend Express, ai, mediamtx) trên PC RTX 5060 Ti, CSDL trên MongoDB Atlas M0 (CR-04); Funnel map cổng 3000 và /live, cổng 3001 (/internal) chỉ trong mạng Docker; healthcheck /health, mongodump từ Atlas hằng ngày giữ 7 bản.
-SYS-02|Xác thực, phân quyền & mã hóa trường|Nền tảng|1|FR-02, FR-03, NFR-12, NFR-13|auth, utils/access|Middleware requireUser / requireDevice / requireService, JWT một token (app 30 ngày, CMS 12 giờ) thu hồi bằng tokenVersion; canAccessElder / Incident / Mission (QT-02); AES-256-GCM cho rtspUrl, hồ sơ y tế, totpSecret.
+SYS-02|Xác thực, phân quyền & mã hóa trường|Nền tảng|1|FR-02, FR-03, NFR-12, NFR-13|auth, utils/access|Kiểm trong service, controller gọi ở dòng đầu: authService.checkLogin / checkTotpToken / checkServiceToken, deviceService.checkDevice; vai trò do service kiểm (FORBIDDEN); JWT một token (app 30 ngày, CMS 12 giờ) thu hồi bằng tokenVersion; canAccessElder / Incident / Mission (QT-02); AES-256-GCM cho rtspUrl, hồ sơ y tế, totpSecret.
 SYS-03|Lưu media trên Cloudinary|Nền tảng|1|FR-11, FR-30, QT-16|utils/media|Tải tệp hồ sơ y tế và ảnh / clip sự cố chế độ authenticated, URL tải có chữ ký 1 giờ (CFG-15); tải nền 3 lần cho media sự cố.
 SYS-04|Thanh toán VNPay / MoMo & IPN|Gói & thanh toán|2|FR-21, FR-22, NFR-07|billing|Tạo đơn PENDING và payUrl; IPN kiểm chữ ký HMAC, số tiền; Payment PENDING → PAID có điều kiện trong transaction (idempotent), kích hoạt gói cộng dồn QT-04; activePlan() là định nghĩa gói còn hiệu lực duy nhất.
 SYS-05|Xem trực tiếp MediaMTX|Camera|2|FR-41|cameras, internal|Backend khai path cam_<id> qua Control API; token xem 5 phút; MediaMTX hỏi /internal/live-auth ở mỗi yêu cầu HLS.
@@ -285,8 +285,9 @@ REAL_ISSUES = [
      "v1.0 (RDS v2.0). Đã bị CR-03 thay thế (bản lưu ở docs/_archive/cr02/).",
      "Closed", "BA", 1, "Change Request, 3_Done", "Toàn hệ thống", datetime(2026, 12, 6, 12)),
     ("CR T-02: Backend Express 5 + JavaScript chia lớp thay NestJS 11 + TypeScript",
-     "Chủ dự án đổi ngày 05/12/2026 để nhóm tự giải thích code trước hội đồng (ADR-19): routes → middlewares → controllers → services → models, "
-     "Swagger tự sinh ở /api/docs. Rủi ro RT-18 (không kiểu tĩnh) giảm bằng utils/enums.js, Mongoose enum, express-validator.",
+     "Chủ dự án đổi ngày 05/12/2026 để nhóm tự giải thích code trước hội đồng (ADR-19): routes → controllers → services → models (07/12/2026 "
+     "chuyển kiểm token / dữ liệu / vai trò vào service), Swagger tự sinh ở /api/docs. Rủi ro RT-18 (không kiểu tĩnh) giảm bằng utils/enums.js, "
+     "Mongoose enum, utils/validators.js.",
      "Closed", "SA", 1, "Change Request, 3_Done", "SYS-01 Hạ tầng triển khai, SYS-02 Xác thực, phân quyền & mã hóa trường", datetime(2026, 12, 5, 17)),
     ("CR-03 (D-39..D-55): Đồng bộ phạm vi theo RDS Google Docs của nhóm",
      "12 actor (thêm Response Staff dùng app, Guest, Cloudinary, IP Camera, FCM); app Android 3 chế độ, CMS 2 vai trò; gói Basic / Advanced đều trả phí; "
@@ -306,6 +307,12 @@ REAL_ISSUES = [
      "pin NFR-06 đo lại.",
      "Closed", "BA", 1, "Change Request, 3_Done", "SYS-10 Firmware vòng tay ElderCare (nRF52840), SYS-11 Dịch vụ nền máy NCT & gửi nhịp tim, "
      "E03 Màn hình chính (SOS), F14 Nhịp tim, C04 Bảng theo dõi NCT", datetime(2026, 12, 7, 23, 30)),
+    ("Backend: kiểm token, dữ liệu, vai trò chuyển vào service (bỏ thư mục kiểm riêng)",
+     "Chủ dự án đổi ngày 07/12/2026 cho nhóm dễ đọc code: controller gọi authService.checkLogin(req) ở dòng đầu, service kiểm dữ liệu "
+     "bằng utils/validators.js (check.throwIfInvalid, thay thư viện kiểm dữ liệu) và vai trò, sai → throw AppError; rate limit và hàm xử lý "
+     "lỗi duy nhất ở app.js; luồng route → controller → service → model. Sửa HLD §7.1/§7.3, LLD §2, techstack, RDS V2.4, SDS (vẽ lại "
+     "package backend, class auth / device / records). 13/13 test qua.",
+     "Closed", "SA", 1, "Change Request, 3_Done", "SYS-02 Xác thực, phân quyền & mã hóa trường", datetime(2026, 12, 7, 23, 45)),
     ("Chốt 4 điểm treo của tài liệu v2.1",
      "IncidentSummary thêm startedAt, familyRespondedAt (F19); Subscription thêm payment {provider, status} (F15); C07 cho Đóng — không cần xử lý "
      "cả ở NEW (khớp FR-44); thêm CFG-16 SĐT hỗ trợ là hằng số trong app / CMS. Tài liệu lên v2.1.1.",
@@ -541,6 +548,16 @@ def build_ai(n_items, n_issues):
          "docs/ba/SRS.md\ndocs/ba/FSD.md\ndocs/swp391/build/patch_rds_sds_cr05_band.py\ndocs/swp391/build/build_final_release.py\nPROJECT_STATE.md (CR-05)",
          "1 FR, 1 UC, 3 quyết định, 1 CFG, 4 hình vẽ lại", 4,
          "Ngưỡng ngã CFG-17 chưa thử trên vòng thật; SpO2 ở cổ tay kém chính xác; sơ đồ use case lấy từ Google Doc của nhóm chưa có UC-34"),
+        ("Design", "Chuyển kiểm token / dữ liệu / vai trò của backend vào service và cập nhật tài liệu",
+         "Code: authService.checkLogin / checkTotpToken gọi ở dòng đầu controller, utils/validators.js ở đầu hàm service, rate limit + hàm xử "
+         "lý lỗi trong app.js; sửa HLD, LLD, techstack, architecture; vá tại chỗ RDS V2.4 / SDS (package backend, lớp AuthService, "
+         "DeviceService.checkDevice, MediaUtil.fileUpload, lớp App), vẽ lại 4 hình",
+         "Chủ dự án yêu cầu bỏ thư mục kiểm riêng cho dễ hiểu; 13/13 test backend qua; grep script, sơ đồ và docx / xlsx sinh lại; mở PDF "
+         "soát package backend và class diagram auth / device / records",
+         "backend/src/app.js\nbackend/src/services/auth.service.js\nbackend/src/utils/validators.js\ndocs/sa/LLD.md\n"
+         "docs/swp391/build/patch_rds_sds_checks_in_service.py",
+         "1 thư mục bỏ, 4 hình vẽ lại, 3 tài liệu SA", 4,
+         "Mỗi controller phải nhớ gọi checkLogin ở dòng đầu (quên = API mở) → test từng route cần token"),
     ]
 
     wb = openpyxl.load_workbook(TPL + "/Template0_AI_Usage_Report.xlsx")

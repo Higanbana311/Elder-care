@@ -282,37 +282,39 @@ Chỉ mục: `{userId:1, createdAt:-1}`.
 
 ```
 src/
-  app.js                 # tạo express app, gắn middleware chung, routes, error handler
+  app.js                 # tạo express app, rate limit, routes, hàm xử lý lỗi duy nhất
   server.js              # kết nối Mongo, http server, socket, deviceMonitor, lắng nghe cổng
   config/  env.js · db.js · constants.js (CFG-01..15; CFG-16 chỉ ở app / CMS) · swagger.js
   routes/  auth · me · elders · medicalRecords · cameras · wearables · heartRate · billing · payments
            incidents · missions · monitor · notifications · device · admin · internal   (.routes.js)
-  middlewares/  auth.js (requireUser, requireDevice, requireService) · validate.js · upload.js (multer) · error.js
-  controllers/  <nhóm>.controller.js — đọc req, gọi service, trả {data}
-  services/     <nhóm>.service.js — nghiệp vụ, transaction, gọi model
+  controllers/  <nhóm>.controller.js — dòng đầu kiểm đăng nhập (authService.checkLogin), gọi service, trả {data}
+  services/     <nhóm>.service.js — kiểm dữ liệu + vai trò (throw AppError), nghiệp vụ, transaction, gọi model
   models/       User · Profile · Elder · MedicalRecord · Camera · Wearable · HeartRateReading · ServicePackage
                 Subscription · Payment · Incident · Media · RescueMission · Notification   (.model.js)
   socket/index.js        # namespace /cms, emit helpers
   jobs/deviceMonitor.js  # setInterval 60 s — việc định kỳ duy nhất
-  utils/  enums.js · errors.js (AppError) · crypto.js · access.js · push.js · media.js · mediamtx.js
+  utils/  enums.js · errors.js (AppError) · validators.js (luật V-xxx) · crypto.js · access.js · push.js · media.js · mediamtx.js
           payment/vnpay.js · payment/momo.js
 scripts/  seed.js · reset-totp.js
 ```
 
-**Quy tắc gọi nhau:** route → middleware → controller → service → model. Controller không gọi model. Service nhóm A cần ghi
-collection của nhóm B thì gọi hàm service B (bảng HLD §3.1). Mọi lỗi nghiệp vụ `throw new AppError(code)` — `error.js` tra
+**Quy tắc gọi nhau:** route → controller → service → model (không có thư mục `middlewares/`). Controller không gọi model. Service nhóm A cần ghi
+collection của nhóm B thì gọi hàm service B (bảng HLD §3.1). Mọi lỗi nghiệp vụ `throw new AppError(code)` — hàm xử lý lỗi cuối `app.js` tra
 HTTP status + message theo SRS §3.6.
 
-### 2.2 Middleware
+### 2.2 Kiểm tra trong service (không dùng middleware)
 
-| Middleware | Việc | Lỗi |
+Controller gọi hàm kiểm ở dòng đầu; service kiểm dữ liệu ở đầu hàm. Sai → `throw new AppError(code)`.
+
+| Hàm | Việc | Lỗi |
 |-----------|------|-----|
-| `requireUser(...roles)` | Đọc `Bearer` JWT `{sub, role, tv, ch}` → `users` theo `sub`; kiểm `status=ACTIVE`, `tv === tokenVersion`, `role ∈ roles`; `mustChangePassword` → chỉ cho `PUT /me/password`, `POST /auth/logout`, `GET /me` | `AUTH_TOKEN_INVALID`, `AUTH_LOCKED`, `FORBIDDEN`, `PASSWORD_CHANGE_REQUIRED` |
-| `requireDevice` | `X-Device-Key` → SHA-256 → `elders` theo `device.keyHash`, `status=ACTIVE`; cập nhật `device.lastSeenAt` nếu cũ hơn 30 s (đặt lại `offlineNotified=false`) | `DEVICE_KEY_INVALID` |
-| `requireService` | `X-Service-Token` = `AI_SERVICE_TOKEN` (so `crypto.timingSafeEqual`) | `AUTH_TOKEN_INVALID` |
-| `validate(rules)` | `express-validator` → `VALIDATION_ERROR` với `details: [{field, message}]` (câu SRS §3.2) | `VALIDATION_ERROR` |
-| `upload` | `multer.memoryStorage()`; hồ sơ y tế V-FILE 5 MB; detections ảnh ≤ 2 MB + clip ≤ 20 MB | `VALIDATION_ERROR` |
-| Rate limit | `express-rate-limit`: đăng ký 5 / IP / giờ; API chung 300 / phút / IP | `RATE_LIMITED` |
+| `authService.checkLogin(req)` → `{ user, channel }` | Đọc `Bearer` JWT `{sub, role, tv, ch}` → `users` theo `sub`; kiểm `status=ACTIVE`, `tv === tokenVersion`; `mustChangePassword` → chỉ cho `PUT /me/password`, `POST /auth/logout`, `GET /me`. Vai trò: service tự kiểm (`FORBIDDEN`) | `AUTH_TOKEN_INVALID`, `AUTH_LOCKED`, `PASSWORD_CHANGE_REQUIRED` |
+| `authService.checkTotpToken(req)` → `user` | Chỉ nhận mã tạm `purpose: 'totp'` của Admin (FR-03) | `AUTH_TOKEN_INVALID`, `AUTH_LOCKED` |
+| `deviceService.checkDevice(req)` → `elder` | `X-Device-Key` → SHA-256 → `elders` theo `device.keyHash`, `status=ACTIVE`; cập nhật `device.lastSeenAt` nếu cũ hơn 30 s (đặt lại `offlineNotified=false`) | `DEVICE_KEY_INVALID` |
+| `authService.checkServiceToken(req)` | `X-Service-Token` = `AI_SERVICE_TOKEN` (so `crypto.timingSafeEqual`) | `AUTH_TOKEN_INVALID` |
+| `check.throwIfInvalid({...})` (`utils/validators.js`) | Đầu mỗi hàm service: `check.phone()`, `check.newPassword()`… trả câu lỗi SRS §3.2 → gom thành `details: [{field, message}]` | `VALIDATION_ERROR` |
+| `upload` (`utils/media.js`) | `multer.memoryStorage()` gắn trên route có tệp; service kiểm V-FILE: hồ sơ y tế 5 MB; detections ảnh ≤ 2 MB + clip ≤ 20 MB | `VALIDATION_ERROR` |
+| Rate limit (`app.js`) | `express-rate-limit`: đăng ký 5 / IP / giờ; API chung 300 / phút / IP | `RATE_LIMITED` |
 
 **Quyền theo dữ liệu** (`utils/access.js`, gọi ở đầu mỗi service có `:id`):
 
@@ -357,7 +359,7 @@ async function canAccessMission(user, missionId) { ... }    // RESPONDER: respon
 
 ### 2.5 Socket.IO (`socket/index.js`)
 
-- Namespace `/cms`; middleware `io.of('/cms').use()` kiểm token CMS như `requireUser('MONITOR','ADMIN')`.
+- Namespace `/cms`; `io.of('/cms').use()` kiểm token CMS giống `authService.checkLogin` + vai trò `MONITOR`/`ADMIN`.
 - Khi kết nối: `join('user:' + id)`; `MONITOR` thêm `join('monitors')`.
 - Hàm phát: `emitIncidentNew(incident)` → `handledBy ? 'user:'+handledBy : 'monitors'`; `emitIncidentUpdated(incident)` →
   như trên + phòng người xử lý cũ khi đổi phân công; `emitElderUpdated(elder)` → `assignedTo ? 'user:'+assignedTo : 'monitors'`.
@@ -533,8 +535,8 @@ Danh sách mã, HTTP và câu hiển thị: **SRS §3.6** (một nguồn duy nh�
 
 | Mã | Phát sinh ở |
 |----|-------------|
-| `AUTH_*`, `PASSWORD_CHANGE_REQUIRED` | `auth.service`, `middlewares/auth.js` |
-| `DEVICE_KEY_INVALID` | `requireDevice` |
+| `AUTH_*`, `PASSWORD_CHANGE_REQUIRED` | `auth.service` (`checkLogin`, `checkTotpToken`) |
+| `DEVICE_KEY_INVALID` | `deviceService.checkDevice` |
 | `PAIR_CODE_INVALID` | `device.pair` |
 | `CAMERA_LIMIT`, `LIVE_NOT_AVAILABLE` | `cameras.service` |
 | `WEARABLE_NOT_AVAILABLE` | `wearables.pair`, `device.heartRate` |

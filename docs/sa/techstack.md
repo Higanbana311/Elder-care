@@ -25,7 +25,7 @@ Căn cứ: [BRD v2.0](../ba/BRD.md) · [SRS v2.0](../ba/SRS.md) (CR-03, D-39..D-
 | # | Hạng mục | Quyết định |
 |---|----------|-----------|
 | T-01 | Kiểu kiến trúc | **Monolith** (1 backend chia theo lớp) + **1 dịch vụ AI** tách riêng (Python, GPU). Không microservices |
-| T-02 | Backend | **Node.js + Express 5** (JavaScript), chia lớp route / middleware / controller / service / model; **Swagger tự sinh** |
+| T-02 | Backend | **Node.js + Express 5** (JavaScript), chia lớp route / controller / service / model (không thư mục middleware — kiểm tra nằm trong service); **Swagger tự sinh** |
 | T-03 | CSDL | **MongoDB Atlas M0** (cloud, miễn phí; replica set có sẵn nên có transaction) — CR-04 |
 | T-04 ⏳ | Mobile | **Flutter** — **1 app Android**, **3 chế độ**: NCT (không đăng nhập) / người thân / nhân viên hiện trường (theo vai trò tài khoản) — CR-03, D-45 |
 | T-05 ⏳ | Web CMS | **React + Vite** + Ant Design; 2 vai trò `ADMIN` / `MONITOR` |
@@ -50,7 +50,7 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 |-----|----------|---------|-------|-----------------------|-----|:--------:|
 | Runtime | Node.js | **24.x LTS** | LTS tới 04/2028 | Node 26 LTS; Java + Spring Boot | NFR-08 | ✅ |
 | Ngôn ngữ | JavaScript (CommonJS) | theo Node 24 | Ít khái niệm nhất; enum khai một chỗ `utils/enums.js` + `enum` trong Mongoose | TypeScript | NFR-20 | ✅ |
-| Framework API | Express | **5.x** | Phổ biến, luồng đọc được: route → middleware → controller → service → model; lỗi `async` tự tới middleware lỗi | NestJS 11; Fastify 5 | NFR-08, NFR-20 | ✅ |
+| Framework API | Express | **5.x** | Phổ biến, luồng đọc được: route → controller → service → model; lỗi `async` tự tới hàm xử lý lỗi cuối `app.js` | NestJS 11; Fastify 5 | NFR-08, NFR-20 | ✅ |
 | CSDL | **MongoDB Atlas M0** | **8.0.x** | Cả nhóm dùng chung một CSDL không cần PC bật; replica set có sẵn → **transaction** (IPN → kích hoạt gói); **time-series** cho nhịp tim + **TTL** 30 ngày; `findOneAndUpdate` có điều kiện cho điều nhân viên hiện trường | PostgreSQL 18; container MongoDB trên PC (trước CR-04) | NFR-07, NFR-09 | ✅ |
 | ODM | Mongoose | **8.x** | Mỗi collection một file `models/<tên>.model.js` | Driver thuần | — | ✅ |
 | Xác thực | `jsonwebtoken` + **argon2id** (`argon2`) | mới nhất (khóa `package-lock.json`) | **Một access token** (app 30 ngày, CMS 12 giờ — CFG-13), thu hồi bằng `tokenVersion` trong user → không cần refresh token / bảng phiên. Máy NCT dùng **khóa thiết bị** (`X-Device-Key`, lưu băm SHA-256) | Access + refresh xoay vòng (v1.x — thêm 1 collection và 1 luồng); session cookie | NFR-12 | ⏳ |
@@ -62,7 +62,7 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 | Mã hóa trường | `node:crypto` AES-256-GCM, khóa trong `.env` | — | 2 hàm `encrypt/decrypt` trong `utils/crypto.js` cho `rtspUrl`, nội dung hồ sơ y tế, `totpSecret` | Mongo CSFLE (cần Enterprise / Atlas) | NFR-13 | ✅ |
 | Thanh toán | **VNPay** API 2.1.0 (sandbox) + **MoMo** API v2 `captureWallet` (test); ký bằng `node:crypto` | — | Không SDK; 2 endpoint IPN; kích hoạt **chỉ khi IPN hợp lệ** | PayOS, Stripe | FR-21, FR-22, NFR-07 | ✅ |
 | Kiểm thiết bị offline ⏳ | **Một `setInterval` 60 giây** trong `jobs/deviceMonitor.js` | — | Chỉ việc duy nhất cần định kỳ: phát hiện vòng tay / máy NCT chuyển sang mất kết nối để gửi `DEVICE_OFFLINE` (QT-10). Hạn gói, hạn đơn, hạn QR **tính khi đọc** — không cần job | Collection `jobs` + `node-cron` (v1.x — bỏ) | FR-33 | ⏳ |
-| Validate input | `express-validator` | **7.x** | Luật ngay trên route; `matchedData()` chặn trường lạ | Joi, Zod | NFR-15 | ✅ |
+| Validate input | Tự viết `utils/validators.js` (không thư viện) | — | Gọi ở đầu hàm service, sai → `throw AppError('VALIDATION_ERROR')`; service chỉ lấy trường cần dùng nên trường lạ bị bỏ | `express-validator` 7 (bỏ 2026-12-07 cho dễ đọc), Joi, Zod | NFR-15 | ✅ |
 | Tài liệu API | `swagger-autogen` + `swagger-ui-express` (`/api/docs`) | **2.x / 5.x** | Tự sinh từ `routes/` | `swagger-jsdoc` | — | ✅ |
 | Chống spam | `express-rate-limit` | mới nhất | Đăng nhập, đăng ký, gắn máy, TOTP | — | NFR-15 | ✅ |
 | Log | `pino` | — | JSON, không PII | — | NFR-19 | ✅ |
@@ -131,7 +131,7 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 | Hạng mục | Giá trị chốt |
 |----------|--------------|
 | Cấu trúc repo | `backend/` · `ai/` · `apps/mobile/` · `cms/` · `firmware/band/` · `deploy/` · `docs/` |
-| `backend/src` | `config/` (DB, `.env`, `constants.js` = CFG, Swagger) · `routes/` · `middlewares/` · `controllers/` · `services/` · `models/` · `jobs/deviceMonitor.js` · `socket/index.js` · `utils/` (`push.js`, `media.js`, `crypto.js`, `access.js`, `mediamtx.js`, `payment/vnpay.js`, `payment/momo.js`, `enums.js`, `errors.js`) — chi tiết LLD §2 |
+| `backend/src` | `config/` (DB, `.env`, `constants.js` = CFG, Swagger) · `routes/` · `controllers/` · `services/` · `models/` · `jobs/deviceMonitor.js` · `socket/index.js` · `utils/` (`push.js`, `media.js`, `crypto.js`, `access.js`, `mediamtx.js`, `payment/vnpay.js`, `payment/momo.js`, `enums.js`, `errors.js`) — chi tiết LLD §2 |
 | `apps/mobile/lib` | `elder_mode/` (E01–E04 + dịch vụ nền BLE) · `family_mode/` (F04–F19) · `responder_mode/` (R01–R03) · `shared/` (F01–F03, F20, API client, theme, push) |
 | `cms/src` | `pages/monitor/` (C04–C08) · `pages/admin/` (C09–C14) · `pages/auth/` (C01–C03) · `api/` · `socket.js` · `theme.js` |
 | Định dạng mã | ESLint + Prettier (JS) · `dart format` + `flutter_lints` · `ruff` |
@@ -160,7 +160,7 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 | RT-15 | IPN giả / lặp / lệch tiền | Kích hoạt không thu tiền | Kiểm chữ ký, đối chiếu số tiền, cập nhật có điều kiện trong transaction |
 | RT-16 | Sandbox VNPay/MoMo cần đăng ký merchant test | Không demo được | Đăng ký sớm B4; công cụ giả IPN cho test |
 | RT-17 | BLE "Just Works" | Nghe lén cự ly gần | Chỉ nhận vòng có mã khớp; dữ liệu BLE không chứa danh tính |
-| RT-18 | JavaScript không kiểu tĩnh | Sai tên trường chỉ lộ khi chạy | `utils/enums.js`; Mongoose `enum`/`required`; `express-validator` |
+| RT-18 | JavaScript không kiểu tĩnh | Sai tên trường chỉ lộ khi chạy | `utils/enums.js`; Mongoose `enum`/`required`; `utils/validators.js` |
 | RT-19 | **Atlas M0 (CR-04):** dữ liệu sức khỏe NCT ra cloud; giới hạn 512 MB, CPU dùng chung, không sao lưu tự động; chỉ IP trong Network Access mới kết nối được | Lộ dữ liệu; đầy dung lượng; mất dữ liệu; máy mới không chạy được | User riêng `eldercare_app` quyền readWrite, mật khẩu chỉ ở `.env`; Network Access chỉ IP máy nhóm + PC demo; TLS bắt buộc; nhịp tim TTL 30 ngày, demo vài NCT; `mongodump` hằng ngày; `npm test` dùng Mongo local (test xóa CSDL) |
 
 ---

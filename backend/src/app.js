@@ -1,10 +1,10 @@
-// Tạo Express app: middleware chung → routes → xử lý lỗi.
+// Tạo Express app: chống spam → routes → xử lý lỗi.
 // Tách khỏi server.js để test có thể dùng app mà không cần mở cổng.
 const express = require('express');
-const { isDbConnected } = require('./config/db');
-const { notFound, errorHandler } = require('./middlewares/error');
-const { apiLimiter } = require('./middlewares/rateLimit');
+const rateLimit = require('express-rate-limit');
 const swaggerUi = require('swagger-ui-express');
+const { isDbConnected } = require('./config/db');
+const { AppError, ERRORS } = require('./utils/errors');
 
 const app = express();
 
@@ -23,12 +23,38 @@ app.get('/health', (req, res) => {
 // Tài liệu API: http://localhost:3000/api/docs (sinh lại bằng npm run swagger)
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(require('./config/swagger.json')));
 
+// Chống spam (LLD §2.2): API chung 300 lần / IP / phút; đăng ký 5 lần / IP / giờ. Jest tự đặt NODE_ENV=test → bỏ qua.
+function limiter(windowMs, limit) {
+  return rateLimit({
+    windowMs,
+    limit,
+    handler: (req, res, next) => next(new AppError('RATE_LIMITED')),
+    skip: () => process.env.NODE_ENV === 'test',
+  });
+}
+app.use('/api/v1', limiter(60 * 1000, 300));
+app.use('/api/v1/auth/register', limiter(60 * 60 * 1000, 5));
+
 // Routes nghiệp vụ — mỗi nhóm một file trong routes/
-app.use('/api/v1', apiLimiter);
 app.use('/api/v1/auth', require('./routes/auth.routes'));
 app.use('/api/v1/me', require('./routes/me.routes'));
 
-app.use(notFound);
-app.use(errorHandler);
+// Không route nào khớp → 404
+app.use((req, res, next) => next(new AppError('NOT_FOUND')));
+
+// Xử lý lỗi duy nhất: service throw AppError → envelope { error: { code, message, details } } (api-spec §1.3).
+// Express 5 tự chuyển lỗi của hàm async tới đây, controller không cần try/catch.
+app.use((err, req, res, next) => {
+  if (err instanceof AppError) {
+    return res.status(err.status).json({ error: { code: err.code, message: err.message, details: err.details } });
+  }
+  // Body JSON gửi lên bị sai cú pháp
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Body JSON không hợp lệ' } });
+  }
+  // Lỗi không lường trước: ghi log để sửa, trả câu chung cho người dùng
+  console.error(err);
+  res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: ERRORS.INTERNAL_ERROR.message } });
+});
 
 module.exports = app;
