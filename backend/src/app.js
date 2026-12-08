@@ -41,6 +41,9 @@ app.use('/api/v1/auth', require('./routes/auth.routes'));
 app.use('/api/v1/me', require('./routes/me.routes'));
 app.use('/api/v1/elders', require('./routes/elders.routes'));
 app.use('/api/v1/device', require('./routes/device.routes'));
+app.use('/api/v1/medical-records', require('./routes/medicalRecords.routes'));
+app.use('/api/v1/packages', require('./routes/packages.routes'));
+app.use('/api/v1/payments', require('./routes/payments.routes'));
 
 // Không route nào khớp → 404
 app.use((req, res, next) => next(new AppError('NOT_FOUND')));
@@ -54,6 +57,11 @@ app.use((err, req, res, next) => {
   // Body JSON gửi lên bị sai cú pháp
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Body JSON không hợp lệ' } });
+  }
+  // Tệp gửi lên quá 5 MB hoặc sai tên ô (multer)
+  if (err.name === 'MulterError') {
+    const message = err.code === 'LIMIT_FILE_SIZE' ? 'Tệp phải là JPG, PNG hoặc PDF và không quá 5 MB' : 'Tệp gửi lên không hợp lệ';
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: ERRORS.VALIDATION_ERROR.message, details: [{ field: err.field || 'file', message }] } });
   }
   // Lỗi không lường trước: ghi log để sửa, trả câu chung cho người dùng
   console.error(err);

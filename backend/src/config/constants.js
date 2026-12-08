@@ -24,4 +24,14 @@ module.exports = {
 
   // Máy NCT gọi API thì cập nhật lastSeenAt, nhưng chỉ khi bản cũ hơn chừng này giây (đỡ ghi DB — LLD §2.2)
   LAST_SEEN_WRITE_SECONDS: 30,
+
+  // CFG-15: hạn URL có chữ ký để tải media (QT-16)
+  MEDIA_URL_MINUTES: 60,
+
+  // V-FILE: tệp hồ sơ y tế JPG / PNG / PDF ≤ 5 MB (FR-11)
+  MEDICAL_FILE_MAX_BYTES: 5 * 1024 * 1024,
+  MEDICAL_FILE_TYPES: ['image/jpeg', 'image/png', 'application/pdf'],
+
+  // CFG-09: đơn thanh toán chờ IPN quá chừng này phút thì hiện là hết hạn (FR-21)
+  PAYMENT_PENDING_MINUTES: 15,
 };

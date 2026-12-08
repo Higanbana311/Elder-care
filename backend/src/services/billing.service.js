@@ -1,0 +1,277 @@
+// Nghiệp vụ gói & thanh toán: FR-20 xem gói, FR-21 đăng ký + thanh toán, FR-22 kích hoạt qua IPN.
+// api-spec #31–#37, LLD §4.5. Gói CHỈ kích hoạt khi IPN đúng chữ ký + đúng số tiền; trang trả về không đổi gì.
+const crypto = require('node:crypto');
+const mongoose = require('mongoose');
+const C = require('../config/constants');
+const Elder = require('../models/Elder.model');
+const ServicePackage = require('../models/ServicePackage.model');
+const Subscription = require('../models/Subscription.model');
+const Payment = require('../models/Payment.model');
+const { AppError } = require('../utils/errors');
+const { PROVIDERS } = require('../utils/enums');
+const { canAccessElder } = require('../utils/access');
+const gateway = require('../utils/payGateway');
+const check = require('../utils/validators');
+
+const DAY = 24 * 3600 * 1000;
+
+// ---------- Hàm phụ ----------
+
+function requireFamily(user) {
+  if (user.role !== 'FAMILY') throw new AppError('FORBIDDEN');
+}
+
+// Mã đơn gửi cổng: 20 ký tự [A-Z0-9] ngẫu nhiên (LLD §1.11)
+function newOrderId() {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  return Array.from({ length: 20 }, () => chars[crypto.randomInt(chars.length)]).join('');
+}
+
+// PENDING quá CFG-09 → hiện là EXPIRED (tính khi đọc; IPN tới muộn vẫn kích hoạt — FR-22)
+function paymentStatus(p) {
+  const expired = p.status === 'PENDING' && Date.now() - p.createdAt.getTime() > C.PAYMENT_PENDING_MINUTES * 60000;
+  return expired ? 'EXPIRED' : p.status;
+}
+
+// Bản ACTIVE chưa hết hạn có endDate muộn nhất (đang chạy hoặc đã mua nối tiếp) — QT-04
+function latestActive(elderId, session) {
+  return Subscription.findOne({ elderId, status: 'ACTIVE', endDate: { $gt: new Date() } })
+    .sort({ endDate: -1 })
+    .session(session || null);
+}
+
+const toPackage = (p) => ({
+  id: p.id,
+  name: p.name,
+  tier: p.tier,
+  durationDays: p.durationDays,
+  price: p.price,
+  description: p.description || null,
+  active: p.active,
+});
+
+const toPayment = (p) => ({
+  id: p.id,
+  subscriptionId: p.subscriptionId.toString(),
+  provider: p.provider,
+  orderId: p.orderId,
+  amount: p.amount,
+  status: paymentStatus(p),
+  paidAt: p.paidAt || null,
+});
+
+// ---------- Dùng chung ----------
+
+// QT-03: gói còn hiệu lực của NCT → Plan { tier, endDate, daysLeft } | null (LLD §3)
+async function activePlan(elderId) {
+  const now = new Date();
+  const sub = await Subscription.findOne({ elderId, status: 'ACTIVE', startDate: { $lte: now }, endDate: { $gt: now } });
+  if (!sub) return null;
+  // Gói nối tiếp cùng loại tính chung vào hạn (QT-04) → endDate = hạn của bản muộn nhất
+  const last = await latestActive(elderId);
+  const endDate = last.endDate;
+  return { tier: sub.tier, endDate, daysLeft: Math.ceil((endDate - now) / DAY) };
+}
+
+// QT-12: còn gói đang chạy hoặc đã trả tiền chờ tới lượt → không cho xóa NCT
+async function hasPaidTime(elderId) {
+  return !!(await latestActive(elderId));
+}
+
+// ---------- API người thân ----------
+
+// #31 GET /packages — gói đang bán, theo loại rồi giá
+async function listPackages(user) {
+  requireFamily(user);
+  const packages = await ServicePackage.find({ active: true }).sort({ tier: 1, price: 1 });
+  return packages.map(toPackage);
+}
+
+// #32 GET /elders/:id/subscriptions → { plan, nextStartDate, items } (mới trước)
+async function listSubscriptions(user, elderId) {
+  requireFamily(user);
+  const elder = await canAccessElder(user, elderId);
+  const [plan, last, subs] = await Promise.all([
+    activePlan(elder._id),
+    latestActive(elder._id),
+    Subscription.find({ elderId: elder._id }).sort({ createdAt: -1 }).populate('packageId', 'name'),
+  ]);
+  const payments = await Payment.find({ subscriptionId: { $in: subs.map((s) => s._id) } });
+  const paymentOf = new Map(payments.map((p) => [p.subscriptionId.toString(), p]));
+  return {
+    plan,
+    nextStartDate: last ? last.endDate : new Date(),
+    items: subs.map((s) => {
+      const p = paymentOf.get(s.id);
+      return {
+        id: s.id,
+        elderId: s.elderId.toString(),
+        packageId: s.populated('packageId').toString(),
+        packageName: s.packageId ? s.packageId.name : null,
+        tier: s.tier,
+        durationDays: s.durationDays,
+        amount: s.amount,
+        status: s.status,
+        startDate: s.startDate || null,
+        endDate: s.endDate || null,
+        createdAt: s.createdAt,
+        payment: p ? { provider: p.provider, status: paymentStatus(p) } : null,
+      };
+    }),
+  };
+}
+
+// #33 POST /elders/:id/subscriptions { packageId, provider, acceptTerms, acceptCamera } → link thanh toán
+async function subscribe(user, elderId, { packageId, provider, acceptTerms, acceptCamera } = {}, ip) {
+  requireFamily(user);
+  const elder = await canAccessElder(user, elderId);
+  check.throwIfInvalid({
+    packageId: mongoose.isValidObjectId(packageId) ? null : 'Vui lòng chọn gói',
+    provider: provider ? check.oneOf(provider, PROVIDERS) : 'Vui lòng chọn cổng thanh toán',
+    acceptTerms: acceptTerms === true ? null : 'Bạn cần đồng ý Điều khoản dịch vụ',
+    acceptCamera: acceptCamera === true ? null : 'Bạn cần cho phép trung tâm xem camera và dữ liệu sức khỏe',
+  });
+
+  const pkg = await ServicePackage.findById(packageId);
+  if (!pkg || !pkg.active) throw new AppError('PACKAGE_INACTIVE');
+  const last = await latestActive(elder._id);
+  if (last && last.tier !== pkg.tier) throw new AppError('SUBSCRIPTION_TIER_CONFLICT'); // QT-04
+
+  const now = new Date();
+  const sub = await Subscription.create({
+    elderId: elder._id,
+    packageId: pkg._id,
+    purchasedBy: user._id,
+    tier: pkg.tier,
+    durationDays: pkg.durationDays,
+    amount: pkg.price,
+    consent: { termsAt: now, cameraAt: now },
+  });
+  const payment = await Payment.create({
+    subscriptionId: sub._id,
+    elderId: elder._id,
+    userId: user._id,
+    provider,
+    orderId: newOrderId(),
+    amount: pkg.price,
+  });
+
+  let payUrl;
+  try {
+    payUrl = provider === 'VNPAY' ? gateway.vnpayPayUrl(payment, ip) : await gateway.momoPayUrl(payment);
+  } catch (err) {
+    console.error('Tạo giao dịch', provider, 'lỗi:', err.message);
+    await Promise.all([sub.updateOne({ status: 'FAILED' }), payment.updateOne({ status: 'FAILED' })]);
+    throw new AppError('PAYMENT_GATEWAY_ERROR');
+  }
+  // startDate dự kiến để hiện ở F16; ngày thật tính lúc IPN tới
+  return { subscriptionId: sub.id, paymentId: payment.id, payUrl, startDate: last ? last.endDate : now };
+}
+
+// #34 GET /payments/:id — F17 hỏi mỗi 2 giây
+async function getPayment(user, paymentId) {
+  requireFamily(user);
+  if (!mongoose.isValidObjectId(paymentId)) throw new AppError('NOT_FOUND');
+  const payment = await Payment.findById(paymentId);
+  if (!payment) throw new AppError('NOT_FOUND');
+  await canAccessElder(user, payment.elderId);
+  return toPayment(payment);
+}
+
+// ---------- IPN (cổng gọi, không đăng nhập) ----------
+
+// Xử lý chung cho 2 cổng sau khi đã kiểm chữ ký. Trả 'PAID' | 'DUPLICATE' | 'FAILED' | 'NOT_FOUND' | 'BAD_AMOUNT'.
+async function applyIpn({ orderId, amount, success, txnId }) {
+  const payment = await Payment.findOne({ orderId });
+  if (!payment) return 'NOT_FOUND';
+  if (amount !== payment.amount) {
+    console.warn('IPN sai số tiền', orderId, amount, '≠', payment.amount);
+    await payment.updateOne({ $push: { ipnLog: { at: new Date(), ok: false, code: 'BAD_AMOUNT' } } });
+    return 'BAD_AMOUNT';
+  }
+
+  if (!success) {
+    // Chỉ đổi đơn còn PENDING; đơn đã PAID không bị IPN thất bại tới sau ghi đè
+    const r = await Payment.updateOne(
+      { _id: payment._id, status: 'PENDING' },
+      { status: 'FAILED', $push: { ipnLog: { at: new Date(), ok: false, code: 'GATEWAY_FAILED' } } },
+    );
+    if (r.modifiedCount) await Subscription.updateOne({ _id: payment.subscriptionId }, { status: 'FAILED' });
+    return r.modifiedCount ? 'FAILED' : 'DUPLICATE';
+  }
+
+  // Thành công — 1 transaction: đơn PAID (có điều kiện PENDING → IPN gửi lại không kích hoạt lần 2) + gói ACTIVE.
+  // Đơn PENDING quá CFG-09 (hiện "hết hạn") vẫn kích hoạt được (FR-22).
+  let result = 'DUPLICATE';
+  await mongoose.connection.transaction(async (session) => {
+    result = 'DUPLICATE';
+    const r = await Payment.updateOne(
+      { _id: payment._id, status: 'PENDING' },
+      { status: 'PAID', paidAt: new Date(), gatewayTxnId: txnId, $push: { ipnLog: { at: new Date(), ok: true, code: 'PAID' } } },
+      { session },
+    );
+    if (r.modifiedCount === 0) return;
+    const sub = await Subscription.findById(payment.subscriptionId).session(session);
+    // Ghi vào hồ sơ NCT để 2 IPN của cùng NCT chạy song song đụng nhau → Mongo cho 1 cái chạy lại,
+    // tránh 2 gói nối tiếp cùng lấy một ngày bắt đầu.
+    await Elder.updateOne({ _id: sub.elderId }, { $currentDate: { updatedAt: true } }, { session });
+    const last = await latestActive(sub.elderId, session);
+    const start = last && last.endDate > new Date() ? last.endDate : new Date();
+    sub.status = 'ACTIVE';
+    sub.startDate = start;
+    sub.endDate = new Date(start.getTime() + sub.durationDays * DAY);
+    await sub.save({ session });
+    result = 'PAID';
+  });
+  // shortcut: chưa có utils/push.js và Socket.IO → chưa bắn push SUBSCRIPTION_ACTIVE / emitElderUpdated (FR-55, FR-64).
+  return result;
+}
+
+// #35 GET /payments/vnpay/ipn → { RspCode, Message } theo chuẩn VNPay
+async function handleVnpayIpn(query) {
+  const ipn = gateway.vnpayVerify(query);
+  if (!ipn.ok) {
+    console.warn('IPN VNPay sai chữ ký', query.vnp_TxnRef);
+    return { RspCode: '97', Message: 'Invalid signature' };
+  }
+  const result = await applyIpn(ipn);
+  const codes = {
+    PAID: ['00', 'Confirm Success'],
+    FAILED: ['00', 'Confirm Success'],
+    DUPLICATE: ['02', 'Order already confirmed'],
+    NOT_FOUND: ['01', 'Order not found'],
+    BAD_AMOUNT: ['04', 'Invalid amount'],
+  };
+  return { RspCode: codes[result][0], Message: codes[result][1] };
+}
+
+// #36 POST /payments/momo/ipn → HTTP 204 (đã nhận / trùng) hoặc 400 (sai chữ ký / số tiền / không thấy đơn)
+async function handleMomoIpn(body) {
+  const ipn = gateway.momoVerify(body);
+  if (!ipn.ok) {
+    console.warn('IPN MoMo sai chữ ký', body && body.orderId);
+    return 400;
+  }
+  const result = await applyIpn(ipn);
+  return result === 'BAD_AMOUNT' || result === 'NOT_FOUND' ? 400 : 204;
+}
+
+// #37 GET /payments/return — chỉ để tìm paymentId cho nút "Quay lại ứng dụng"; không đổi dữ liệu
+async function paymentIdForReturn(query) {
+  const orderId = query.vnp_TxnRef || query.orderId;
+  if (typeof orderId !== 'string') return null;
+  const payment = await Payment.findOne({ orderId }, { _id: 1 });
+  return payment ? payment.id : null;
+}
+
+module.exports = {
+  activePlan,
+  hasPaidTime,
+  listPackages,
+  listSubscriptions,
+  subscribe,
+  getPayment,
+  handleVnpayIpn,
+  handleMomoIpn,
+  paymentIdForReturn,
+};

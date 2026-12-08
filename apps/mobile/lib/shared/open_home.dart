@@ -17,8 +17,5 @@ void openHome(BuildContext context, Map<String, dynamic> me) {
   }
 
   // Xóa hết các màn trước (đăng nhập, đăng ký) để bấm Back không quay lại được
-  Navigator.of(context).pushAndRemoveUntil(
-    MaterialPageRoute(builder: (_) => screen),
-    (route) => false,
-  );
+  Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => screen), (route) => false);
 }

@@ -401,6 +401,146 @@
         }
       }
     },
+    "/api/v1/elders/{id}/medical-records": {
+      "get": {
+        "tags": [
+          "Medical records"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Medical records"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "type",
+                  "medicalHistory"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "CHRONIC",
+                      "HISTORY",
+                      "ALLERGY",
+                      "MEDICATION",
+                      "OTHER"
+                    ],
+                    "example": "ALLERGY"
+                  },
+                  "medicalHistory": {
+                    "type": "string",
+                    "example": "Dị ứng penicillin"
+                  },
+                  "recordDate": {
+                    "type": "string",
+                    "example": "2026-12-01"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/elders/{id}/subscriptions": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "packageId": "id-gói",
+                "provider": "VNPAY",
+                "acceptTerms": true,
+                "acceptCamera": true
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/device/pair": {
       "post": {
         "tags": [
@@ -467,6 +607,171 @@
                 "fcmToken": "token-fcm-may-nct"
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/medical-records/{id}": {
+      "put": {
+        "tags": [
+          "Medical records"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "type",
+                  "medicalHistory"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "CHRONIC",
+                      "HISTORY",
+                      "ALLERGY",
+                      "MEDICATION",
+                      "OTHER"
+                    ],
+                    "example": "ALLERGY"
+                  },
+                  "medicalHistory": {
+                    "type": "string",
+                    "example": "Dị ứng penicillin"
+                  },
+                  "recordDate": {
+                    "type": "string",
+                    "example": "2026-12-01"
+                  },
+                  "removeFile": {
+                    "type": "string",
+                    "example": "false"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Medical records"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/packages/": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payments/vnpay/ipn": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/payments/momo/ipn": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/payments/return": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/payments/{id}": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }

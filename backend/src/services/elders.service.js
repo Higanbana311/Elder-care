@@ -7,6 +7,8 @@ const { GENDERS } = require('../utils/enums');
 const { canAccessElder } = require('../utils/access');
 const { sha256, randomToken } = require('../utils/crypto');
 const check = require('../utils/validators');
+const medicalRecordsService = require('./medicalRecords.service');
+const billingService = require('./billing.service');
 
 // ---------- Hàm phụ ----------
 
@@ -21,15 +23,15 @@ function deviceState(lastSeenAt) {
   return lastSeenAt && lastSeenAt.getTime() > limit ? 'ONLINE' : 'OFFLINE';
 }
 
-// ElderSummary (api-spec §1.5) — thẻ ở F04
-// shortcut: plan và openIncident luôn null vì chưa có nhóm billing / incidents — nối vào khi làm 2 nhóm đó.
-function toSummary(elder) {
+// ElderSummary (api-spec §1.5) — thẻ ở F04. plan = billingService.activePlan(elder._id)
+// shortcut: openIncident luôn null vì chưa có nhóm incidents — nối vào khi làm nhóm đó.
+function toSummary(elder, plan) {
   return {
     id: elder.id,
     fullName: elder.fullName,
     age: check.ageFromDob(elder.dob),
     gender: elder.gender || null,
-    plan: null,
+    plan,
     devicePaired: !!elder.device,
     openIncident: null,
     assigned: !!elder.assignedTo,
@@ -38,10 +40,10 @@ function toSummary(elder) {
 
 // Elder (api-spec §1.5) — trang F06
 // shortcut: wearable / cameras rỗng vì chưa có nhóm wearables / cameras.
-function toElder(elder) {
+function toElder(elder, plan) {
   const d = elder.device;
   return {
-    ...toSummary(elder),
+    ...toSummary(elder, plan),
     dob: elder.dob.toISOString().slice(0, 10),
     address: elder.address,
     phone: elder.phone || null,
@@ -80,7 +82,7 @@ function readElderInput({ fullName, dob, gender, address, phone, note } = {}) {
 async function list(user) {
   requireFamily(user);
   const elders = await Elder.find({ familyId: user._id, status: 'ACTIVE' }).sort({ fullName: 1 });
-  return elders.map(toSummary);
+  return Promise.all(elders.map(async (e) => toSummary(e, await billingService.activePlan(e._id))));
 }
 
 // #11 POST /elders
@@ -88,13 +90,13 @@ async function create(user, body) {
   requireFamily(user);
   const data = readElderInput(body);
   const elder = await Elder.create({ ...data, familyId: user._id });
-  return toElder(elder);
+  return toElder(elder, null);
 }
 
 // #12 GET /elders/:id — người thân của NCT hoặc NV theo dõi được giao
 async function get(user, elderId) {
   const elder = await canAccessElder(user, elderId);
-  return toElder(elder);
+  return toElder(elder, await billingService.activePlan(elder._id));
 }
 
 // #13 PUT /elders/:id
@@ -103,21 +105,23 @@ async function update(user, elderId, body) {
   const elder = await canAccessElder(user, elderId);
   elder.set(readElderInput(body));
   await elder.save();
-  return toElder(elder);
+  return toElder(elder, await billingService.activePlan(elder._id));
 }
 
-// #14 DELETE /elders/:id — xóa mềm (QT-12): gỡ máy NCT, hồ sơ chuyển DELETED
-// shortcut: chưa chặn "còn gói / sự cố mở" (ELDER_HAS_ACTIVE_SUBSCRIPTION) và chưa trả vòng tay / xóa camera, hồ sơ y tế
-// — thêm vào đây (trong transaction) khi làm các nhóm billing, incidents, wearables, cameras, medicalRecords.
+// #14 DELETE /elders/:id — xóa mềm (QT-12): còn gói (đang chạy hoặc đã mua nối tiếp) thì chặn;
+// gỡ máy NCT, xóa hồ sơ y tế, hồ sơ chuyển DELETED.
+// shortcut: chưa chặn "sự cố mở" và chưa trả vòng tay / xóa camera — thêm khi làm nhóm incidents, wearables, cameras.
 async function remove(user, elderId) {
   requireFamily(user);
   const elder = await canAccessElder(user, elderId);
+  if (await billingService.hasPaidTime(elder._id)) throw new AppError('ELDER_HAS_ACTIVE_SUBSCRIPTION');
   elder.status = 'DELETED';
   elder.deletedAt = new Date();
   elder.device = null;
   elder.pairCodeHash = undefined;
   elder.pairCodeExpiresAt = undefined;
   await elder.save();
+  await medicalRecordsService.removeAllOfElder(elder._id);
 }
 
 // #15 POST /elders/:id/pair-code — tạo mã QR mới, mã cũ mất hiệu lực (LLD §4.1 bước 1)

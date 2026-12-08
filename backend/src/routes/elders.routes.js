@@ -1,6 +1,9 @@
-// /api/v1/elders — api-spec #10–#17 (hồ sơ NCT, gắn máy NCT). Mọi API cần đăng nhập.
+// /api/v1/elders — api-spec #10–#19, #32, #33 (hồ sơ NCT, gắn máy NCT, hồ sơ y tế, gói của NCT). Mọi API cần đăng nhập.
 const express = require('express');
 const controller = require('../controllers/elders.controller');
+const medicalRecords = require('../controllers/medicalRecords.controller');
+const billing = require('../controllers/billing.controller');
+const { uploadOne } = require('../utils/media');
 
 const router = express.Router();
 
@@ -37,5 +40,28 @@ router.get('/:id/pair-status', /* #swagger.tags = ['Elders'] */ controller.pairS
 
 // #17 Gỡ máy NCT
 router.delete('/:id/device', /* #swagger.tags = ['Elders'] */ controller.unpairDevice);
+
+// #18 Hồ sơ y tế của NCT (?type=ALLERGY…) — người thân hoặc NV theo dõi được giao
+router.get('/:id/medical-records', /* #swagger.tags = ['Medical records'] */ medicalRecords.list);
+
+// #19 Thêm hồ sơ y tế (multipart, tệp JPG / PNG / PDF ≤ 5 MB không bắt buộc)
+router.post(
+  '/:id/medical-records',
+  uploadOne('file'),
+  // #swagger.tags = ['Medical records']
+  /* #swagger.requestBody = { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['type', 'medicalHistory'], properties: { type: { type: 'string', enum: ['CHRONIC', 'HISTORY', 'ALLERGY', 'MEDICATION', 'OTHER'], example: 'ALLERGY' }, medicalHistory: { type: 'string', example: 'Dị ứng penicillin' }, recordDate: { type: 'string', example: '2026-12-01' }, file: { type: 'string', format: 'binary' } } } } } } */
+  medicalRecords.create,
+);
+
+// #32 Gói hiện tại + lịch sử đăng ký gói của NCT
+router.get('/:id/subscriptions', /* #swagger.tags = ['Billing'] */ billing.listSubscriptions);
+
+// #33 Đăng ký gói → trả link trang thanh toán (payUrl)
+router.post(
+  '/:id/subscriptions',
+  // #swagger.tags = ['Billing']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { packageId: 'id-gói', provider: 'VNPAY', acceptTerms: true, acceptCamera: true } } } } */
+  billing.subscribe,
+);
 
 module.exports = router;

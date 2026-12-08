@@ -1,12 +1,14 @@
 // SCR-F06 — Trang NCT (FR-10, FR-12). API #12 GET /elders/:id · #17 DELETE /elders/:id/device
-// Có: thông tin NCT + nút Sửa (F05), thẻ Máy NCT (gắn → F07, gỡ máy).
-// TODO(FR-11, 13, 14, 20, 42, 45): thẻ sự cố đang mở và lưới mục (hồ sơ y tế, camera, vòng tay, nhịp tim, gói, lịch sử).
+// Có: thông tin NCT + nút Sửa (F05), thẻ Máy NCT (gắn → F07, gỡ máy), mục Hồ sơ y tế (F08), Gói dịch vụ (F15).
+// TODO(FR-13, 14, 42, 45): thẻ sự cố đang mở và các mục còn lại của lưới (camera, vòng tay, nhịp tim, lịch sử).
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
 import '../shared/theme.dart';
 import 'f05_elder_form_screen.dart';
 import 'f07_pair_code_screen.dart';
+import 'f08_medical_records_screen.dart';
+import 'f15_packages_screen.dart';
 
 class ElderScreen extends StatefulWidget {
   const ElderScreen({super.key, required this.elderId});
@@ -150,6 +152,25 @@ class _ElderScreenState extends State<ElderScreen> {
                       ),
                   ],
                 ),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // 4. Lưới mục — mới có Hồ sơ y tế, Gói dịch vụ
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.medical_information_outlined),
+                title: const Text('Hồ sơ y tế'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => open(MedicalRecordsScreen(elderId: widget.elderId)),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.workspace_premium_outlined),
+                title: const Text('Gói dịch vụ'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => open(PackagesScreen(elderId: widget.elderId, elderName: e['fullName'])),
               ),
             ),
           ],

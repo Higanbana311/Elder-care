@@ -164,10 +164,7 @@ class _AccountScreenState extends State<AccountScreen> {
     }
     await session.clear();
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const PairScreen()),
-      (route) => false,
-    );
+    Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const PairScreen()), (route) => false);
   }
 
   @override
@@ -199,10 +196,13 @@ class _AccountScreenState extends State<AccountScreen> {
   Widget buildBody() {
     if (loadError != null) {
       return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(loadError!),
-          TextButton(onPressed: loadMe, child: const Text('Thử lại')),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(loadError!),
+            TextButton(onPressed: loadMe, child: const Text('Thử lại')),
+          ],
+        ),
       );
     }
     if (me == null) return const Center(child: CircularProgressIndicator());
@@ -227,18 +227,12 @@ class _AccountScreenState extends State<AccountScreen> {
         Text('Số điện thoại: ${me!['phone']}'),
         Text('Vai trò: ${roleLabels[me!['role']] ?? me!['role']}'),
         const SizedBox(height: 16),
-        FilledButton(
-          onPressed: savingProfile ? null : saveProfile,
-          child: const Text('Lưu'),
-        ),
+        FilledButton(onPressed: savingProfile ? null : saveProfile, child: const Text('Lưu')),
         const Divider(height: 48),
 
         // --- Đổi mật khẩu (FR-04) ---
         if (!showPasswordForm)
-          OutlinedButton(
-            onPressed: () => setState(() => showPasswordForm = true),
-            child: const Text('Đổi mật khẩu'),
-          ),
+          OutlinedButton(onPressed: () => setState(() => showPasswordForm = true), child: const Text('Đổi mật khẩu')),
         if (showPasswordForm) ...passwordForm(),
         const Divider(height: 48),
 
@@ -248,7 +242,9 @@ class _AccountScreenState extends State<AccountScreen> {
           child: const Text('Đăng xuất', style: TextStyle(color: danger)),
         ),
         const SizedBox(height: 16),
-        const Center(child: Text('Phiên bản $appVersion', style: TextStyle(color: textMuted))),
+        const Center(
+          child: Text('Phiên bản $appVersion', style: TextStyle(color: textMuted)),
+        ),
       ],
     );
   }
@@ -273,10 +269,7 @@ class _AccountScreenState extends State<AccountScreen> {
         decoration: InputDecoration(labelText: 'Nhập lại mật khẩu mới', errorText: confirmError),
       ),
       const SizedBox(height: 16),
-      FilledButton(
-        onPressed: savingPassword ? null : changePassword,
-        child: const Text('Đổi mật khẩu'),
-      ),
+      FilledButton(onPressed: savingPassword ? null : changePassword, child: const Text('Đổi mật khẩu')),
     ];
   }
 }

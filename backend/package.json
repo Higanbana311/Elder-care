@@ -10,17 +10,20 @@
     "test": "jest --runInBand",
     "seed": "node --env-file-if-exists=.env scripts/seed.js",
     "reset-totp": "node --env-file-if-exists=.env scripts/reset-totp.js",
-    "swagger": "node scripts/swagger.js"
+    "swagger": "node scripts/swagger.js",
+    "fake-ipn": "node --env-file-if-exists=.env scripts/fake-ipn.js"
   },
   "engines": {
     "node": ">=24"
   },
   "dependencies": {
     "argon2": "^0.45.2",
+    "cloudinary": "^2.11.0",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.24.12",
+    "multer": "^2.5.0",
     "otplib": "^12.0.1",
     "qrcode": "^1.5.4",
     "swagger-ui-express": "^5.0.1"

@@ -12,6 +12,18 @@ const env = {
   MONGO_URI: process.env.MONGO_URI || 'mongodb://localhost:27017/eldercare?replicaSet=rs0&directConnection=true',
   JWT_SECRET: required('JWT_SECRET'),
   FIELD_ENC_KEY: required('FIELD_ENC_KEY'), // 64 ký tự hex = khóa AES 32 byte
+  CLOUDINARY_URL: process.env.CLOUDINARY_URL || null, // chỉ cần khi có tải tệp (FR-11, FR-30)
+
+  // Địa chỉ backend nhìn từ Internet (Tailscale Funnel) — cổng thanh toán gọi IPN / trả người dùng về đây
+  PUBLIC_URL: process.env.PUBLIC_URL || 'http://localhost:3000',
+  // Cổng thanh toán sandbox (FR-21). Thiếu khóa thì đăng ký gói qua cổng đó báo PAYMENT_GATEWAY_ERROR.
+  VNP_TMN_CODE: process.env.VNP_TMN_CODE || null,
+  VNP_HASH_SECRET: process.env.VNP_HASH_SECRET || null,
+  VNP_URL: process.env.VNP_URL || 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
+  MOMO_PARTNER_CODE: process.env.MOMO_PARTNER_CODE || null,
+  MOMO_ACCESS_KEY: process.env.MOMO_ACCESS_KEY || null,
+  MOMO_SECRET_KEY: process.env.MOMO_SECRET_KEY || null,
+  MOMO_URL: process.env.MOMO_URL || 'https://test-payment.momo.vn/v2/gateway/api/create',
 };
 
 module.exports = env;
