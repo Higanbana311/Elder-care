@@ -1,7 +1,7 @@
 // SCR-C04 — Bảng theo dõi NCT (FR-40, FR-33) — NV theo dõi
-// API: #51 GET /monitor/elders · #52 POST /incidents (tạo sự cố). Tải lại khi có incident.* / elder.updated và mỗi 10 giây (CFG-04).
-// shortcut: chưa có C05 (chi tiết NCT) nên nút "Tạo sự cố" đặt ở từng dòng. Chuyển nút sang C05 khi làm FR-41, FR-42.
-import { App, Button, Form, Input, Modal, Table, Tag, Typography } from 'antd'
+// API: #51 GET /monitor/elders. Tải lại khi có incident.* / elder.updated và mỗi 10 giây (CFG-04).
+// Chạm dòng → C05 (chi tiết NCT, nút "Tạo sự cố"); nút "Xử lý" ở dòng có sự cố → C07.
+import { App, Button, Input, Table, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { callApi } from '../../api.js'
@@ -13,9 +13,6 @@ const REFRESH_MS = 10000 // CFG-04
 export default function C04MonitorPage() {
   const [elders, setElders] = useState(null) // null = đang tải
   const [q, setQ] = useState('')
-  const [creating, setCreating] = useState(null) // NCT đang tạo sự cố
-  const [saving, setSaving] = useState(false)
-  const [form] = Form.useForm()
   const { message } = App.useApp()
   const navigate = useNavigate()
 
@@ -33,29 +30,6 @@ export default function C04MonitorPage() {
   useSocketEvent('incident.new', load)
   useSocketEvent('incident.updated', load)
   useSocketEvent('elder.updated', load)
-
-  // LUỒNG TẠO SỰ CỐ (BP: Real emergency? → Create incident):
-  // Bước 1: nhập ghi chú → POST /incidents (nguồn Nhân viên, nhận xử lý luôn)
-  // Bước 2: mở C07 của sự cố vừa tạo
-  // Lỗi:   NCT vừa có sự cố mở (người khác / AI tạo trước) → mở sự cố đó
-  async function createIncident({ note }) {
-    setSaving(true)
-    try {
-      const inc = await callApi('POST', '/incidents', { elderId: creating.id, note })
-      navigate(`/incidents/${inc.id}`)
-    } catch (e) {
-      const openId = e.details?.find((d) => d.incidentId)?.incidentId
-      if (openId) {
-        message.warning('Người cao tuổi này đang có sự cố mở')
-        navigate(`/incidents/${openId}`)
-      } else if (e.code === 'VALIDATION_ERROR') {
-        form.setFields(e.formErrors())
-      } else {
-        message.error(e.message)
-      }
-    }
-    setSaving(false)
-  }
 
   const columns = [
     {
@@ -81,7 +55,7 @@ export default function C04MonitorPage() {
         hr ? (
           <>
             <Typography.Text type={hr.abnormal ? 'danger' : undefined} strong={hr.abnormal}>{hr.bpm}</Typography.Text>
-            {hr.spo2 && <Typography.Text type="secondary"> · SpO2 {hr.spo2}%</Typography.Text>}
+            {hr.spo2 && <div style={{ fontSize: 12, color: '#5B6570', whiteSpace: 'nowrap' }}>SpO2 {hr.spo2}%</div>}
           </>
         ) : (
           '—'
@@ -111,19 +85,24 @@ export default function C04MonitorPage() {
     {
       title: 'Sự cố đang mở',
       dataIndex: 'openIncident',
-      render: (inc, e) =>
+      render: (inc) =>
         inc ? (
           <>
             <Tag color={inc.status === 'NEW' ? 'red' : 'orange'}>{STATUS_LABELS[inc.status]}</Tag>
             {SOURCE_LABELS[inc.source]} · {formatTime(inc.createdAt)}{' '}
-            <Button size="small" type="primary" onClick={() => navigate(`/incidents/${inc.id}`)}>
+            <Button
+              size="small"
+              type="primary"
+              onClick={(ev) => {
+                ev.stopPropagation() // không mở C05 của dòng
+                navigate(`/incidents/${inc.id}`)
+              }}
+            >
               Xử lý
             </Button>
           </>
         ) : (
-          <Button size="small" onClick={() => setCreating(e)}>
-            Tạo sự cố
-          </Button>
+          '—'
         ),
     },
   ]
@@ -138,28 +117,14 @@ export default function C04MonitorPage() {
         loading={elders === null}
         columns={columns}
         dataSource={(elders ?? []).filter((e) => e.fullName.toLowerCase().includes(keyword))}
-        onRow={(e) => ({ style: e.openIncident ? { background: '#FDECEA' } : undefined })} // dòng có sự cố: nền đỏ nhạt
+        onRow={(e) => ({
+          onClick: () => navigate(`/monitor/elders/${e.id}`),
+          style: { cursor: 'pointer', background: e.openIncident ? '#FDECEA' : undefined }, // dòng có sự cố: nền đỏ nhạt
+        })}
         pagination={false}
         locale={{ emptyText: 'Chưa có người cao tuổi nào được giao' }}
       />
 
-      <Modal
-        title={`Tạo sự cố — ${creating?.fullName ?? ''}`}
-        open={!!creating}
-        okText="Tạo và xử lý"
-        cancelText="Hủy"
-        okButtonProps={{ loading: saving }}
-        onOk={() => form.submit()}
-        onCancel={() => setCreating(null)}
-        afterClose={() => form.resetFields()}
-        destroyOnHidden
-      >
-        <Form form={form} layout="vertical" onFinish={createIncident}>
-          <Form.Item name="note" label="Ghi chú" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập nội dung' }]}>
-            <Input.TextArea rows={4} maxLength={1000} placeholder="Dấu hiệu bất thường bạn thấy" />
-          </Form.Item>
-        </Form>
-      </Modal>
     </>
   )
 }

@@ -2,6 +2,8 @@
 // api-spec #10–#17. Mỗi hàm tự kiểm vai trò + dữ liệu ở đầu hàm; sai thì throw AppError.
 const C = require('../config/constants');
 const Elder = require('../models/Elder.model');
+const User = require('../models/User.model');
+const Profile = require('../models/Profile.model');
 const { AppError } = require('../utils/errors');
 const { GENDERS } = require('../utils/enums');
 const { canAccessElder } = require('../utils/access');
@@ -133,10 +135,16 @@ async function create(user, body) {
   return toElder(elder, null);
 }
 
-// #12 GET /elders/:id — người thân của NCT hoặc NV theo dõi được giao
+// #12 GET /elders/:id — người thân của NCT hoặc NV theo dõi được giao.
+// NV theo dõi nhận thêm family { fullName, phone } để gọi điện cho người thân (C05).
 async function get(user, elderId) {
   const elder = await canAccessElder(user, elderId);
-  return fullElder(elder);
+  const out = await fullElder(elder);
+  if (user.role === 'MONITOR') {
+    const [family, profile] = await Promise.all([User.findById(elder.familyId), Profile.findOne({ userId: elder.familyId })]);
+    out.family = { fullName: profile ? profile.fullName : null, phone: family ? family.phone : null };
+  }
+  return out;
 }
 
 // #13 PUT /elders/:id
