@@ -14,13 +14,14 @@ Tên file mở đầu bằng **mã màn hình trong FSD**, nên biết mã màn 
 | Web CMS (React) | `cms/src/` | `App.jsx` (bản đồ trang + menu) · `pages/auth/C01LoginPage.jsx` · `pages/auth/C02TotpPage.jsx` · `pages/auth/C03AccountPage.jsx` |
 | CMS — gọi API | `cms/src/` | `api.js` (hàm `callApi`, lưu phiên) |
 | Backend — đường dẫn API | `backend/src/routes/` | `auth.routes.js` (#1–#5) · `me.routes.js` (#6–#9) |
-| Backend — kiểm tra | `backend/src/middlewares/` | `validate.js` (kiểm từng ô) · `auth.js` (kiểm token) · `rateLimit.js` |
-| Backend — nghiệp vụ | `backend/src/services/` | `auth.service.js` (mỗi API một hàm) |
+| Backend — chống spam, lỗi | `backend/src/` | `app.js` (rate limit · hàm xử lý lỗi duy nhất) |
+| Backend — nghiệp vụ | `backend/src/services/` | `auth.service.js` (mỗi API một hàm; `checkLogin()` kiểm token; đầu mỗi hàm kiểm dữ liệu) |
+| Backend — luật kiểm dữ liệu | `backend/src/utils/` | `validators.js` (V-PHONE, V-PASS, V-NAME, V-DOB…) |
 | Backend — dữ liệu | `backend/src/models/` | `User.model.js` · `Profile.model.js` |
 
 **Một request luôn đi theo một đường:**
-màn hình → `callApi()` → `routes/*.routes.js` → `middlewares/` (validate, auth) → `controllers/auth.controller.js` →
-`services/auth.service.js` → `models/` (MongoDB). Lỗi ở bất cứ bước nào → `middlewares/error.js` trả
+màn hình → `callApi()` → `app.js` (chống spam) → `routes/*.routes.js` → `controllers/auth.controller.js` →
+`services/auth.service.js` (kiểm token, kiểm dữ liệu, nghiệp vụ) → `models/` (MongoDB). Sai ở bất cứ bước nào → service `throw new AppError(...)` → hàm xử lý lỗi trong `app.js` trả
 `{ error: { code, message, details } }` → màn hình hiện `message`.
 
 ## 2. Đăng ký (FR-01) — app
@@ -29,8 +30,8 @@ màn hình → `callApi()` → `routes/*.routes.js` → `middlewares/` (validate
 |------|-------|--------|
 | 1 | `f02_register_screen.dart` → `register()` | Kiểm "nhập lại mật khẩu" ngay trên app |
 | 2 | `api_client.dart` → `callApi('POST', '/auth/register')` | Gửi họ tên, ngày sinh, SĐT, mật khẩu, `acceptTerms` |
-| 3 | `auth.routes.js` → `POST /register` | `registerLimiter` (5 lần / giờ / IP) → `validate([...])` kiểm từng ô (V-NAME, V-DOB, V-PHONE, V-PASS) |
-| 4 | `auth.service.js` → `register()` | SĐT đã có → `AUTH_PHONE_EXISTS`. Băm mật khẩu (argon2) → tạo `users` + `profiles` trong 1 transaction → ký token |
+| 3 | `app.js` → `auth.routes.js` → `POST /register` | Chống spam 5 lần / giờ / IP → `controller.register` |
+| 4 | `auth.service.js` → `register()` | Đầu hàm: `check.throwIfInvalid({...})` kiểm từng ô (V-NAME, V-DOB, V-PHONE, V-PASS) → sai: `VALIDATION_ERROR`. SĐT đã có → `AUTH_PHONE_EXISTS`. Băm mật khẩu (argon2) → tạo `users` + `profiles` trong 1 transaction → ký token |
 | 5 | `f02_register_screen.dart` | `session.save(token)` → `openHome()` → F04 (danh sách NCT trống) |
 
 ## 3. Đăng nhập (FR-02)
@@ -74,7 +75,7 @@ App `f03_account_screen.dart`, CMS `C03AccountPage.jsx` — cùng các hàm:
 | `logout()` | `POST /auth/logout` | `logout()` | `tokenVersion + 1` → mọi token cũ hết hiệu lực. App về E01, CMS về C01 |
 
 **Vì sao đổi mật khẩu / đăng xuất làm token cũ hết hiệu lực?** Token mang số `tv` (tokenVersion).
-`middlewares/auth.js` → `requireUser()` so `tv` trong token với `users.tokenVersion`; khác nhau → `AUTH_TOKEN_INVALID`.
+`auth.service.js` → `checkLogin()` so `tv` trong token với `users.tokenVersion`; khác nhau → `AUTH_TOKEN_INVALID`.
 
 ## 6. Chạy thử
 

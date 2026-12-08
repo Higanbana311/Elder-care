@@ -26,38 +26,33 @@ AUTH = dict(
     key="auth", title="Tài khoản & xác thực (nhóm auth, me)",
     intro=("Nhóm `auth` hiện thực FR-01 Đăng ký người thân, FR-02 Đăng nhập / đăng xuất, FR-03 TOTP cho Admin, FR-04 Đổi mật khẩu và "
            "FR-05 Hồ sơ cá nhân cho cả app (người thân, nhân viên hiện trường) lẫn Web CMS (nhân viên theo dõi, Admin). Mọi vai trò "
-           "nằm chung collection `users` (QT-01), hồ sơ cá nhân ở `profiles` (1–1). Nhóm cũng cung cấp các middleware dùng chung "
-           "cho mọi route: `requireUser(...roles)` (JWT), `requireDevice` (khóa máy NCT), `requireService` (dịch vụ AI) và bộ xử lý "
-           "lỗi `error.js` đổi `AppError(code)` thành envelope lỗi theo SRS §3.6. File: routes/auth.routes.js, routes/me.routes.js, "
-           "middlewares/auth.js, middlewares/error.js, controllers/auth.controller.js, services/auth.service.js, utils/crypto.js, "
+           "nằm chung collection `users` (QT-01), hồ sơ cá nhân ở `profiles` (1–1). "
+           "Nhóm cũng cung cấp các hàm kiểm dùng chung, controller gọi ở dòng đầu (không có thư mục kiểm riêng): "
+           "authService.checkLogin(req) (JWT → {user, channel}; vai trò do từng service kiểm, sai → FORBIDDEN), "
+           "authService.checkTotpToken(req) (mã tạm TOTP của Admin), authService.checkServiceToken(req) (dịch vụ AI); khóa máy NCT "
+           "do deviceService.checkDevice(req) kiểm (nhóm device). Dữ liệu vào kiểm ở đầu hàm service bằng "
+           "check.throwIfInvalid({...}) (utils/validators.js, luật V-xxx). Rate limit và hàm xử lý lỗi duy nhất đổi AppError(code) "
+           "thành envelope lỗi theo SRS §3.6 nằm trong app.js. File: routes/auth.routes.js, routes/me.routes.js, app.js, "
+           "controllers/auth.controller.js, services/auth.service.js, utils/validators.js, utils/crypto.js, "
            "utils/errors.js, models/User.model.js, models/Profile.model.js."),
     classes=[
-        C("AuthRoutes", "routes", "routes/auth.routes.js + routes/me.routes.js — khai báo endpoint #1–#9 (api-spec §2.1), gắn middleware rồi gọi AuthController.",
-          fields=[("POST /auth/register", "#1 · PUB · rate limit 5 / IP / giờ · validate(registerRules) → register."),
-                  ("POST /auth/login", "#2 · PUB · validate(loginRules) → login."),
-                  ("POST /auth/totp/setup", "#3 · Bearer tempToken (purpose = totp) → totpSetup."),
-                  ("POST /auth/totp/verify", "#4 · Bearer tempToken · validate(V-TOTP) → totpVerify."),
-                  ("POST /auth/logout", "#5 · requireUser() → logout."),
-                  ("GET /me · PUT /me/profile", "#6, #7 · requireUser() → getMe, updateProfile."),
-                  ("PUT /me/password", "#8 · requireUser() (được gọi cả khi mustChangePassword) → changePassword."),
-                  ("PUT /me/push-token", "#9 · requireUser('FAMILY', 'RESPONDER') → setPushToken.")]),
-        C("AuthMiddleware", "middleware", "middlewares/auth.js — xác thực 3 kiểu header (api-spec §1.2); dùng ở mọi file routes.",
-          methods=[("+ requireUser(...roles: Role[]): Middleware",
-                    "Đọc Bearer JWT {sub, role, tv, ch} → User.findById(sub); kiểm status = ACTIVE, tv = tokenVersion, role ∈ roles (rỗng = mọi vai trò); "
-                    "gắn req.user. mustChangePassword → chỉ cho PUT /me/password, POST /auth/logout, GET /me. Lỗi: AUTH_TOKEN_INVALID, "
-                    "AUTH_LOCKED, FORBIDDEN, PASSWORD_CHANGE_REQUIRED."),
-                   ("+ requireDevice(): Middleware",
-                    "X-Device-Key → sha256 → Elder.findOne({'device.keyHash', status: ACTIVE}); gắn req.elder; cập nhật device.lastSeenAt nếu cũ hơn "
-                    "30 s (đặt lại offlineNotified = false). Lỗi: DEVICE_KEY_INVALID."),
-                   ("+ requireService(): Middleware",
-                    "So X-Service-Token với AI_SERVICE_TOKEN bằng crypto.timingSafeEqual. Lỗi: AUTH_TOKEN_INVALID.")]),
-        C("ErrorMiddleware", "middleware", "middlewares/error.js — middleware lỗi cuối chuỗi của app.js.",
+        C("AuthRoutes", "routes", "routes/auth.routes.js + routes/me.routes.js — khai báo endpoint #1–#9 (api-spec §2.1), chỉ nối đường dẫn → AuthController. Cột mô tả ghi quyền theo api-spec: controller gọi authService.checkLogin(req) ở dòng đầu, service kiểm vai trò (sai → FORBIDDEN).",
+          fields=[("POST /auth/register", "#1 · PUB · rate limit 5 / IP / giờ (app.js) → register."),
+                  ("POST /auth/login", "#2 · PUB → login."),
+                  ("POST /auth/totp/setup", "#3 · checkTotpToken (tempToken purpose = totp) → totpSetup."),
+                  ("POST /auth/totp/verify", "#4 · checkTotpToken → totpVerify."),
+                  ("POST /auth/logout", "#5 · mọi vai trò → logout."),
+                  ("GET /me · PUT /me/profile", "#6, #7 · mọi vai trò → getMe, updateProfile."),
+                  ("PUT /me/password", "#8 · mọi vai trò (được gọi cả khi mustChangePassword) → changePassword."),
+                  ("PUT /me/push-token", "#9 · FAMILY, RESPONDER → setPushToken.")]),
+        C("App", "app", "app.js — tạo Express app: rate limit (API chung 300 / phút / IP, đăng ký 5 / giờ / IP), gắn routes, hàm xử lý "
+          "lỗi duy nhất cuối chuỗi.",
           methods=[("+ errorHandler(err: Error, req: Request, res: Response, next: Function): void",
                     "AppError → tra bảng ERRORS (HTTP + message SRS §3.6) → res.status(http).json({error: {code, message, details}}). "
                     "Lỗi lạ → INTERNAL_ERROR 500, ghi log stack (không ghi body / PII).")]),
         C("AppError", "util", "utils/errors.js — lỗi nghiệp vụ có mã; bảng ERRORS chép nguyên SRS §3.6.",
           fields=[("code: string", "Mã lỗi, vd RESPONDER_NOT_AVAILABLE."), ("details?: object", "Thông tin thêm, vd {retryAfterMinutes}, [{field, message}]."),
-                  ("ERRORS: Record<code, {http, message}>", "Hằng số dùng chung cho error.js và test.")]),
+                  ("ERRORS: Record<code, {http, message}>", "Hằng số dùng chung cho app.js và test.")]),
         C("AuthController", "controller", "controllers/auth.controller.js — đọc req, gọi AuthService, trả {data}; không gọi model.",
           methods=[("+ register(req, res): Promise<void>", "#1 → 201 {token, me}."),
                    ("+ login(req, res): Promise<void>", "#2 → {token, me} hoặc {totpRequired, totpSetup, tempToken} (Admin)."),
@@ -74,16 +69,24 @@ AUTH = dict(
                    ("+ login(dto: {phone, password, channel}): Promise<LoginResult>",
                     "Không thấy / sai mật khẩu → failedLogins++, tới CFG-10 (5 lần) → lockedUntil = now + 15 phút → AUTH_TEMP_LOCKED; LOCKED → "
                     "AUTH_LOCKED; kênh sai vai trò (FAMILY/RESPONDER ↔ APP, MONITOR/ADMIN ↔ CMS) → FORBIDDEN. ADMIN → tempToken; còn lại ký token."),
-                   ("+ totpSetup(tempToken: string): Promise<{otpauthUrl, qrDataUrl, secret}>",
+                   ("+ totpSetup(user: User): Promise<{otpauthUrl, qrDataUrl, secret}>",
                     "Chỉ khi totpEnabled = false: authenticator.generateSecret(), lưu totpSecret 🔒, trả QR (qrcode.toDataURL). Khác → FORBIDDEN."),
-                   ("+ totpVerify(tempToken: string, code: string): Promise<{token, me}>",
+                   ("+ totpVerify(user: User, code: string): Promise<{token, me}>",
                     "authenticator.verify({token: code, secret}) window 1; sai → AUTH_TOTP_INVALID (+ failedLogins); đúng → totpEnabled = true, ký token CMS."),
                    ("+ logout(user: User, fcmToken?: string): Promise<void>", "$pull fcmTokens, tokenVersion++; RESPONDER → availability = BUSY."),
                    ("+ changePassword(user: User, current: string, next: string): Promise<{token}>",
                     "Sai mật khẩu hiện tại → AUTH_WRONG_PASSWORD (tính vào CFG-10); next ≠ cũ; lưu hash, mustChangePassword = false, tokenVersion++, ký token mới."),
                    ("+ updateProfile(user: User, dto: {fullName, dob?}): Promise<Me>", "Profile.updateOne({userId})."),
                    ("+ setPushToken(user: User, fcmToken: string): Promise<void>", "$pull rồi $push fcmToken, $slice −5 (≤ 5 token, mới nhất cuối)."),
-                   ("- signToken(user: User, channel: 'APP' | 'CMS'): string", "jwt.sign({sub, role, tv: tokenVersion, ch}, JWT_SECRET, {expiresIn: '30d' | '12h'}).")]),
+                   ("- signToken(user: User, channel: 'APP' | 'CMS'): string", "jwt.sign({sub, role, tv: tokenVersion, ch}, JWT_SECRET, {expiresIn: '30d' | '12h'})."),
+                   ("+ checkLogin(req: Request): Promise<{user, channel}>",
+                    "Controller gọi ở dòng đầu mọi API cần đăng nhập. Đọc Bearer JWT {sub, role, tv, ch} → User.findById(sub); kiểm status = "
+                    "ACTIVE, tv = tokenVersion. mustChangePassword → chỉ cho PUT /me/password, POST /auth/logout, GET /me. Vai trò do từng "
+                    "service tự kiểm (FORBIDDEN). Lỗi: AUTH_TOKEN_INVALID, AUTH_LOCKED, PASSWORD_CHANGE_REQUIRED."),
+                   ("+ checkTotpToken(req: Request): Promise<User>",
+                    "#3, #4: chỉ nhận mã tạm purpose = totp (5 phút) của ADMIN. Lỗi: AUTH_TOKEN_INVALID, AUTH_LOCKED."),
+                   ("+ checkServiceToken(req: Request): void",
+                    "#77–#79: so X-Service-Token với AI_SERVICE_TOKEN bằng crypto.timingSafeEqual. Lỗi: AUTH_TOKEN_INVALID.")]),
         C("CryptoUtil", "util", "utils/crypto.js — mã hóa trường 🔒 và sinh mã ngẫu nhiên (LLD §2.4).",
           methods=[("+ encrypt(text: string): string", "AES-256-GCM với FIELD_ENC_KEY, IV 12 byte mới → 'v1:<iv>:<tag>:<ciphertext>'."),
                    ("+ decrypt(blob: string): string", "Ngược lại encrypt; sai tag → throw (dữ liệu bị sửa)."),
@@ -99,14 +102,14 @@ AUTH = dict(
         C("Profile", "model", "models/Profile.model.js — collection profiles, 1–1 với users.",
           fields=[("userId: ObjectId", "unique → users."), ("fullName: String", "V-NAME."), ("dob: Date", "V-DOB, tùy chọn.")]),
     ],
-    grid=[["AuthRoutes", "AuthMiddleware", "ErrorMiddleware"],
+    grid=[["AuthRoutes", None, "App"],
           ["AuthController", None, "AppError"],
           ["AuthService", "CryptoUtil", None],
           ["User", "Profile", None]],
-    edges=[("AuthRoutes", "AuthMiddleware", "dep", "h"), ("AuthRoutes", "AuthController", "dep", "v"),
+    edges=[("App", "AuthRoutes", "dep", "h"), ("AuthRoutes", "AuthController", "dep", "v"),
            ("AuthController", "AuthService", "dep", "v"), ("AuthService", "CryptoUtil", "dep", "h"),
            ("AuthService", "User", "dep", "v"), ("AuthService", "Profile", "dep", "bt", dict(oa=40)),
-           ("ErrorMiddleware", "AppError", "dep", "v")],
+           ("App", "AppError", "dep", "v")],
     seqs=[
         ("Đăng nhập app / Web CMS (FR-02)",
          "Một endpoint cho mọi vai trò; channel cho biết app hay CMS. Admin không nhận token ngay mà nhận tempToken 5 phút để qua bước "
@@ -172,13 +175,13 @@ ELDERS = dict(
            "utils/access.js, models/Elder.model.js."),
     classes=[
         C("EldersRoutes", "routes", "routes/elders.routes.js (#10–#17) + routes/monitor.routes.js (#51).",
-          fields=[("GET /elders · POST /elders", "#10, #11 · requireUser('FAMILY') → list, create."),
-                  ("GET /elders/:id", "#12 · requireUser('FAMILY', 'MONITOR') → get."),
-                  ("PUT /elders/:id · DELETE /elders/:id", "#13, #14 · requireUser('FAMILY') → update, remove."),
+          fields=[("GET /elders · POST /elders", "#10, #11 · FAMILY → list, create."),
+                  ("GET /elders/:id", "#12 · FAMILY, MONITOR → get."),
+                  ("PUT /elders/:id · DELETE /elders/:id", "#13, #14 · FAMILY → update, remove."),
                   ("POST /elders/:id/pair-code", "#15 · FAMILY → createPairCode."),
                   ("GET /elders/:id/pair-status", "#16 · FAMILY → pairStatus (F07 hỏi mỗi 2 s)."),
                   ("DELETE /elders/:id/device", "#17 · FAMILY → unpairDevice."),
-                  ("GET /monitor/elders", "#51 · requireUser('MONITOR') → listForMonitor.")]),
+                  ("GET /monitor/elders", "#51 · MONITOR → listForMonitor.")]),
         C("EldersController", "controller", "controllers/elders.controller.js.",
           methods=[("+ list · create · get · update · remove(req, res)", "#10–#14 → ElderSummary[] / Elder / 204."),
                    ("+ createPairCode(req, res): Promise<void>", "#15 → 201 {code, qrText: 'eldercare://pair?code=…', expiresAt}."),
@@ -288,11 +291,11 @@ DEVICE = dict(
     classes=[
         C("DeviceRoutes", "routes", "routes/device.routes.js (#42–#46).",
           fields=[("POST /device/pair", "#42 · PUB · rate limit 10 / IP / phút → pair."),
-                  ("GET /device/me", "#43 · requireDevice → me."),
-                  ("PUT /device/push-token", "#44 · requireDevice → setPushToken."),
-                  ("POST /device/sos", "#45 · requireDevice · validate(cause SOS | FALL, mặc định SOS) → sos."),
-                  ("POST /device/heart-rate", "#46 · requireDevice · validate(≤ 360 bản ghi; spo2 70–100 hoặc null) → heartRate.")]),
-        C("DeviceController", "controller", "controllers/device.controller.js — req.elder do requireDevice gắn.",
+                  ("GET /device/me", "#43 · DEV → me."),
+                  ("PUT /device/push-token", "#44 · DEV → setPushToken."),
+                  ("POST /device/sos", "#45 · DEV → sos (service kiểm cause SOS | FALL, mặc định SOS)."),
+                  ("POST /device/heart-rate", "#46 · DEV → heartRate (service kiểm ≤ 360 bản ghi; spo2 70–100 hoặc null).")]),
+        C("DeviceController", "controller", "controllers/device.controller.js — dòng đầu gọi deviceService.checkDevice(req) lấy elder (trừ #42).",
           methods=[("+ pair(req, res): Promise<void>", "#42 → 201 {deviceKey, elder: {id, fullName}}."),
                    ("+ me(req, res): Promise<void>", "#43 → {elder, plan, wearableCode, openIncident}."),
                    ("+ setPushToken(req, res): Promise<void>", "#44 → 204."),
@@ -309,7 +312,10 @@ DEVICE = dict(
                     "cause = FALL (FR-34): activePlan.tier ≠ ADVANCED → PLAN_REQUIRED (QT-11), có → incidents.raise(elderId, 'WEARABLE_FALL', {location}); "
                     "cause = SOS (mặc định) → incidents.raise(elderId, 'SOS', {location})."),
                    ("+ heartRate(elder: Elder, readings: Reading[]): Promise<{accepted}>",
-                    "time không ở tương lai, không cũ hơn 1 giờ → heartRate.ingest(elder, readings).")]),
+                    "time không ở tương lai, không cũ hơn 1 giờ → heartRate.ingest(elder, readings)."),
+                   ("+ checkDevice(req: Request): Promise<Elder>",
+                    "Controller gọi ở dòng đầu #43–#46. X-Device-Key → sha256 → Elder.findOne({'device.keyHash', status: ACTIVE}); cập nhật "
+                    "device.lastSeenAt nếu cũ hơn 30 s (đặt lại offlineNotified = false). Lỗi: DEVICE_KEY_INVALID.")]),
         C("ElderBackgroundService", "flutter", "elder_mode/background/elder_service.dart — foreground service trên máy NCT (LLD §2.7).",
           methods=[("+ tick(): Future<void>", "Mỗi 60 s GET /device/me; DEVICE_KEY_INVALID → xóa deviceKey, về E01; có wearableCode → đảm bảo đang nối BLE."),
                    ("+ connectBand(code: String): Future<void>", "Quét BLE tên EC-<code>, đọc đặc tính wearableCode để xác nhận, bật notify Heart Rate 0x2A37 + wornState + spo2 (4ec10004), "
@@ -321,18 +327,17 @@ DEVICE = dict(
                     "sosButton (giữ CFG-12) → như giữ nút SOS ở E03: lấy GPS ≤ 10 s, POST /device/sos {location}, mở E04; fallAlert → "
                     "POST /device/sos {location, cause: 'FALL'}, E04 \"Phát hiện ngã — đã báo trung tâm\"; PLAN_REQUIRED → bỏ, không mở E04; "
                     "mất mạng → thử lại mỗi 10 s.")]),
-        R("AuthMiddleware", "middleware", "middlewares/auth.js", methods=[("+ requireDevice()", "")]),
         R("HeartRateService", "service", "services/heartRate.service.js", methods=[("+ ingest(elder, readings)", "")]),
         INCIDENTS("+ raise(elderId, source, payload)"),
         CRYPTO("+ randomToken(bytes)", "+ sha256(text)"),
         R("Elder", "model", "models/Elder.model.js", fields=[("device: {keyHash, fcmToken, pairedAt, lastSeenAt, offlineNotified}", "")]),
         BILLING("+ activePlan(elderId)"),
     ],
-    grid=[["ElderBackgroundService", "DeviceRoutes", "AuthMiddleware"],
+    grid=[["ElderBackgroundService", "DeviceRoutes", None],
           [None, "DeviceController", None],
           ["HeartRateService", "DeviceService", "IncidentsService"],
           ["CryptoUtil", "Elder", "BillingService"]],
-    edges=[("ElderBackgroundService", "DeviceRoutes", "dep", "h", dict(label="HTTPS")), ("DeviceRoutes", "AuthMiddleware", "dep", "h"),
+    edges=[("ElderBackgroundService", "DeviceRoutes", "dep", "h", dict(label="HTTPS")),
            ("DeviceRoutes", "DeviceController", "dep", "v"), ("DeviceController", "DeviceService", "dep", "v"),
            ("DeviceService", "HeartRateService", "dep", "h"), ("DeviceService", "IncidentsService", "dep", "h"),
            ("DeviceService", "Elder", "dep", "v"), ("DeviceService", "CryptoUtil", "dep", "bt", dict(oa=-40)),
@@ -374,7 +379,7 @@ DEVICE = dict(
           ("r", "DS", "DC", "{ incidentId | null, noPlan }"), ("r", "DC", "D", "201 → E04")]),
     ],
     queries=[
-        ("Xác thực máy NCT (requireDevice, index unique sparse device.keyHash)",
+        ("Xác thực máy NCT (deviceService.checkDevice, index unique sparse device.keyHash)",
          "const elder = await Elder.findOne({ 'device.keyHash': sha256(req.get('X-Device-Key')), status: 'ACTIVE' });"),
         ("Cập nhật lastSeenAt tối đa 30 s / lần (đặt lại cờ đã báo mất kết nối)",
          "await Elder.updateOne({ _id: elder._id, 'device.lastSeenAt': { $lt: new Date(Date.now() - 30_000) } },\n"
@@ -403,17 +408,14 @@ RECORDS = dict(
     intro=("Nhóm `medicalRecords` hiện thực FR-11 Hồ sơ y tế của NCT (bệnh nền, tiền sử, dị ứng, thuốc đang dùng, khác) và phần xem "
            "của FR-42 cho nhân viên theo dõi. Nội dung `medicalHistory` mã hóa AES-256-GCM; tệp đính kèm (ảnh / PDF ≤ 5 MB) lưu "
            "Cloudinary chế độ authenticated, API chỉ trả URL có chữ ký hạn CFG-15 (QT-16). Admin không xem được (QT-02). File: "
-           "routes/medicalRecords.routes.js, middlewares/upload.js, controllers/medicalRecords.controller.js, "
+           "routes/medicalRecords.routes.js, controllers/medicalRecords.controller.js, "
            "services/medicalRecords.service.js, utils/media.js, models/MedicalRecord.model.js."),
     classes=[
         C("MedicalRecordsRoutes", "routes", "routes/medicalRecords.routes.js (#18–#21).",
-          fields=[("GET /elders/:id/medical-records", "#18 · requireUser('FAMILY', 'MONITOR') → list (?type=)."),
-                  ("POST /elders/:id/medical-records", "#19 · FAMILY · upload.single('file') · validate → create."),
-                  ("PUT /medical-records/:id", "#20 · FAMILY · upload.single('file') → update (removeFile = true để bỏ tệp)."),
+          fields=[("GET /elders/:id/medical-records", "#18 · FAMILY, MONITOR → list (?type=)."),
+                  ("POST /elders/:id/medical-records", "#19 · FAMILY · fileUpload.single('file') → create (service kiểm V-FILE, dữ liệu)."),
+                  ("PUT /medical-records/:id", "#20 · FAMILY · fileUpload.single('file') → update (removeFile = true để bỏ tệp)."),
                   ("DELETE /medical-records/:id", "#21 · FAMILY → remove.")]),
-        C("UploadMiddleware", "middleware", "middlewares/upload.js — multer.memoryStorage(); tệp nằm trong RAM rồi đẩy thẳng lên Cloudinary.",
-          methods=[("+ recordFile: Middleware", "single('file'), V-FILE: JPG / PNG / PDF, ≤ 5 MB → sai: VALIDATION_ERROR."),
-                   ("+ detectionFiles: Middleware", "fields image (JPG ≤ 2 MB) + clip (MP4 ≤ 20 MB) cho /internal/detections.")]),
         C("MedicalRecordsController", "controller", "controllers/medicalRecords.controller.js.",
           methods=[("+ list(req, res): Promise<void>", "#18 → MedicalRecord[]."), ("+ create(req, res): Promise<void>", "#19 → 201 MedicalRecord."),
                    ("+ update(req, res): Promise<void>", "#20 → MedicalRecord."), ("+ remove(req, res): Promise<void>", "#21 → 204.")]),
@@ -431,7 +433,11 @@ RECORDS = dict(
           methods=[("+ upload(buffer: Buffer, opts: {folder, resourceType}): Promise<string>", "upload_stream({type: 'authenticated'}) → publicId."),
                    ("+ signedUrl(publicId: string, resourceType: string, format: string): string",
                     "cloudinary.utils.private_download_url(…, {type: 'authenticated', expires_at: now + CFG-15 (1 giờ)})."),
-                   ("+ destroy(publicId: string, resourceType: string): Promise<void>", "uploader.destroy; lỗi chỉ ghi log.")]),
+                   ("+ destroy(publicId: string, resourceType: string): Promise<void>", "uploader.destroy; lỗi chỉ ghi log."),
+                   ("+ fileUpload: Multer",
+                    "multer({storage: memoryStorage()}) gắn trên route có tệp: fileUpload.single('file') (#19, #20), "
+                    "fileUpload.fields([image, clip]) (#78); tệp nằm trong RAM rồi đẩy thẳng lên Cloudinary. Service kiểm V-FILE: hồ sơ JPG / "
+                    "PNG / PDF ≤ 5 MB; detections ảnh JPG ≤ 2 MB + clip MP4 ≤ 20 MB → sai: VALIDATION_ERROR.")]),
         ACCESS("+ canAccessElder(user, elderId, opts)"),
         CRYPTO("+ encrypt(text)", "+ decrypt(blob)"),
         C("MedicalRecord", "model", "models/MedicalRecord.model.js — collection medical_records (LLD §1.5).",
@@ -440,13 +446,13 @@ RECORDS = dict(
                   ("file: {publicId, resourceType, format, bytes, originalName} | null", "Cloudinary authenticated."),
                   ("createdBy: ObjectId", "→ users.")]),
     ],
-    grid=[[None, "MedicalRecordsRoutes", "UploadMiddleware"],
+    grid=[[None, "MedicalRecordsRoutes", "MediaUtil"],
           [None, "MedicalRecordsController", None],
-          ["AccessUtil", "MedicalRecordsService", "MediaUtil"],
+          ["AccessUtil", "MedicalRecordsService", None],
           ["CryptoUtil", "MedicalRecord", None]],
-    edges=[("MedicalRecordsRoutes", "UploadMiddleware", "dep", "h"), ("MedicalRecordsRoutes", "MedicalRecordsController", "dep", "v"),
+    edges=[("MedicalRecordsRoutes", "MediaUtil", "dep", "h"), ("MedicalRecordsRoutes", "MedicalRecordsController", "dep", "v"),
            ("MedicalRecordsController", "MedicalRecordsService", "dep", "v"), ("MedicalRecordsService", "AccessUtil", "dep", "h"),
-           ("MedicalRecordsService", "MediaUtil", "dep", "h"), ("MedicalRecordsService", "MedicalRecord", "dep", "v"),
+           ("MedicalRecordsService", "MediaUtil", "dep", "cor", dict(sa="r", cx=("g", 1, 0), yb=70)), ("MedicalRecordsService", "MedicalRecord", "dep", "v"),
            ("MedicalRecordsService", "CryptoUtil", "dep", "bt", dict(oa=-40))],
     seqs=[
         ("Thêm hồ sơ y tế có tệp đính kèm (FR-11)",
@@ -490,10 +496,10 @@ CAMERAS = dict(
            "utils/mediamtx.js, models/Camera.model.js."),
     classes=[
         C("CamerasRoutes", "routes", "routes/cameras.routes.js (#22–#26).",
-          fields=[("GET /elders/:id/cameras", "#22 · requireUser('FAMILY', 'MONITOR') → list."),
-                  ("POST /elders/:id/cameras", "#23 · FAMILY · validate(V-RTSP, tên 2–50) → create."),
+          fields=[("GET /elders/:id/cameras", "#22 · FAMILY, MONITOR → list."),
+                  ("POST /elders/:id/cameras", "#23 · FAMILY → create (service kiểm V-RTSP, tên 2–50)."),
                   ("PUT /cameras/:id · DELETE /cameras/:id", "#24, #25 · FAMILY → update, remove."),
-                  ("POST /cameras/:id/live", "#26 · requireUser('FAMILY', 'MONITOR') → startLive.")]),
+                  ("POST /cameras/:id/live", "#26 · FAMILY, MONITOR → startLive.")]),
         C("CamerasController", "controller", "controllers/cameras.controller.js.",
           methods=[("+ list · create · update · remove(req, res)", "#22–#25 → Camera[] / Camera / 204."),
                    ("+ startLive(req, res): Promise<void>", "#26 → 201 {hlsUrl, expiresAt}.")]),
@@ -594,9 +600,9 @@ WEARABLES = dict(
            "models/Wearable.model.js, models/HeartRateReading.model.js."),
     classes=[
         C("WearablesRoutes", "routes", "routes/wearables.routes.js (#27, #28) + routes/heartRate.routes.js (#29, #30).",
-          fields=[("POST /elders/:id/wearable", "#27 · requireUser('FAMILY') → WearablesController.pair."),
+          fields=[("POST /elders/:id/wearable", "#27 · FAMILY → WearablesController.pair."),
                   ("DELETE /elders/:id/wearable", "#28 · FAMILY → unpair."),
-                  ("GET /elders/:id/heart-rate", "#29 · requireUser('FAMILY', 'MONITOR') → HeartRateController.series (?range=1h|24h|7d)."),
+                  ("GET /elders/:id/heart-rate", "#29 · FAMILY, MONITOR → HeartRateController.series (?range=1h|24h|7d)."),
                   ("GET /elders/:id/heart-rate/latest", "#30 · FAMILY, MONITOR → latest.")]),
         C("WearablesController", "controller", "controllers/wearables.controller.js.",
           methods=[("+ pair(req, res): Promise<void>", "#27 → 201 Wearable."), ("+ unpair(req, res): Promise<void>", "#28 → 204.")]),

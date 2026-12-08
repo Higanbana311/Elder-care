@@ -200,7 +200,7 @@ def pkg_backend():
     c = P.new_canvas(1330, 740)
     pk, dep, top = P.pkg, P.dep, P.top
     ro = pk(c, 420, 20, "routes")
-    mw = pk(c, 700, 20, "middlewares")
+    ap = pk(c, 700, 20, "app.js")
     co = pk(c, 420, 170, "controllers")
     jb = pk(c, 80, 170, "jobs")
     sv = pk(c, 420, 320, "services")
@@ -210,7 +210,7 @@ def pkg_backend():
     cf = pk(c, 80, 470, "config")
     db = pk(c, 420, 620, "mongo_db")
     ext = [pk(c, x, 620, n, w=150) for x, n in zip([640, 820, 1000, 1170], ["fcm", "cloudinary", "vnpay_momo", "mediamtx"])]
-    dep(c, [(ro.x + ro.w, ro.cy), (mw.x, ro.cy)])
+    dep(c, [(ap.x, ap.cy), (ro.x + ro.w, ap.cy)])
     dep(c, [(ro.cx, ro.y + ro.h), top(co, ro.cx)])
     dep(c, [(co.cx, co.y + co.h), top(sv, co.cx)])
     dep(c, [(sv.cx, sv.y + sv.h), top(mo, sv.cx)])
@@ -229,7 +229,7 @@ FIG_ERD = [("erd_cr03_1_account", "Hình: ERD nhóm 1 – " + G1 + " (users, pro
            ("erd_cr03_2_billing", "Hình: ERD nhóm 2 – " + G2 + " (service_packages, subscriptions, payments)"),
            ("erd_cr03_3_incident", "Hình: ERD nhóm 3 – " + G3 + " (incidents, media, rescue_missions, notifications)")]
 FIG_PKG = [("pkg_cr03_1_system", "Hình: Package diagram tổng thể hệ thống ElderCare — mũi tên nét đứt = phụ thuộc (gọi / dùng); app và CMS phát luồng HLS từ mediamtx"),
-           ("pkg_cr03_2_backend", "Hình: Package diagram backend Express (backend/src) — gọi một chiều routes → middlewares → controllers → services → models")]
+           ("pkg_cr03_2_backend", "Hình: Package diagram backend Express (backend/src) — gọi một chiều routes → controllers → services → models; app.js gắn routes, rate limit và hàm xử lý lỗi")]
 DB_INTRO = ("CSDL vận hành là MongoDB 8 (chạy trên MongoDB Atlas M0, replica set có sẵn để dùng transaction), gồm 14 collection; mỗi \"table\" trong tài liệu này "
             "là một collection. Sơ đồ tách 3 hình theo nhóm nghiệp vụ; collection thuộc nhóm khác vẽ thu gọn (đầu bảng màu xám, chỉ "
             "khóa và vài trường) để nối quan hệ. ERD khái niệm của nhóm ở mục 2.5; các chỗ đã chuẩn hóa so với ERD khái niệm ghi ở LLD §1.1 (E-1..E-8).")
@@ -269,20 +269,21 @@ PKG_ROWS = [("Tổng thể hệ thống", [
     ("vnpay_momo", "Cổng thanh toán (sandbox): tạo giao dịch, IPN server-to-server."),
     ("ip_camera", "Camera IP tại nhà NCT, cung cấp luồng RTSP.")]),
   ("Backend (backend/src)", [
-    ("routes", "16 file x.routes.js: khai báo endpoint, gắn middleware, gọi controller."),
-    ("middlewares", "auth.js (requireUser, requireDevice, requireService), validate.js (express-validator), upload.js (multer), error.js, rate limit."),
-    ("controllers", "x.controller.js: đọc req, gọi service, trả { data }; không gọi model."),
-    ("services", "x.service.js theo nhóm nghiệp vụ (auth, elders, device, medicalRecords, cameras, wearables, heartRate, billing, incidents, missions, notifications, admin): nghiệp vụ, transaction."),
+    ("routes", "16 file x.routes.js: chỉ nối đường dẫn → controller; route có tệp gắn fileUpload (multer, utils/media.js)."),
+    ("app.js", "Tạo Express app: rate limit (express-rate-limit), gắn 16 file routes, hàm xử lý lỗi duy nhất đổi AppError thành envelope lỗi chuẩn."),
+    ("controllers", "x.controller.js: dòng đầu kiểm đăng nhập (authService.checkLogin, deviceService.checkDevice), gọi service, trả { data }; không gọi model."),
+    ("services", "x.service.js theo nhóm nghiệp vụ (auth, elders, device, medicalRecords, cameras, wearables, heartRate, billing, incidents, missions, notifications, admin): kiểm dữ liệu (check.throwIfInvalid) và vai trò (throw AppError), nghiệp vụ, transaction."),
     ("models", "14 model Mongoose (User, Profile, Elder, MedicalRecord, Camera, Wearable, HeartRateReading, ServicePackage, Subscription, Payment, Incident, Media, RescueMission, Notification)."),
     ("socket", "socket/index.js: namespace /cms, room user:<id> / monitors, emitIncidentNew / emitIncidentUpdated / emitElderUpdated."),
     ("jobs", "jobs/deviceMonitor.js: setInterval 60 s — việc định kỳ duy nhất."),
-    ("utils", "enums, errors (AppError), crypto, access (canAccessElder / Incident / Mission), push (FCM), media (Cloudinary), mediamtx, payment/vnpay, payment/momo."),
+    ("utils", "enums, errors (AppError), validators (luật V-xxx), crypto, access (canAccessElder / Incident / Mission), push (FCM), media (Cloudinary, multer), mediamtx, payment/vnpay, payment/momo."),
     ("config", "env, db, constants (CFG-01..15), swagger — dùng chung mọi lớp.")])]
 NAMING = [
-    "Backend chia theo lớp (HLD ADR-19): routes/ middlewares/ controllers/ services/ models/; tên file theo nhóm nghiệp vụ "
-    "(x.routes.js, x.controller.js, x.service.js, Model.model.js); gọi một chiều route → middleware → controller → service → model.",
-    "Service nhóm A cần ghi collection của nhóm B thì gọi hàm service B; lỗi nghiệp vụ throw new AppError(code), error.js trả "
-    "envelope lỗi chuẩn; Swagger tự sinh ở /api/docs.",
+    "Backend chia theo lớp (HLD ADR-19): routes/ controllers/ services/ models/; tên file theo nhóm nghiệp vụ "
+    "(x.routes.js, x.controller.js, x.service.js, Model.model.js); gọi một chiều route → controller → service → model; kiểm token, "
+    "dữ liệu, vai trò nằm trong service (không có thư mục kiểm riêng).",
+    "Service nhóm A cần ghi collection của nhóm B thì gọi hàm service B; lỗi nghiệp vụ throw new AppError(code), hàm xử lý lỗi cuối "
+    "app.js trả envelope lỗi chuẩn; Swagger tự sinh ở /api/docs.",
     "Collection đặt tên snake_case số nhiều tiếng Anh; trường camelCase; khóa _id: ObjectId, tham chiếu <thucThe>Id; giá trị enum "
     "là mã tiếng Anh viết hoa (NEW, IN_PROGRESS, PAID…) khai một lần ở utils/enums.js.",
     "App ở apps/mobile (1 APK): lib/elder_mode, lib/family_mode, lib/responder_mode, lib/shared, dịch vụ nền trong elder_mode/background; "

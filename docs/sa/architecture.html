@@ -102,7 +102,7 @@ const DATA = {
     ]},
     { id:"L2", name:"Cổng / Edge", note:"1 cửa HTTPS", blocks:[
       {id:"funnel", name:"Tailscale Funnel", status:"keep", techs:["HTTPS 443","*.ts.net"], desc:"/ → backend:3000 (REST · Socket.IO /cms · file CMS · IPN) · /live → mediamtx:8888. Mongo và /internal không lộ ra ngoài."},
-      {id:"auth", name:"Xác thực & phân quyền", status:"change", techs:["JWT + tokenVersion","argon2id","otplib (TOTP Admin)","X-Device-Key"], serves:"NFR · QT-02", desc:"requireUser(roles) · requireDevice · requireService; quyền dữ liệu bằng utils/access.js (FAMILY: NCT của mình · MONITOR: NCT được giao / chưa giao · RESPONDER: nhiệm vụ của mình · ADMIN: không xem dữ liệu sức khỏe). Không OTP."}
+      {id:"auth", name:"Xác thực & phân quyền", status:"change", techs:["JWT + tokenVersion","argon2id","otplib (TOTP Admin)","X-Device-Key"], serves:"NFR · QT-02", desc:"kiểm trong service (không middleware): authService.checkLogin · deviceService.checkDevice · authService.checkServiceToken; vai trò do service kiểm; quyền dữ liệu bằng utils/access.js (FAMILY: NCT của mình · MONITOR: NCT được giao / chưa giao · RESPONDER: nhiệm vụ của mình · ADMIN: không xem dữ liệu sức khỏe). Không OTP."}
     ]},
     { id:"L3", name:"Dịch vụ", note:"backend Express 5 + AI + MediaMTX", blocks:[
       {id:"be-core", name:"backend · Tài khoản, NCT & thiết bị", status:"change", techs:["Express 5","Node 24"], serves:"auth · elders · medicalRecords · cameras · wearables · device", desc:"Đăng ký / đăng nhập / TOTP, hồ sơ NCT, hồ sơ y tế, mã QR gắn máy, camera (khai path MediaMTX), ghép vòng tay từ kho, API máy NCT."},

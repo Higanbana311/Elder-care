@@ -1,5 +1,5 @@
 // Nghiệp vụ tài khoản: FR-01 đăng ký, FR-02 đăng nhập / đăng xuất, FR-03 TOTP, FR-04 đổi mật khẩu, FR-05 hồ sơ.
-// Trình tự theo LLD §4.6.
+// Trình tự theo LLD §4.6. Mỗi hàm tự kiểm dữ liệu gửi lên ở đầu hàm; sai thì throw AppError.
 const argon2 = require('argon2');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
@@ -13,6 +13,7 @@ const Profile = require('../models/Profile.model');
 const { AppError } = require('../utils/errors');
 const { CHANNEL_ROLES } = require('../utils/enums');
 const { encrypt, decrypt } = require('../utils/crypto');
+const check = require('../utils/validators');
 
 authenticator.options = { window: 1 }; // cho lệch ±1 bước 30 giây (FR-03)
 
@@ -65,10 +66,65 @@ async function recordFailure(user, errorCode) {
   throw new AppError(errorCode);
 }
 
+// ---------- Kiểm đăng nhập (controller gọi ở dòng đầu) ----------
+
+// Khi tài khoản còn cờ "phải đổi mật khẩu" (QT-13) thì chỉ được gọi các API này
+const ALLOWED_WHEN_MUST_CHANGE = ['GET /api/v1/me', 'PUT /api/v1/me/password', 'POST /api/v1/auth/logout'];
+
+// Đọc "Authorization: Bearer <token>" và giải mã. Thiếu / sai / hết hạn → AUTH_TOKEN_INVALID
+function readToken(req) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) throw new AppError('AUTH_TOKEN_INVALID');
+  try {
+    return jwt.verify(token, env.JWT_SECRET);
+  } catch {
+    throw new AppError('AUTH_TOKEN_INVALID');
+  }
+}
+
+// API cần đăng nhập: const { user, channel } = await authService.checkLogin(req);
+// channel là 'APP' hoặc 'CMS'. Kiểm vai trò thì service tự throw FORBIDDEN.
+async function checkLogin(req) {
+  const payload = readToken(req);
+  if (payload.purpose) throw new AppError('AUTH_TOKEN_INVALID'); // mã tạm TOTP không dùng được ở đây
+
+  const user = await User.findById(payload.sub);
+  if (!user || user.tokenVersion !== payload.tv) throw new AppError('AUTH_TOKEN_INVALID');
+  if (user.status === 'LOCKED') throw new AppError('AUTH_LOCKED');
+
+  const api = req.method + ' ' + req.originalUrl.split('?')[0];
+  if (user.mustChangePassword && !ALLOWED_WHEN_MUST_CHANGE.includes(api)) {
+    throw new AppError('PASSWORD_CHANGE_REQUIRED');
+  }
+  return { user, channel: payload.ch };
+}
+
+// Chỉ cho 2 API TOTP: nhận mã tạm (purpose 'totp') cấp sau bước mật khẩu của Admin (FR-03)
+async function checkTotpToken(req) {
+  const payload = readToken(req);
+  if (payload.purpose !== 'totp') throw new AppError('AUTH_TOKEN_INVALID');
+
+  const user = await User.findById(payload.sub);
+  if (!user || user.role !== 'ADMIN') throw new AppError('AUTH_TOKEN_INVALID');
+  if (user.status === 'LOCKED') throw new AppError('AUTH_LOCKED');
+  return user;
+}
+
 // ---------- API ----------
 
 // #1 POST /auth/register — chỉ người thân tự đăng ký (QT-01)
-async function register({ fullName, dob, phone, password }) {
+async function register({ fullName, dob, phone, password, acceptTerms } = {}) {
+  phone = check.normalizePhone(phone);
+  check.throwIfInvalid({
+    fullName: check.fullName(fullName),
+    dob: check.dob(dob),
+    phone: check.phone(phone),
+    password: check.newPassword(password),
+    acceptTerms: acceptTerms === true ? null : 'Bạn cần đồng ý Điều khoản sử dụng',
+  });
+  fullName = fullName.trim();
+
   const existing = await User.findOne({ phone });
   if (existing) throw new AppError('AUTH_PHONE_EXISTS');
 
@@ -87,7 +143,14 @@ async function register({ fullName, dob, phone, password }) {
 }
 
 // #2 POST /auth/login
-async function login({ phone, password, channel }) {
+async function login({ phone, password, channel } = {}) {
+  phone = check.normalizePhone(phone);
+  check.throwIfInvalid({
+    phone: check.phone(phone),
+    password: check.password(password),
+    channel: ['APP', 'CMS'].includes(channel) ? null : 'channel phải là APP hoặc CMS',
+  });
+
   const user = await User.findOne({ phone });
   if (!user) throw new AppError('AUTH_INVALID');
 
@@ -131,7 +194,8 @@ async function totpSetup(user) {
 }
 
 // #4 POST /auth/totp/verify
-async function totpVerify(user, { code }) {
+async function totpVerify(user, { code } = {}) {
+  check.throwIfInvalid({ code: check.totpCode(code) });
   if (!user.totpSecret) throw new AppError('FORBIDDEN'); // chưa gọi setup
 
   checkTempLock(user);
@@ -145,7 +209,8 @@ async function totpVerify(user, { code }) {
 }
 
 // #5 POST /auth/logout — thu hồi mọi phiên (QT-14)
-async function logout(user, { fcmToken }) {
+async function logout(user, { fcmToken } = {}) {
+  if (fcmToken !== undefined) check.throwIfInvalid({ fcmToken: check.fcmToken(fcmToken) });
   if (fcmToken) user.fcmTokens = user.fcmTokens.filter((t) => t !== fcmToken);
   user.tokenVersion += 1;
   if (user.role === 'RESPONDER') user.availability = 'BUSY';
@@ -158,13 +223,18 @@ async function getMe(user) {
 }
 
 // #7 PUT /me/profile
-async function updateProfile(user, { fullName, dob }) {
-  await Profile.updateOne({ userId: user._id }, { fullName, dob: dob || null });
+async function updateProfile(user, { fullName, dob } = {}) {
+  check.throwIfInvalid({ fullName: check.fullName(fullName), dob: check.dob(dob) });
+  await Profile.updateOne({ userId: user._id }, { fullName: fullName.trim(), dob: dob || null });
   return buildMe(user);
 }
 
 // #8 PUT /me/password — trả token mới, các phiên khác hết hiệu lực
-async function changePassword(user, channel, { currentPassword, newPassword }) {
+async function changePassword(user, channel, { currentPassword, newPassword } = {}) {
+  check.throwIfInvalid({
+    currentPassword: check.password(currentPassword),
+    newPassword: check.newPassword(newPassword),
+  });
   checkTempLock(user);
   const ok = await argon2.verify(user.passwordHash, currentPassword);
   if (!ok) await recordFailure(user, 'AUTH_WRONG_PASSWORD');
@@ -184,13 +254,18 @@ async function changePassword(user, channel, { currentPassword, newPassword }) {
 }
 
 // #9 PUT /me/push-token — giữ tối đa 5 token, mới nhất ở cuối
-async function setPushToken(user, { fcmToken }) {
+// Chỉ tài khoản dùng app (người thân, NV hiện trường)
+async function setPushToken(user, { fcmToken } = {}) {
+  if (!CHANNEL_ROLES.APP.includes(user.role)) throw new AppError('FORBIDDEN');
+  check.throwIfInvalid({ fcmToken: check.fcmToken(fcmToken) });
   const others = user.fcmTokens.filter((t) => t !== fcmToken);
   user.fcmTokens = [...others, fcmToken].slice(-C.MAX_FCM_TOKENS);
   await user.save();
 }
 
 module.exports = {
+  checkLogin,
+  checkTotpToken,
   register,
   login,
   totpSetup,

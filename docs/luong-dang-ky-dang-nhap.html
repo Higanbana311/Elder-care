@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ElderCare — Luồng đăng ký · đăng nhập (từng file, từng dòng)</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --card: #fff; --ink: #1b2233; --muted: #6b7489; --line: #e3e7f0;
+    --blue: #3b6cf6; --green: #16a36a; --red: #e5484d; --violet: #8b5cf6; --amber: #e8a317;
+    --shadow: 0 1px 2px rgba(20,30,60,.06), 0 8px 24px rgba(20,30,60,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1320; --card: #171c2c; --ink: #e8ecf6; --muted: #8e98b0; --line: #262d42;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink);
+    background: radial-gradient(1200px 500px at 10% -10%, color-mix(in srgb, var(--blue) 12%, transparent), transparent), var(--bg); }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 28px 20px 48px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; }
+  .sub { color: var(--muted); margin: 4px 0 20px; }
+  code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .88em; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tab { border: 1px solid var(--line); background: var(--card); padding: 9px 14px; border-radius: 12px; box-shadow: var(--shadow); transition: .2s; }
+  .tab:hover { transform: translateY(-1px); }
+  .tab.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 18px; }
+  .chip { border: 1px dashed var(--line); background: transparent; padding: 5px 12px; border-radius: 99px; font-size: 13.5px; color: var(--muted); transition: .2s; }
+  .chip.on { border-style: solid; color: var(--ink); background: var(--card); box-shadow: var(--shadow); }
+  .chip.on.bad { border-color: var(--red); color: var(--red); }
+  .chip.on.good { border-color: var(--green); color: var(--green); }
+
+  .main { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 16px; }
+  .card h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+
+  /* 5 lớp */
+  .stage { position: relative; padding-top: 54px; }
+  .lanes { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .lanes::before { content: ""; position: absolute; left: 10%; right: 10%; top: 26px; height: 2px;
+    background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 14px); }
+  .lane { text-align: center; }
+  .node { width: 52px; height: 52px; margin: 0 auto; border-radius: 15px; display: grid; place-items: center;
+    font-size: 24px; background: var(--bg); border: 2px solid var(--line); transition: .35s; position: relative; z-index: 1; }
+  .lane.on .node { border-color: var(--c); transform: scale(1.12); box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 18%, transparent); }
+  .lane b { display: block; margin-top: 8px; font-size: 13.5px; }
+  .lane small { display: block; color: var(--muted); font-size: 11.5px; }
+  .packet { position: absolute; top: 12px; left: 0; z-index: 2; padding: 4px 10px; border-radius: 99px;
+    font: 600 12px/1.4 ui-monospace, Consolas, monospace; color: #fff; background: var(--c);
+    white-space: nowrap; max-width: 230px; overflow: hidden; text-overflow: ellipsis; opacity: 0;
+    transition: transform .6s cubic-bezier(.65,0,.25,1), background .3s, opacity .3s;
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--c) 40%, transparent); }
+  .packet.pop { animation: pop .45s; }
+  @keyframes pop { 40% { scale: 1.15; } }
+
+  .now { margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: var(--bg); border-left: 4px solid var(--c); min-height: 64px; }
+  .now .t { font-weight: 650; }
+  .now .w { color: var(--muted); margin-top: 2px; }
+  .fade { animation: fade .35s ease both; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+
+  /* Khung code */
+  .code { margin-top: 12px; border-radius: 12px; overflow: hidden; border: 1px solid #262d3a; background: #0d1117; }
+  .code header { display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 14px; background: #161b22; color: #c9d1d9;
+    font: 12.5px ui-monospace, Consolas, monospace; }
+  .code header .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .code header .path b { color: #fff; }
+  .code header a, .code header button { border: 1px solid #30363d; background: #21262d; color: #c9d1d9; border-radius: 6px;
+    padding: 2px 8px; font-size: 12px; text-decoration: none; white-space: nowrap; }
+  .code header a:hover, .code header button:hover { border-color: #58a6ff; }
+  .code pre { margin: 0; padding: 8px 0; overflow: auto; max-height: 340px; font: 13px/1.65 ui-monospace, "Cascadia Code", Consolas, monospace; color: #c9d1d9; }
+  .code .ln { display: block; padding: 0 14px 0 0; white-space: pre; border-left: 3px solid var(--c);
+    background: color-mix(in srgb, var(--c) 12%, transparent); animation: slide .3s ease both; }
+  @keyframes slide { from { opacity: 0; transform: translateX(-6px); } }
+  .code .n { display: inline-block; width: 3.4em; padding-right: 12px; text-align: right; color: #6e7681; user-select: none; }
+  .code .k { color: #ff7b72; } .code .s { color: #a5d6ff; } .code .c { color: #8b949e; font-style: italic; }
+  .empty { color: #6e7681; padding: 14px; font: 13px ui-monospace, Consolas, monospace; }
+
+  .ctrl { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .btn { border: 1px solid var(--line); background: var(--card); padding: 7px 14px; border-radius: 10px; transition: .15s; }
+  .btn:hover { border-color: var(--blue); }
+  .btn.main { background: var(--blue); color: #fff; border-color: var(--blue); min-width: 96px; }
+  .bar { flex: 1; min-width: 100px; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--c); transition: width .4s; }
+  .hint { color: var(--muted); font-size: 12.5px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  /* Cột phải */
+  .side { display: grid; gap: 16px; position: sticky; top: 12px; }
+  ol { list-style: none; margin: 0; padding: 0; counter-reset: s; max-height: 52vh; overflow: auto; }
+  li { counter-increment: s; display: flex; gap: 10px; padding: 6px 8px; border-radius: 10px; cursor: pointer; opacity: .45; transition: .25s; font-size: 13.5px; }
+  li::before { content: counter(s); flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; background: var(--line); }
+  li.done { opacity: .8; }
+  li.done::before { content: "✓"; background: color-mix(in srgb, var(--k) 20%, transparent); color: var(--k); }
+  li.cur { opacity: 1; background: color-mix(in srgb, var(--k) 10%, transparent); }
+  li.cur::before { background: var(--k); color: #fff; }
+  li:hover { opacity: 1; }
+  li code { color: var(--k); font-size: 11.5px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; font-size: 13px; align-items: start; }
+  .kv span { color: var(--muted); }
+  .kv div { font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 6px 8px; border-radius: 8px; background: var(--bg); transition: background .4s; word-break: break-word; }
+  .kv div.flash { background: color-mix(in srgb, var(--amber) 30%, transparent); }
+  .tip { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px; background: color-mix(in srgb, var(--violet) 10%, transparent); }
+  footer { margin-top: 22px; color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .side { position: static; }
+    .node { width: 42px; height: 42px; font-size: 19px; border-radius: 12px; }
+    .lanes::before { top: 21px; }
+    .lane small { display: none; }
+    .lane b { font-size: 11.5px; }
+    .packet { max-width: 140px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Luồng đăng ký · đăng nhập ElderCare</h1>
+  <p class="sub">Mỗi bước chỉ đúng <b>file : dòng</b> và hiện đoạn code thật. Chọn kịch bản → <b>▶ Chạy</b>, hoặc bấm từng bước bên phải. Phím tắt <kbd>←</kbd> <kbd>→</kbd> <kbd>Space</kbd>.</p>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="chips" id="chips"></div>
+
+  <div class="main">
+    <section class="card stage" id="stage">
+      <div class="packet" id="packet"></div>
+      <div class="lanes" id="lanes"></div>
+      <div class="now" id="now"></div>
+      <div class="code">
+        <header><span class="path" id="path"></span><button id="copy" title="Chép đường dẫn, dán vào Ctrl+P của VS Code">📋 Chép</button><a id="open" title="Mở đúng dòng trong VS Code">↗ VS Code</a></header>
+        <pre id="code"></pre>
+      </div>
+      <div class="ctrl">
+        <button class="btn" id="prev" title="Lùi (←)">◀</button>
+        <button class="btn main" id="play">▶ Chạy</button>
+        <button class="btn" id="next" title="Tiếp (→)">▶|</button>
+        <button class="btn" id="reset" title="Làm lại">↺</button>
+        <div class="bar"><i id="bar"></i></div>
+        <span class="hint" id="count"></span>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--blue)"></i>Gửi đi</span>
+        <span><i style="background:var(--violet)"></i>Xử lý</span>
+        <span><i style="background:var(--green)"></i>Trả về OK</span>
+        <span><i style="background:var(--red)"></i>Lỗi → hàm xử lý lỗi trong <code>app.js</code> → <code>{ error: { code, message } }</code></span>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card"><h3>Các bước</h3><ol id="steps"></ol></div>
+      <div class="card">
+        <h3>Trạng thái</h3>
+        <div class="kv">
+          <span>Trên máy</span><div id="dev"></div>
+          <span>users (DB)</span><div id="db"></div>
+        </div>
+        <div class="tip" id="tip"></div>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    Thứ tự một request: <b>màn hình → callApi() → app.js (chống spam) → routes → controller → service (kiểm token, kiểm dữ liệu) → model</b>. Lỗi ở đâu cũng về hàm xử lý lỗi trong app.js.
+    Số dòng khớp code ngày 07/12/2026; sửa code thì số dòng có thể lệch. Bản chữ: <code>docs/LUONG-DANG-KY-DANG-NHAP.md</code>.
+  </footer>
+</div>
+
+<script>
+// Đoạn code thật theo "file:dòng" (sinh từ mã nguồn, đừng sửa tay)
+const CODE = /*@@CODE*/{"backend/src/app.js:47-50":["app.use((err, req, res, next) => {","  if (err instanceof AppError) {","    return res.status(err.status).json({ error: { code: err.code, message: err.message, details: err.details } });","  }"],"apps/mobile/lib/shared/api_client.dart:49-54":["  } on DioException catch (e) {","    final body = e.response?.data;","    if (body is Map && body['error'] is Map) {","      final err = body['error'];","      throw ApiError(err['code'], err['message'], err['details']);","    }"],"cms/src/api.js:56-69":["  const err = json?.error","  if (!err) throw new ApiError('NETWORK', 'Không có kết nối mạng. Vui lòng thử lại.')","","  // Lỗi chung (FSD §2.2)","  if (err.code === 'AUTH_TOKEN_INVALID') {","    // Phiên hết hạn / bị thu hồi → về trang đăng nhập C01","    clearSession()","    window.location.href = '/login'","  }","  if (err.code === 'PASSWORD_CHANGE_REQUIRED') {","    // Mật khẩu tạm → phải đổi mật khẩu ở C03 trước","    window.location.href = '/account'","  }","  throw new ApiError(err.code, err.message, err.details)"],"backend/src/app.js:35-40":["app.use('/api/v1', limiter(60 * 1000, 300));","app.use('/api/v1/auth/register', limiter(60 * 60 * 1000, 5));","","// Routes nghiệp vụ — mỗi nhóm một file trong routes/","app.use('/api/v1/auth', require('./routes/auth.routes'));","app.use('/api/v1/me', require('./routes/me.routes'));"],"apps/mobile/lib/shared/api_client.dart:39-47":["Future<dynamic> callApi(String method, String path, [Object? body]) async {","  final headers = <String, String>{};","  if (session.token != null) {","    headers['Authorization'] = 'Bearer ${session.token}';","  }","","  try {","    final res = await dio.request(path, data: body, options: Options(method: method, headers: headers));","    if (res.data is Map) return res.data['data'];"],"cms/src/api.js:37-47":["export async function callApi(method, path, body, token = localStorage.getItem('token')) {","  const headers = { 'Content-Type': 'application/json' }","  if (token) headers.Authorization = 'Bearer ' + token","","  let res","  try {","    res = await fetch('/api/v1' + path, {","      method,","      headers,","      body: body ? JSON.stringify(body) : undefined,","    })"],"apps/mobile/lib/elder_mode/e01_pair_screen.dart:34-37":["              TextButton(","                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),","                child: const Text('Đăng nhập'),","              ),"],"apps/mobile/lib/shared/f01_login_screen.dart:128-131":["          TextButton(","            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())),","            child: const Text('Chưa có tài khoản? Đăng ký'),","          ),"],"apps/mobile/lib/shared/f02_register_screen.dart:183-188":["          FilledButton(","            onPressed: canSubmit && !loading ? register : null,","            child: loading","                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))","                : const Text('Đăng ký'),","          ),"],"apps/mobile/lib/shared/f01_login_screen.dart:115-120":["          FilledButton(","            onPressed: loading ? null : login,","            child: loading","                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))","                : const Text('Đăng nhập'),","          ),"],"cms/src/App.jsx:16-17":["        <Route path=\"/login\" element={<C01LoginPage />} />","        <Route path=\"/totp\" element={<C02TotpPage />} />"],"cms/src/pages/auth/C01LoginPage.jsx:58-67":["        <Form form={form} layout=\"vertical\" onFinish={login}>","          <Form.Item name=\"phone\" label=\"Số điện thoại\" rules={[{ required: true, message: 'Nhập số điện thoại' }]}>","            <Input autoFocus />","          </Form.Item>","          <Form.Item name=\"password\" label=\"Mật khẩu\" rules={[{ required: true, message: 'Nhập mật khẩu' }]}>","            <Input.Password />","          </Form.Item>","          <Button type=\"primary\" htmlType=\"submit\" block loading={loading}>","            Đăng nhập","          </Button>"],"cms/src/pages/auth/C02TotpPage.jsx:72-80":["        <Input.OTP","          length={6}","          value={code}","          disabled={loading}","          onChange={(value) => {","            setCode(value)","            if (value.length === 6) verify(value) // đủ 6 số thì tự gửi","          }}","        />"],"apps/mobile/lib/family_mode/f04_family_home.dart:19-23":["    final tabs = [","      const ElderListTab(),","      const Scaffold(body: Center(child: Text('Chưa có thông báo'))), // TODO(FR-55): F20","      const AccountScreen(),","    ];"],"apps/mobile/lib/shared/f03_account_screen.dart:246-249":["        TextButton(","          onPressed: logout,","          child: const Text('Đăng xuất', style: TextStyle(color: danger)),","        ),"],"apps/mobile/lib/shared/f03_account_screen.dart:276-279":["      FilledButton(","        onPressed: savingPassword ? null : changePassword,","        child: const Text('Đổi mật khẩu'),","      ),"],"apps/mobile/lib/shared/f02_register_screen.dart:72-75":["    if (confirmController.text != passwordController.text) {","      setState(() => confirmError = 'Mật khẩu nhập lại không khớp');","      return;","    }"],"apps/mobile/lib/shared/f02_register_screen.dart:79-85":["      final data = await callApi('POST', '/auth/register', {","        'fullName': nameController.text.trim(),","        if (dob != null) 'dob': toApiDate(dob!),","        'phone': phoneController.text.trim(),","        'password': passwordController.text,","        'acceptTerms': agreed,","      });"],"backend/src/app.js:27-36":["function limiter(windowMs, limit) {","  return rateLimit({","    windowMs,","    limit,","    handler: (req, res, next) => next(new AppError('RATE_LIMITED')),","    skip: () => process.env.NODE_ENV === 'test',","  });","}","app.use('/api/v1', limiter(60 * 1000, 300));","app.use('/api/v1/auth/register', limiter(60 * 60 * 1000, 5));"],"backend/src/routes/auth.routes.js:8-13":["router.post(","  '/register',","  // #swagger.tags = ['Auth']","  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { fullName: 'Nguyen Van An', dob: '1990-05-20', phone: '0912000002', password: 'Matkhau123', acceptTerms: true } } } } */","  controller.register,",");"],"backend/src/controllers/auth.controller.js:5-8":["async function register(req, res) {","  const result = await authService.register(req.body);","  res.status(201).json({ data: result });","}"],"backend/src/services/auth.service.js:117-125":["async function register({ fullName, dob, phone, password, acceptTerms } = {}) {","  phone = check.normalizePhone(phone);","  check.throwIfInvalid({","    fullName: check.fullName(fullName),","    dob: check.dob(dob),","    phone: check.phone(phone),","    password: check.newPassword(password),","    acceptTerms: acceptTerms === true ? null : 'Bạn cần đồng ý Điều khoản sử dụng',","  });"],"backend/src/utils/validators.js:6-13":["function normalizePhone(v) {","  return typeof v === 'string' ? v.replace(/\\s/g, '').replace(/^\\+84/, '0') : v;","}","","function phone(v) {","  const ok = typeof v === 'string' && /^0(3|5|7|8|9)[0-9]{8}$/.test(v);","  return ok ? null : 'Số điện thoại không hợp lệ';","}"],"backend/src/utils/validators.js:16-19":["function newPassword(v) {","  const ok = typeof v === 'string' && v.length >= 8 && v.length <= 32 && /[A-Za-z]/.test(v) && /[0-9]/.test(v);","  return ok ? null : 'Mật khẩu từ 8–32 ký tự, gồm cả chữ và số';","}"],"backend/src/utils/validators.js:52-57":["function throwIfInvalid(results) {","  const details = Object.entries(results)","    .filter(([, message]) => message)","    .map(([field, message]) => ({ field, message }));","  if (details.length > 0) throw new AppError('VALIDATION_ERROR', { details });","}"],"backend/src/services/auth.service.js:128-129":["  const existing = await User.findOne({ phone });","  if (existing) throw new AppError('AUTH_PHONE_EXISTS');"],"apps/mobile/lib/shared/f01_login_screen.dart:40-45":["    try {","      final data = await callApi('POST', '/auth/login', {","        'phone': phoneController.text.trim(),","        'password': passwordController.text,","        'channel': 'APP',","      });"],"cms/src/pages/auth/C01LoginPage.jsx:21-25":["  async function login(values) {","    setLoading(true)","    setErrorText(null)","    try {","      const data = await callApi('POST', '/auth/login', { ...values, channel: 'CMS' })"],"backend/src/routes/auth.routes.js:16-21":["router.post(","  '/login',","  // #swagger.tags = ['Auth']","  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { phone: '0900000002', password: 'Demo12345', channel: 'CMS' } } } } */","  controller.login,",");"],"backend/src/controllers/auth.controller.js:10-13":["async function login(req, res) {","  const result = await authService.login(req.body);","  res.json({ data: result });","}"],"backend/src/services/auth.service.js:146-152":["async function login({ phone, password, channel } = {}) {","  phone = check.normalizePhone(phone);","  check.throwIfInvalid({","    phone: check.phone(phone),","    password: check.password(password),","    channel: ['APP', 'CMS'].includes(channel) ? null : 'channel phải là APP hoặc CMS',","  });"],"backend/src/services/auth.service.js:154-155":["  const user = await User.findOne({ phone });","  if (!user) throw new AppError('AUTH_INVALID');"],"backend/src/services/auth.service.js:45-53":["function checkTempLock(user) {","  if (user.lockedUntil && user.lockedUntil > new Date()) {","    const minutes = Math.ceil((user.lockedUntil - new Date()) / 60000);","    throw new AppError('AUTH_TEMP_LOCKED', {","      message: `Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau ${minutes} phút.`,","      details: { retryAfterMinutes: minutes },","    });","  }","}"],"backend/src/services/auth.service.js:157-159":["  checkTempLock(user); // đang khóa tạm thì nhập đúng cũng không vào được","  const ok = await argon2.verify(user.passwordHash, password);","  if (!ok) await recordFailure(user, 'AUTH_INVALID');"],"backend/src/services/auth.service.js:161-166":["  if (user.status === 'LOCKED') throw new AppError('AUTH_LOCKED');","","  if (!CHANNEL_ROLES[channel].includes(user.role)) {","    const message = channel === 'APP' ? 'Tài khoản này dùng trên Web CMS' : 'Tài khoản này dùng trên ứng dụng di động';","    throw new AppError('FORBIDDEN', { message });","  }"],"backend/src/utils/enums.js:8-11":["const CHANNEL_ROLES = {","  APP: ['FAMILY', 'RESPONDER'],","  CMS: ['MONITOR', 'ADMIN'],","};"],"backend/src/services/auth.service.js:168-170":["  user.failedLogins = 0;","  user.lockedUntil = null;","  await user.save();"],"backend/src/services/auth.service.js:23-26":["function signToken(user, channel) {","  const payload = { sub: user.id, role: user.role, tv: user.tokenVersion, ch: channel };","  return jwt.sign(payload, env.JWT_SECRET, { expiresIn: C.TOKEN_EXPIRES[channel] });","}"],"apps/mobile/lib/shared/api_client.dart:46-47":["    final res = await dio.request(path, data: body, options: Options(method: method, headers: headers));","    if (res.data is Map) return res.data['data'];"],"apps/mobile/lib/shared/session.dart:11-15":["  Future<void> save(String newToken, [Map<String, dynamic>? newMe]) async {","    token = newToken;","    if (newMe != null) me = newMe;","    await _store.write(key: 'token', value: newToken);","  }"],"apps/mobile/lib/shared/open_home.dart:8-23":["void openHome(BuildContext context, Map<String, dynamic> me) {","  Widget screen;","  if (me['mustChangePassword'] == true) {","    // QT-13: tài khoản dùng mật khẩu tạm → phải đổi mật khẩu trước","    screen = const AccountScreen(forceChangePassword: true);","  } else if (me['role'] == 'RESPONDER') {","    screen = const ResponderHome(); // R01","  } else {","    screen = const FamilyHome(); // F04","  }","","  // Xóa hết các màn trước (đăng nhập, đăng ký) để bấm Back không quay lại được","  Navigator.of(context).pushAndRemoveUntil(","    MaterialPageRoute(builder: (_) => screen),","    (route) => false,","  );"],"backend/src/services/auth.service.js:172-177":["  // Admin phải qua bước TOTP: trả mã tạm 5 phút thay vì token thật (FR-03)","  if (user.role === 'ADMIN') {","    const tempToken = jwt.sign({ sub: user.id, purpose: 'totp' }, env.JWT_SECRET, {","      expiresIn: C.TOTP_TEMP_TOKEN_EXPIRES,","    });","    return { totpRequired: true, totpSetup: !user.totpEnabled, tempToken };"],"backend/src/services/auth.service.js:104-112":["async function checkTotpToken(req) {","  const payload = readToken(req);","  if (payload.purpose !== 'totp') throw new AppError('AUTH_TOKEN_INVALID');","","  const user = await User.findById(payload.sub);","  if (!user || user.role !== 'ADMIN') throw new AppError('AUTH_TOKEN_INVALID');","  if (user.status === 'LOCKED') throw new AppError('AUTH_LOCKED');","  return user;","}"],"cms/src/pages/auth/C02TotpPage.jsx:31-35":["  async function verify(sixDigits) {","    setLoading(true)","    setErrorText(null)","    try {","      const data = await callApi('POST', '/auth/totp/verify', { code: sixDigits }, tempToken)"],"backend/src/routes/auth.routes.js:26-31":["router.post(","  '/totp/verify',","  // #swagger.tags = ['Auth']","  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { code: '123456' } } } } */","  controller.totpVerify,",");"],"backend/src/controllers/auth.controller.js:21-25":["async function totpVerify(req, res) {","  const user = await authService.checkTotpToken(req);","  const result = await authService.totpVerify(user, req.body);","  res.json({ data: result });","}"],"backend/src/services/auth.service.js:197-203":["async function totpVerify(user, { code } = {}) {","  check.throwIfInvalid({ code: check.totpCode(code) });","  if (!user.totpSecret) throw new AppError('FORBIDDEN'); // chưa gọi setup","","  checkTempLock(user);","  const ok = authenticator.verify({ token: code, secret: decrypt(user.totpSecret) });","  if (!ok) await recordFailure(user, 'AUTH_TOTP_INVALID');"],"cms/src/api.js:5-8":["export function saveSession(token, me) {","  localStorage.setItem('token', token)","  if (me) localStorage.setItem('me', JSON.stringify(me))","}"],"cms/src/App.jsx:32-35":["function HomeRedirect() {","  const me = getMe()","  return <Navigate to={me.role === 'ADMIN' ? '/admin/users' : '/monitor'} replace />","}"],"backend/src/services/auth.service.js:131":["  const passwordHash = await argon2.hash(password);"],"backend/src/services/auth.service.js:134-140":["  await mongoose.connection.transaction(async (session) => {","    [user] = await User.create(","      [{ phone, passwordHash, role: 'FAMILY', termsAcceptedAt: new Date(), termsVersion: C.TERMS_VERSION }],","      { session },","    );","    await Profile.create([{ userId: user._id, fullName, dob: dob || null }], { session });","  });"],"backend/src/models/User.model.js:7-14":["    phone: { type: String, required: true, unique: true },","    passwordHash: { type: String, required: true },","    role: { type: String, enum: ROLES, required: true },","    status: { type: String, enum: USER_STATUS, default: 'ACTIVE' },","    lockReason: { type: String },","","    // Tăng số này thì mọi token cũ hết hiệu lực (QT-14)","    tokenVersion: { type: Number, default: 0 },"],"backend/src/services/auth.service.js:142":["  return { token: signToken(user, 'APP'), me: await buildMe(user) };"],"backend/src/controllers/auth.controller.js:7":["  res.status(201).json({ data: result });"],"apps/mobile/lib/shared/f02_register_screen.dart:86-89":["      await session.save(data['token'], data['me']);","      if (!mounted) return;","      showToast(context, 'Đăng ký thành công', success: true);","      openHome(context, data['me']);"],"backend/src/utils/validators.js:52-56":["function throwIfInvalid(results) {","  const details = Object.entries(results)","    .filter(([, message]) => message)","    .map(([field, message]) => ({ field, message }));","  if (details.length > 0) throw new AppError('VALIDATION_ERROR', { details });"],"apps/mobile/lib/shared/f02_register_screen.dart:92-96":["      if (e.code == 'VALIDATION_ERROR') {","        nameError = e.fieldError('fullName');","        dobError = e.fieldError('dob');","        phoneError = e.fieldError('phone');","        passwordError = e.fieldError('password');"],"backend/src/services/auth.service.js:129":["  if (existing) throw new AppError('AUTH_PHONE_EXISTS');"],"apps/mobile/lib/shared/f02_register_screen.dart:97-104":["      } else if (e.code == 'AUTH_PHONE_EXISTS') {","        phoneError = e.message;","        phoneExists = true;","      } else {","        showToast(context, e.message); // RATE_LIMITED, mất mạng...","      }","      passwordController.clear(); // FSD §2.1: lỗi thì giữ dữ liệu, trừ mật khẩu","      confirmController.clear();"],"backend/src/services/auth.service.js:180":["  return { token: signToken(user, channel), me: await buildMe(user) };"],"backend/src/controllers/auth.controller.js:12":["  res.json({ data: result });"],"apps/mobile/lib/shared/f01_login_screen.dart:46-48":["      await session.save(data['token'], data['me']);","      // TODO(FR-02): gửi push token PUT /me/push-token khi đã cài Firebase (FCM)","      if (mounted) openHome(context, data['me']);"],"backend/src/services/auth.service.js:57-67":["async function recordFailure(user, errorCode) {","  user.failedLogins += 1;","  if (user.failedLogins >= C.LOGIN_MAX_FAILS) {","    user.failedLogins = 0;","    user.lockedUntil = new Date(Date.now() + C.LOGIN_LOCK_MINUTES * 60000);","    await user.save();","    checkTempLock(user); // luôn throw AUTH_TEMP_LOCKED","  }","  await user.save();","  throw new AppError(errorCode);","}"],"apps/mobile/lib/shared/f01_login_screen.dart:63-65":["      } else {","        errorText = e.message; // AUTH_INVALID, AUTH_TEMP_LOCKED, AUTH_LOCKED, mất mạng...","      }"],"backend/src/services/auth.service.js:58-63":["  user.failedLogins += 1;","  if (user.failedLogins >= C.LOGIN_MAX_FAILS) {","    user.failedLogins = 0;","    user.lockedUntil = new Date(Date.now() + C.LOGIN_LOCK_MINUTES * 60000);","    await user.save();","    checkTempLock(user); // luôn throw AUTH_TEMP_LOCKED"],"backend/src/services/auth.service.js:45-51":["function checkTempLock(user) {","  if (user.lockedUntil && user.lockedUntil > new Date()) {","    const minutes = Math.ceil((user.lockedUntil - new Date()) / 60000);","    throw new AppError('AUTH_TEMP_LOCKED', {","      message: `Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau ${minutes} phút.`,","      details: { retryAfterMinutes: minutes },","    });"],"backend/src/services/auth.service.js:163-166":["  if (!CHANNEL_ROLES[channel].includes(user.role)) {","    const message = channel === 'APP' ? 'Tài khoản này dùng trên Web CMS' : 'Tài khoản này dùng trên ứng dụng di động';","    throw new AppError('FORBIDDEN', { message });","  }"],"apps/mobile/lib/shared/f01_login_screen.dart:51-59":["      if (e.code == 'FORBIDDEN') {","        // Tài khoản Admin / NV theo dõi phải dùng Web CMS","        showDialog(","          context: context,","          builder: (_) => AlertDialog(","            content: Text(e.message),","            actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Đã hiểu'))],","          ),","        );"],"cms/src/api.js:52-54":["  if (res.status === 204) return null","  const json = await res.json().catch(() => null)","  if (res.ok) return json.data"],"cms/src/pages/auth/C01LoginPage.jsx:26-31":["      if (data.totpRequired) {","        navigate('/totp', { state: { tempToken: data.tempToken, totpSetup: data.totpSetup } })","      } else {","        saveSession(data.token, data.me)","        navigate('/')","      }"],"cms/src/pages/auth/C01LoginPage.jsx:26-27":["      if (data.totpRequired) {","        navigate('/totp', { state: { tempToken: data.tempToken, totpSetup: data.totpSetup } })"],"cms/src/pages/auth/C02TotpPage.jsx:20-25":["  useEffect(() => {","    if (!tempToken || !totpSetup) return","    callApi('POST', '/auth/totp/setup', null, tempToken)","      .then(setQr)","      .catch((e) => setErrorText(e.message))","  }, [tempToken, totpSetup])"],"backend/src/routes/auth.routes.js:25":["router.post('/totp/setup', /* #swagger.tags = ['Auth'] */ controller.totpSetup);"],"backend/src/controllers/auth.controller.js:15-19":["async function totpSetup(req, res) {","  const user = await authService.checkTotpToken(req);","  const result = await authService.totpSetup(user);","  res.json({ data: result });","}"],"backend/src/services/auth.service.js:184-189":["async function totpSetup(user) {","  if (user.totpEnabled) throw new AppError('FORBIDDEN');","","  const secret = authenticator.generateSecret();","  user.totpSecret = encrypt(secret);","  await user.save();"],"backend/src/utils/crypto.js:8-14":["function encrypt(text) {","  const iv = crypto.randomBytes(12); // IV mới cho mỗi lần mã hóa","  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);","  const encrypted = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);","  const tag = cipher.getAuthTag();","  return ['v1', iv.toString('base64'), tag.toString('base64'), encrypted.toString('base64')].join(':');","}"],"backend/src/services/auth.service.js:191-193":["  const otpauthUrl = authenticator.keyuri(user.phone, 'ElderCare', secret);","  const qrDataUrl = await QRCode.toDataURL(otpauthUrl);","  return { otpauthUrl, qrDataUrl, secret };"],"cms/src/pages/auth/C02TotpPage.jsx:60-66":["            {qr && (","              <div style={{ textAlign: 'center', marginBottom: 16 }}>","                <img src={qr.qrDataUrl} alt=\"Mã QR TOTP\" width={200} height={200} />","                <Typography.Paragraph copyable code>","                  {qr.secret}","                </Typography.Paragraph>","              </div>"],"backend/src/services/auth.service.js:205-208":["  user.totpEnabled = true;","  user.failedLogins = 0;","  await user.save();","  return { token: signToken(user, 'CMS'), me: await buildMe(user) };"],"cms/src/pages/auth/C02TotpPage.jsx:36-37":["      saveSession(data.token, data.me)","      navigate('/')"],"cms/src/pages/auth/C02TotpPage.jsx:11-12":["  const tempToken = location.state?.tempToken","  const totpSetup = location.state?.totpSetup // true = Admin chưa bật TOTP → hiện mã QR"],"backend/src/services/auth.service.js:202-203":["  const ok = authenticator.verify({ token: code, secret: decrypt(user.totpSecret) });","  if (!ok) await recordFailure(user, 'AUTH_TOTP_INVALID');"],"cms/src/pages/auth/C02TotpPage.jsx:38-41":["    } catch (e) {","      setErrorText(e.message)","      setCode('')","    }"],"apps/mobile/lib/main.dart:14-21":["void main() {","  runApp(MaterialApp(","    title: 'ElderCare',","    theme: appTheme,","    debugShowCheckedModeBanner: false,","    home: const StartScreen(),","  ));","}"],"apps/mobile/lib/main.dart:42-47":["    // Bước 1: đọc token đã lưu","    await session.load();","    if (session.token == null) {","      openPairScreen();","      return;","    }"],"apps/mobile/lib/main.dart:49-51":["    // Bước 2: hỏi backend token còn dùng được không, đồng thời lấy vai trò","    try {","      final me = await callApi('GET', '/me');"],"apps/mobile/lib/shared/api_client.dart:40-43":["  final headers = <String, String>{};","  if (session.token != null) {","    headers['Authorization'] = 'Bearer ${session.token}';","  }"],"backend/src/routes/me.routes.js:8":["router.get('/', /* #swagger.tags = ['Me'] */ controller.getMe);"],"backend/src/controllers/auth.controller.js:33-37":["async function getMe(req, res) {","  const { user } = await authService.checkLogin(req);","  const me = await authService.getMe(user);","  res.json({ data: me });","}"],"backend/src/services/auth.service.js:75-84":["function readToken(req) {","  const header = req.headers.authorization || '';","  const token = header.startsWith('Bearer ') ? header.slice(7) : null;","  if (!token) throw new AppError('AUTH_TOKEN_INVALID');","  try {","    return jwt.verify(token, env.JWT_SECRET);","  } catch {","    throw new AppError('AUTH_TOKEN_INVALID');","  }","}"],"backend/src/services/auth.service.js:88-101":["async function checkLogin(req) {","  const payload = readToken(req);","  if (payload.purpose) throw new AppError('AUTH_TOKEN_INVALID'); // mã tạm TOTP không dùng được ở đây","","  const user = await User.findById(payload.sub);","  if (!user || user.tokenVersion !== payload.tv) throw new AppError('AUTH_TOKEN_INVALID');","  if (user.status === 'LOCKED') throw new AppError('AUTH_LOCKED');","","  const api = req.method + ' ' + req.originalUrl.split('?')[0];","  if (user.mustChangePassword && !ALLOWED_WHEN_MUST_CHANGE.includes(api)) {","    throw new AppError('PASSWORD_CHANGE_REQUIRED');","  }","  return { user, channel: payload.ch };","}"],"backend/src/services/auth.service.js:221-223":["async function getMe(user) {","  return buildMe(user);","}"],"apps/mobile/lib/main.dart:52-61":["      session.me = me;","      if (mounted) openHome(context, me);","    } on ApiError catch (e) {","      if (e.code == 'NETWORK') {","        setState(() => error = e.message);","      } else {","        // AUTH_TOKEN_INVALID, AUTH_LOCKED...: bỏ token, về màn đầu","        await session.clear();","        openPairScreen();","      }"],"apps/mobile/lib/shared/f03_account_screen.dart:146-158":["  Future<void> logout() async {","    final ok = await showDialog<bool>(","      context: context,","      builder: (_) => AlertDialog(","        title: const Text('Đăng xuất'),","        content: const Text('Bạn có chắc muốn đăng xuất?'),","        actions: [","          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Hủy')),","          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Đăng xuất')),","        ],","      ),","    );","    if (ok != true) return;"],"apps/mobile/lib/shared/f03_account_screen.dart:160-164":["    try {","      await callApi('POST', '/auth/logout', {});","    } on ApiError {","      // Mất mạng vẫn cho đăng xuất trên máy","    }"],"backend/src/routes/auth.routes.js:34":["router.post('/logout', /* #swagger.tags = ['Auth'] */ controller.logout);"],"backend/src/controllers/auth.controller.js:27-31":["async function logout(req, res) {","  const { user } = await authService.checkLogin(req);","  await authService.logout(user, req.body);","  res.status(204).end();","}"],"backend/src/services/auth.service.js:212-218":["async function logout(user, { fcmToken } = {}) {","  if (fcmToken !== undefined) check.throwIfInvalid({ fcmToken: check.fcmToken(fcmToken) });","  if (fcmToken) user.fcmTokens = user.fcmTokens.filter((t) => t !== fcmToken);","  user.tokenVersion += 1;","  if (user.role === 'RESPONDER') user.availability = 'BUSY';","  await user.save();","}"],"backend/src/controllers/auth.controller.js:30":["  res.status(204).end();"],"apps/mobile/lib/shared/f03_account_screen.dart:165-170":["    await session.clear();","    if (!mounted) return;","    Navigator.of(context).pushAndRemoveUntil(","      MaterialPageRoute(builder: (_) => const PairScreen()),","      (route) => false,","    );"],"backend/src/services/auth.service.js:92-93":["  const user = await User.findById(payload.sub);","  if (!user || user.tokenVersion !== payload.tv) throw new AppError('AUTH_TOKEN_INVALID');"],"apps/mobile/lib/main.dart:57-60":["      } else {","        // AUTH_TOKEN_INVALID, AUTH_LOCKED...: bỏ token, về màn đầu","        await session.clear();","        openPairScreen();"],"apps/mobile/lib/shared/f03_account_screen.dart:103-110":["    if (confirmController.text != newController.text) {","      setState(() => confirmError = 'Mật khẩu nhập lại không khớp');","      return;","    }","    if (newController.text == currentController.text) {","      setState(() => newError = 'Mật khẩu mới phải khác mật khẩu hiện tại');","      return;","    }"],"apps/mobile/lib/shared/f03_account_screen.dart:114-117":["      final data = await callApi('PUT', '/me/password', {","        'currentPassword': currentController.text,","        'newPassword': newController.text,","      });"],"backend/src/routes/me.routes.js:19-24":["router.put(","  '/password',","  // #swagger.tags = ['Me']","  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { currentPassword: 'Demo12345', newPassword: 'Matkhau456' } } } } */","  controller.changePassword,",");"],"backend/src/controllers/auth.controller.js:45-49":["async function changePassword(req, res) {","  const { user, channel } = await authService.checkLogin(req);","  const result = await authService.changePassword(user, channel, req.body);","  res.json({ data: result });","}"],"backend/src/services/auth.service.js:233-246":["async function changePassword(user, channel, { currentPassword, newPassword } = {}) {","  check.throwIfInvalid({","    currentPassword: check.password(currentPassword),","    newPassword: check.newPassword(newPassword),","  });","  checkTempLock(user);","  const ok = await argon2.verify(user.passwordHash, currentPassword);","  if (!ok) await recordFailure(user, 'AUTH_WRONG_PASSWORD');","","  if (currentPassword === newPassword) {","    throw new AppError('VALIDATION_ERROR', {","      details: [{ field: 'newPassword', message: 'Mật khẩu mới phải khác mật khẩu hiện tại' }],","    });","  }"],"backend/src/services/auth.service.js:248-253":["  user.passwordHash = await argon2.hash(newPassword);","  user.mustChangePassword = false;","  user.failedLogins = 0;","  user.tokenVersion += 1;","  await user.save();","  return { token: signToken(user, channel) };"],"apps/mobile/lib/shared/f03_account_screen.dart:118-120":["      await session.save(data['token']);","      if (!mounted) return;","      showToast(context, 'Đã đổi mật khẩu', success: true);"],"backend/src/services/auth.service.js:239-240":["  const ok = await argon2.verify(user.passwordHash, currentPassword);","  if (!ok) await recordFailure(user, 'AUTH_WRONG_PASSWORD');"],"apps/mobile/lib/shared/f03_account_screen.dart:136-137":["      } else if (e.code == 'AUTH_WRONG_PASSWORD') {","        currentError = e.message;"],"backend/src/utils/errors.js:4":["  VALIDATION_ERROR: { status: 400, message: 'Dữ liệu không hợp lệ' },"],"backend/src/utils/errors.js:5":["  AUTH_INVALID: { status: 401, message: 'Số điện thoại hoặc mật khẩu không đúng' },"],"backend/src/utils/errors.js:6":["  AUTH_TOKEN_INVALID: { status: 401, message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' },"],"backend/src/utils/errors.js:7":["  AUTH_TOTP_INVALID: { status: 401, message: 'Mã xác thực không đúng' },"],"backend/src/utils/errors.js:9":["  AUTH_TEMP_LOCKED: { status: 423, message: 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau {n} phút.' },"],"backend/src/utils/errors.js:12":["  AUTH_WRONG_PASSWORD: { status: 400, message: 'Mật khẩu hiện tại không đúng' },"],"backend/src/utils/errors.js:13":["  FORBIDDEN: { status: 403, message: 'Bạn không có quyền thực hiện thao tác này' },"],"backend/src/utils/errors.js:15":["  AUTH_PHONE_EXISTS: { status: 409, message: 'Số điện thoại đã được đăng ký' },"]}/*@@END*/;
+
+const LANES = [
+  ['📱', 'Màn hình', 'apps/mobile/lib · cms/src/pages'],
+  ['🔌', 'callApi()', 'api_client.dart · api.js'],
+  ['🛡️', 'app.js · Route', 'app.js · routes/'],
+  ['⚙️', 'Controller · Service', 'controllers/ · services/ · utils/'],
+  ['🗄️', 'Model · MongoDB', 'models/'],
+];
+const COLOR = { req: 'var(--blue)', work: 'var(--violet)', res: 'var(--green)', err: 'var(--red)' };
+
+// Một bước: lớp, loại, tiêu đề, "file:dòng", giải thích, nhãn gói tin, cập nhật trạng thái
+const S = (lane, kind, title, ref, what, pkt, state) => ({ lane, kind, title, ref, what, pkt, state });
+
+// Mã lỗi → [dòng trong utils/errors.js, HTTP status]
+const ERR = {
+  VALIDATION_ERROR: [4, 400], AUTH_INVALID: [5, 401], AUTH_TOKEN_INVALID: [6, 401], AUTH_TOTP_INVALID: [7, 401],
+  AUTH_TEMP_LOCKED: [9, 423], AUTH_WRONG_PASSWORD: [12, 400], FORBIDDEN: [13, 403], AUTH_PHONE_EXISTS: [15, 409],
+};
+// Đường lỗi đi ngược về màn hình
+function errBack(code, client, screenTitle, screenRef, msg) {
+  const [line, status] = ERR[code];
+  return [
+    S(3, 'err', `AppError('${code}')`, 'backend/src/utils/errors.js:' + line, `Tra bảng ERRORS lấy HTTP ${status} và câu thông báo (constructor AppError ở dòng 38–47).`, code),
+    S(2, 'err', 'app.js — hàm xử lý lỗi', 'backend/src/app.js:47-50', `Express 5 tự chuyển lỗi tới hàm xử lý lỗi duy nhất ở cuối app.js → trả ${status} { error: { code, message, details } }.`, `${status} ${code}`),
+    client === 'app'
+      ? S(1, 'err', 'callApi() bắt DioException', 'apps/mobile/lib/shared/api_client.dart:49-54', 'Body có error → ném ApiError(code, message, details) cho màn hình bắt.', code)
+      : S(1, 'err', 'callApi() đọc json.error', 'cms/src/api.js:56-69', 'Ném ApiError. Riêng AUTH_TOKEN_INVALID tự xóa phiên về /login, PASSWORD_CHANGE_REQUIRED về /account.', code),
+    S(0, 'err', screenTitle, screenRef, `Hiện: “${msg}”`, '✗ ' + msg),
+  ];
+}
+
+// ---------- Đoạn dùng chung ----------
+const appEntry = (route) => S(2, 'work', 'app.js — chống spam, chọn router', 'backend/src/app.js:35-40', `Qua limiter() chung (300 lần/phút/IP, dòng 35), rồi ${route}.`, 'app.use');
+const appCall = S(1, 'req', 'callApi() — gọi Dio', 'apps/mobile/lib/shared/api_client.dart:39-47', 'Có token thì gắn header Bearer. Dio gửi tới baseUrl http://10.0.2.2:3000/api/v1 (dòng 9).', 'dio.request');
+const cmsCall = S(1, 'req', 'callApi() — fetch', 'cms/src/api.js:37-47', 'fetch("/api/v1/auth/login"). Vite proxy (cms/vite.config.js) chuyển /api sang cổng 3000.', 'fetch');
+
+// Nút / ô người dùng bấm, nơi mọi luồng bắt đầu
+const ui = {
+  e01: S(0, 'work', 'E01 — bấm “Đăng nhập”', 'apps/mobile/lib/elder_mode/e01_pair_screen.dart:34-37', 'Màn mở đầu khi chưa có token (main.dart:44-46). Bấm → Navigator.push mở F01 LoginScreen.', 'E01 → F01'),
+  toReg: S(0, 'work', 'F01 — bấm “Chưa có tài khoản? Đăng ký”', 'apps/mobile/lib/shared/f01_login_screen.dart:128-131', 'Navigator.push mở F02 RegisterScreen.', 'F01 → F02'),
+  regBtn: S(0, 'work', 'F02 — bấm nút “Đăng ký”', 'apps/mobile/lib/shared/f02_register_screen.dart:183-188', 'Nút chỉ bật khi canSubmit (dòng 36–41): đủ ô bắt buộc và đã tick đồng ý. Bấm → register().', 'onPressed'),
+  loginBtn: S(0, 'work', 'F01 — bấm nút “Đăng nhập”', 'apps/mobile/lib/shared/f01_login_screen.dart:115-120', 'Đang loading thì nút khóa (onPressed: null). Bấm → login().', 'onPressed'),
+  cmsRoute: S(0, 'work', 'Mở http://localhost:5173/login', 'cms/src/App.jsx:16-17', 'React Router: /login → C01LoginPage, /totp → C02TotpPage. Chưa đăng nhập thì MainLayout tự đẩy về /login (dòng 55).', '/login'),
+  cmsBtn: S(0, 'work', 'C01 — bấm “Đăng nhập”', 'cms/src/pages/auth/C01LoginPage.jsx:58-67', 'Button htmlType="submit" → Form kiểm ô bắt buộc → onFinish={login} gọi login(values).', 'onFinish'),
+  otp: S(0, 'work', 'C02 — gõ mã 6 số', 'cms/src/pages/auth/C02TotpPage.jsx:72-80', 'Input.OTP onChange: đủ 6 số thì tự gọi verify(value), không cần bấm nút.', 'onChange'),
+  accTab: S(0, 'work', 'Mở tab Tài khoản (F03)', 'apps/mobile/lib/family_mode/f04_family_home.dart:19-23', 'Tab thứ 3 của F04 là AccountScreen. R01 dùng chung màn này (r01_responder_home.dart:28).', 'F04 → F03'),
+  logoutBtn: S(0, 'work', 'F03 — bấm “Đăng xuất”', 'apps/mobile/lib/shared/f03_account_screen.dart:246-249', 'TextButton onPressed: logout.', 'onPressed'),
+  pwBtn: S(0, 'work', 'F03 — bấm “Đổi mật khẩu”', 'apps/mobile/lib/shared/f03_account_screen.dart:276-279', 'Form hiện sau khi bấm nút “Đổi mật khẩu” phía trên (dòng 240). Bấm → changePassword().', 'onPressed'),
+};
+
+const reg = {
+  confirm: S(0, 'work', 'register() — kiểm nhập lại mật khẩu', 'apps/mobile/lib/shared/f02_register_screen.dart:72-75', 'Backend không nhận ô “nhập lại”, nên app tự so. Khác nhau thì báo lỗi và return.', 'form'),
+  send: S(0, 'req', 'register() — gửi form', 'apps/mobile/lib/shared/f02_register_screen.dart:79-85', 'Gom 5 trường thành body JSON, gọi POST /auth/register.', 'POST /auth/register'),
+  limit: S(2, 'work', 'app.js — limiter() đăng ký', 'backend/src/app.js:27-36', 'Đường /auth/register có thêm limiter riêng (dòng 36): quá 5 lần đăng ký / giờ / IP → RATE_LIMITED 429.', 'limit ✓'),
+  route: S(2, 'work', 'route POST /register', 'backend/src/routes/auth.routes.js:8-13', 'Route chỉ nối đường dẫn → controller.register. Không kiểm gì ở đây.', 'route'),
+  ctrl: S(3, 'work', 'controller.register', 'backend/src/controllers/auth.controller.js:5-8', 'Không có nghiệp vụ: đưa req.body cho service, nhận kết quả, trả 201.', 'controller'),
+  check: S(3, 'work', 'register() — kiểm dữ liệu đầu hàm', 'backend/src/services/auth.service.js:117-125', 'Service tự kiểm: mỗi ô gọi một hàm check.xxx() trong utils/validators.js, rồi check.throwIfInvalid gom lại.', 'kiểm dữ liệu'),
+  phone: S(3, 'work', 'check.normalizePhone() + check.phone() — V-PHONE', 'backend/src/utils/validators.js:6-13', 'Bỏ dấu cách, +84 → 0, rồi phải khớp 0(3|5|7|8|9) + 8 số. Đúng → null, sai → câu báo lỗi.', 'phone ✓'),
+  pass: S(3, 'work', 'check.newPassword() — V-PASS', 'backend/src/utils/validators.js:16-19', '8–32 ký tự, có chữ và số. Họ tên (dòng 27–30), ngày sinh (dòng 33–38) kiểm tương tự.', 'password ✓'),
+  ok: S(3, 'work', 'check.throwIfInvalid() — gom kết quả', 'backend/src/utils/validators.js:52-57', 'Ô nào cũng null → đi tiếp. Có ô sai → VALIDATION_ERROR kèm details [{ field, message }].', 'validate ✓'),
+  find: S(4, 'work', 'register() — SĐT đã có?', 'backend/src/services/auth.service.js:128-129', 'User.findOne({ phone }) trên collection users.', 'findOne(phone)'),
+};
+const regStart = [ui.e01, ui.toReg, ui.regBtn];
+const regHead = [reg.send, appCall, appEntry('/api/v1/auth → auth.routes.js'), reg.limit, reg.route, reg.ctrl, reg.check];
+
+const login = (client) => [
+  ...(client === 'app' ? [ui.e01, ui.loginBtn] : [ui.cmsRoute, ui.cmsBtn]),
+  client === 'app'
+    ? S(0, 'req', 'login() — gửi form', 'apps/mobile/lib/shared/f01_login_screen.dart:40-45', 'Gửi phone, password và channel: "APP".', 'POST /auth/login')
+    : S(0, 'req', 'login() — gửi form', 'cms/src/pages/auth/C01LoginPage.jsx:21-25', 'Form Ant Design đưa { phone, password }, thêm channel: "CMS".', 'POST /auth/login'),
+  client === 'app' ? appCall : cmsCall,
+  appEntry('/api/v1/auth → auth.routes.js'),
+  S(2, 'work', 'route POST /login', 'backend/src/routes/auth.routes.js:16-21', 'Route chỉ nối đường dẫn → controller.login.', 'route'),
+  S(3, 'work', 'controller.login', 'backend/src/controllers/auth.controller.js:10-13', 'Đưa req.body cho service, trả { data }.', 'controller'),
+  S(3, 'work', 'login() — kiểm dữ liệu', 'backend/src/services/auth.service.js:146-152', 'check.normalizePhone, rồi check.throwIfInvalid: SĐT (V-PHONE), mật khẩu chỉ cần không rỗng, channel ∈ APP | CMS.', 'validate ✓'),
+  S(4, 'work', 'login() — tìm user', 'backend/src/services/auth.service.js:154-155', 'Không có → AUTH_INVALID, cùng câu với sai mật khẩu để không lộ SĐT nào đã đăng ký.', 'findOne(phone)'),
+  S(3, 'work', 'checkTempLock()', 'backend/src/services/auth.service.js:45-53', 'lockedUntil còn hạn → AUTH_TEMP_LOCKED, báo còn bao nhiêu phút.', 'lock? ✓'),
+  S(3, 'work', 'argon2.verify()', 'backend/src/services/auth.service.js:157-159', 'So mật khẩu với passwordHash. Sai → recordFailure().', 'verify…'),
+];
+const loginOk = (db) => [
+  S(3, 'work', 'bị khóa? đúng kênh?', 'backend/src/services/auth.service.js:161-166', 'status LOCKED → AUTH_LOCKED. Vai trò không thuộc kênh → FORBIDDEN.', 'kênh ✓'),
+  S(3, 'work', 'CHANNEL_ROLES', 'backend/src/utils/enums.js:8-11', 'APP: FAMILY, RESPONDER · CMS: MONITOR, ADMIN.', 'enums'),
+  S(4, 'work', 'reset bộ đếm sai', 'backend/src/services/auth.service.js:168-170', 'Đúng mật khẩu → failedLogins = 0, lockedUntil = null, lưu.', 'save()', { db }),
+];
+const signApp = S(3, 'work', 'signToken() + buildMe()', 'backend/src/services/auth.service.js:23-26', 'Payload { sub, role, tv, ch }, hạn lấy từ constants.js:9 (APP 30d, CMS 12h). buildMe ở dòng 29–42.', 'JWT');
+const ctrlOk = (ref, status) => S(3, 'res', 'controller trả kết quả', ref, `res.json({ data: { token, me } }) — HTTP ${status}.`, `${status} { token, me }`);
+const appData = S(1, 'res', 'callApi() — lấy data', 'apps/mobile/lib/shared/api_client.dart:46-47', 'Trả res.data["data"] cho màn hình.', 'data');
+const appSave = S(0, 'res', 'session.save()', 'apps/mobile/lib/shared/session.dart:11-15', 'Ghi token vào flutter_secure_storage (Android mã hóa bằng Keystore).', 'save', { dev: 'secure storage: JWT { tv: 3, ch: APP }' });
+const openHome = (pkt) => S(0, 'res', 'openHome() — chọn màn theo vai trò', 'apps/mobile/lib/shared/open_home.dart:8-23', 'mustChangePassword → F03 · RESPONDER → R01 · còn lại → F04. Xóa các màn trước để Back không quay lại.', pkt);
+
+const tempToken = S(3, 'work', 'Admin → tempToken', 'backend/src/services/auth.service.js:172-177', 'Không trả token thật. Ký { sub, purpose: "totp" } hạn 5 phút (constants.js:11).', 'tempToken 5m');
+const totpCheck = S(4, 'work', 'checkTotpToken()', 'backend/src/services/auth.service.js:104-112', 'readToken đọc Bearer. Chỉ nhận token có purpose "totp", user là ADMIN và chưa bị khóa. Trả user.', 'tempToken ✓');
+const verifySteps = [
+  ui.otp,
+  S(1, 'req', 'verify() — gửi 6 số', 'cms/src/pages/auth/C02TotpPage.jsx:31-35', 'Nhập đủ 6 số là tự gọi POST /auth/totp/verify, kèm tempToken.', 'POST /totp/verify'),
+  appEntry('/api/v1/auth → auth.routes.js'),
+  S(2, 'work', 'route POST /totp/verify', 'backend/src/routes/auth.routes.js:26-31', 'Route chỉ nối đường dẫn → controller.totpVerify.', 'route'),
+  S(3, 'work', 'controller.totpVerify', 'backend/src/controllers/auth.controller.js:21-25', 'Dòng đầu gọi authService.checkTotpToken(req), rồi đưa user + req.body cho service.', 'controller'),
+  totpCheck,
+  S(3, 'work', 'totpVerify() — kiểm mã', 'backend/src/services/auth.service.js:197-203', 'check.totpCode: đủ 6 chữ số (validators.js:41–43). decrypt secret (crypto.js:16–21), authenticator.verify; cho lệch ±30 giây (dòng 18).', 'verify ✓'),
+];
+const cmsHome = (label) => [
+  S(0, 'res', 'saveSession()', 'cms/src/api.js:5-8', 'Ghi token và me vào localStorage.', 'save', { dev: 'localStorage: token (12h) + me' }),
+  S(0, 'res', 'HomeRedirect', 'cms/src/App.jsx:32-35', 'ADMIN → /admin/users (C09) · MONITOR → /monitor (C04).', label),
+];
+
+// ---------- Kịch bản ----------
+const SCEN = [
+  {
+    name: '📝 Đăng ký (App)',
+    tip: 'Chỉ <b>người thân</b> tự đăng ký. Admin, NV theo dõi, NV hiện trường do Admin tạo (hoặc <code>npm run seed</code>).',
+    init: { dev: '(chưa có token)', db: '(chưa có)' },
+    variants: {
+      'Thành công': [
+        ...regStart, reg.confirm, ...regHead, reg.phone, reg.pass, reg.ok, reg.find,
+        S(3, 'work', 'argon2.hash()', 'backend/src/services/auth.service.js:131', 'Băm mật khẩu. DB chỉ lưu bản băm, không lưu mật khẩu gốc.', 'hash'),
+        S(4, 'work', 'transaction tạo users + profiles', 'backend/src/services/auth.service.js:134-140', 'Hai bản ghi trong 1 transaction: hỏng giữa chừng thì không còn bản ghi nào.', 'create ×2', { db: 'role: FAMILY · tokenVersion: 0' }),
+        S(4, 'work', 'Model User', 'backend/src/models/User.model.js:7-14', 'Schema: phone unique, role theo enum, tokenVersion mặc định 0. Profile ở models/Profile.model.js.', 'schema'),
+        S(3, 'work', 'signToken(user, "APP")', 'backend/src/services/auth.service.js:142', 'Ký JWT { tv: 0, ch: APP } hạn 30 ngày, kèm me.', 'JWT'),
+        ctrlOk('backend/src/controllers/auth.controller.js:7', 201), appData,
+        { ...appSave, state: { dev: 'secure storage: JWT { tv: 0, ch: APP }' } },
+        S(0, 'res', 'register() → openHome()', 'apps/mobile/lib/shared/f02_register_screen.dart:86-89', 'Toast “Đăng ký thành công” rồi mở trang chủ.', 'openHome'),
+        openHome('✓ F04'),
+      ],
+      '✗ Nhập lại MK sai': [
+        ...regStart, { ...reg.confirm, kind: 'err', what: 'Hai ô khác nhau → hiện “Mật khẩu nhập lại không khớp” và return luôn, không gọi API.', pkt: '✗ không gửi' },
+      ],
+      '✗ SĐT sai định dạng': [
+        ...regStart, reg.confirm, ...regHead,
+        { ...reg.phone, kind: 'err', what: '01234567899 có 11 số, đầu 012 → không khớp regex.', pkt: '✗ phone' },
+        S(3, 'err', 'check.throwIfInvalid() → throw', 'backend/src/utils/validators.js:52-56', 'details = [{ field: "phone", message: "Số điện thoại không hợp lệ" }].', 'VALIDATION_ERROR'),
+        ...errBack('VALIDATION_ERROR', 'app', 'register() — lỗi dưới từng ô', 'apps/mobile/lib/shared/f02_register_screen.dart:92-96', 'Số điện thoại không hợp lệ'),
+      ],
+      '✗ SĐT đã có': [
+        ...regStart, reg.confirm, ...regHead, reg.phone, reg.pass, reg.ok, reg.find,
+        S(3, 'err', "throw AUTH_PHONE_EXISTS", 'backend/src/services/auth.service.js:129', 'Đã có user dùng SĐT này.', 'AUTH_PHONE_EXISTS'),
+        ...errBack('AUTH_PHONE_EXISTS', 'app', 'register() — lỗi dưới ô SĐT', 'apps/mobile/lib/shared/f02_register_screen.dart:97-104', 'Số điện thoại đã được đăng ký'),
+      ],
+    },
+  },
+  {
+    name: '📱 Đăng nhập App',
+    tip: 'Sai mật khẩu và SĐT không tồn tại trả <b>cùng một</b> câu, để không dò được SĐT nào đã đăng ký. Ngưỡng khóa ở <code>config/constants.js:5-6</code>.',
+    init: { dev: '(chưa có token)', db: 'failedLogins: 0 · tokenVersion: 3' },
+    variants: {
+      'Thành công': [
+        ...login('app'), ...loginOk('failedLogins: 0 · tokenVersion: 3'),
+        S(3, 'work', 'return { token, me }', 'backend/src/services/auth.service.js:180', 'Không phải Admin → ký token thật cho kênh APP.', 'JWT'),
+        signApp, ctrlOk('backend/src/controllers/auth.controller.js:12', 200), appData, appSave,
+        S(0, 'res', 'login() → openHome()', 'apps/mobile/lib/shared/f01_login_screen.dart:46-48', 'Lưu token rồi mở trang chủ.', 'openHome'),
+        openHome('✓ F04 / R01'),
+      ],
+      '✗ Sai mật khẩu': [
+        ...login('app'),
+        S(4, 'err', 'recordFailure()', 'backend/src/services/auth.service.js:57-67', 'failedLogins + 1, lưu, throw AUTH_INVALID.', 'failedLogins++', { db: 'failedLogins: 1 · tokenVersion: 3' }),
+        ...errBack('AUTH_INVALID', 'app', 'login() — dòng đỏ dưới nút', 'apps/mobile/lib/shared/f01_login_screen.dart:63-65', 'Số điện thoại hoặc mật khẩu không đúng'),
+      ],
+      '🔒 Sai lần thứ 5': [
+        ...login('app'),
+        S(4, 'err', 'recordFailure() — chạm ngưỡng', 'backend/src/services/auth.service.js:58-63', 'failedLogins ≥ LOGIN_MAX_FAILS (5) → lockedUntil = bây giờ + 15 phút.', 'lockedUntil', { db: 'failedLogins: 0 · lockedUntil: +15 phút' }),
+        S(3, 'err', 'checkTempLock() throw', 'backend/src/services/auth.service.js:45-51', 'Ném AUTH_TEMP_LOCKED với câu có số phút còn lại.', 'AUTH_TEMP_LOCKED'),
+        ...errBack('AUTH_TEMP_LOCKED', 'app', 'login() — dòng đỏ dưới nút', 'apps/mobile/lib/shared/f01_login_screen.dart:63-65', 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.'),
+      ],
+      '✗ NV theo dõi dùng app': [
+        ...login('app'),
+        S(3, 'err', 'sai kênh → FORBIDDEN', 'backend/src/services/auth.service.js:163-166', 'MONITOR không nằm trong CHANNEL_ROLES.APP.', 'FORBIDDEN'),
+        ...errBack('FORBIDDEN', 'app', 'login() — hộp thoại', 'apps/mobile/lib/shared/f01_login_screen.dart:51-59', 'Tài khoản này dùng trên Web CMS'),
+      ],
+    },
+  },
+  {
+    name: '💻 Đăng nhập CMS',
+    tip: 'Admin có <b>2 lớp</b>: mật khẩu chỉ đổi được <code>tempToken</code> (5 phút, <code>purpose: totp</code>). <code>checkLogin()</code> từ chối mã tạm (<code>services/auth.service.js:90</code>), nên phải qua TOTP mới có token thật.',
+    init: { dev: 'localStorage: (trống)', db: 'failedLogins: 0' },
+    variants: {
+      'NV theo dõi': [
+        ...login('cms'), ...loginOk('role: MONITOR · failedLogins: 0'),
+        S(3, 'work', 'return { token, me }', 'backend/src/services/auth.service.js:180', 'Ký token kênh CMS, hạn 12 giờ (constants.js:9).', 'JWT 12h'),
+        ctrlOk('backend/src/controllers/auth.controller.js:12', 200),
+        S(1, 'res', 'callApi() — json.data', 'cms/src/api.js:52-54', 'res.ok → trả json.data.', 'data'),
+        S(0, 'res', 'login() → navigate("/")', 'cms/src/pages/auth/C01LoginPage.jsx:26-31', 'Không cần TOTP → saveSession rồi về trang chủ.', 'navigate'),
+        ...cmsHome('✓ C04'),
+      ],
+      'Admin lần đầu (quét QR)': [
+        ...login('cms'), ...loginOk('role: ADMIN · totpEnabled: false'), tempToken,
+        S(0, 'res', 'login() → /totp', 'cms/src/pages/auth/C01LoginPage.jsx:26-27', 'Chuyển tempToken + totpSetup sang C02 qua router state, không lưu localStorage.', '→ C02', { dev: 'router state: tempToken (5 phút)' }),
+        S(1, 'req', 'useEffect — xin mã QR', 'cms/src/pages/auth/C02TotpPage.jsx:20-25', 'totpSetup = true → POST /auth/totp/setup, truyền tempToken làm token.', 'POST /totp/setup'),
+        appEntry('/api/v1/auth → auth.routes.js'),
+        S(2, 'work', 'route POST /totp/setup', 'backend/src/routes/auth.routes.js:25', 'Route chỉ nối đường dẫn → controller.totpSetup.', 'route'),
+        S(3, 'work', 'controller.totpSetup', 'backend/src/controllers/auth.controller.js:15-19', 'Dòng đầu gọi authService.checkTotpToken(req) để lấy user Admin.', 'controller'),
+        totpCheck,
+        S(4, 'work', 'totpSetup() — sinh secret', 'backend/src/services/auth.service.js:184-189', 'generateSecret → encrypt → lưu users.totpSecret.', 'save secret', { db: 'role: ADMIN · totpSecret: v1:…(AES)' }),
+        S(3, 'work', 'encrypt() — AES-256-GCM', 'backend/src/utils/crypto.js:8-14', 'Lưu dạng v1:iv:tag:ciphertext. Khóa là FIELD_ENC_KEY trong .env.', 'AES'),
+        S(3, 'res', 'tạo QR', 'backend/src/services/auth.service.js:191-193', 'otpauth://… → ảnh QR data URL, trả kèm secret.', 'QR'),
+        S(0, 'res', 'hiện QR', 'cms/src/pages/auth/C02TotpPage.jsx:60-66', 'Ảnh QR + chuỗi bí mật (copy được) → quét bằng Google Authenticator.', 'QR'),
+        ...verifySteps,
+        S(4, 'work', 'bật TOTP, ký token CMS', 'backend/src/services/auth.service.js:205-208', 'totpEnabled = true, reset failedLogins, ký token thật hạn 12h.', 'totpEnabled', { db: 'role: ADMIN · totpEnabled: true' }),
+        S(0, 'res', 'verify() → navigate("/")', 'cms/src/pages/auth/C02TotpPage.jsx:36-37', 'saveSession rồi về trang chủ.', 'navigate'),
+        ...cmsHome('✓ C09'),
+      ],
+      'Admin đã có TOTP': [
+        ...login('cms'), ...loginOk('role: ADMIN · totpEnabled: true'), tempToken,
+        S(0, 'res', 'login() → /totp', 'cms/src/pages/auth/C01LoginPage.jsx:26-27', 'totpSetup = false → C02 chỉ hiện ô nhập mã; useEffect thoát sớm (C02TotpPage.jsx:21).', '→ C02', { dev: 'router state: tempToken (5 phút)' }),
+        ...verifySteps,
+        S(4, 'work', 'ký token CMS', 'backend/src/services/auth.service.js:205-208', 'Reset failedLogins, ký token thật hạn 12h.', 'JWT 12h'),
+        S(0, 'res', 'verify() → navigate("/")', 'cms/src/pages/auth/C02TotpPage.jsx:36-37', 'saveSession rồi về trang chủ.', 'navigate'),
+        ...cmsHome('✓ C09'),
+      ],
+      '✗ Admin nhập sai mã': [
+        S(0, 'work', 'C02 đang cầm tempToken', 'cms/src/pages/auth/C02TotpPage.jsx:11-12', 'Đã qua bước mật khẩu; tempToken nằm trong router state.', 'tempToken', { dev: 'router state: tempToken (5 phút)', db: 'totpEnabled: true · failedLogins: 0' }),
+        ...verifySteps.slice(0, 6),
+        S(3, 'work', 'totpVerify() — sai mã', 'backend/src/services/auth.service.js:202-203', 'authenticator.verify trả false → recordFailure().', 'verify ✗'),
+        S(4, 'err', 'recordFailure()', 'backend/src/services/auth.service.js:57-67', 'Sai TOTP cũng tính vào 5 lần khóa tạm, như sai mật khẩu.', 'failedLogins++', { db: 'totpEnabled: true · failedLogins: 1' }),
+        ...errBack('AUTH_TOTP_INVALID', 'cms', 'verify() — báo lỗi, xóa ô', 'cms/src/pages/auth/C02TotpPage.jsx:38-41', 'Mã xác thực không đúng'),
+      ],
+    },
+  },
+  {
+    name: '🔑 Giữ phiên · Đăng xuất',
+    tip: 'Mỗi token mang số <code>tv</code>. <code>checkLogin()</code> so <code>tv</code> với <code>users.tokenVersion</code> (<code>services/auth.service.js:93</code>): khác nhau là hết phiên. Đăng xuất hay đổi mật khẩu chỉ cần <b>tăng tokenVersion</b>, mọi token cũ trên mọi máy tự hết hiệu lực.',
+    init: { dev: 'secure storage: JWT { tv: 3 }', db: 'tokenVersion: 3' },
+    variants: {
+      'Mở lại app': [
+        S(0, 'work', 'main() → StartScreen', 'apps/mobile/lib/main.dart:14-21', 'App mở StartScreen; initState gọi start() (dòng 34–37).', 'start'),
+        S(0, 'work', 'start() — đọc token', 'apps/mobile/lib/main.dart:42-47', 'session.load() (session.dart:9) đọc secure storage. Không có token → E01.', 'token'),
+        S(1, 'req', 'start() — GET /me', 'apps/mobile/lib/main.dart:49-51', 'Hỏi backend token còn dùng được không, đồng thời lấy vai trò.', 'GET /me'),
+        S(1, 'req', 'callApi() — gắn Bearer', 'apps/mobile/lib/shared/api_client.dart:40-43', 'Header Authorization: Bearer <token>.', 'Bearer'),
+        appEntry('/api/v1/me → me.routes.js'),
+        S(2, 'work', 'route GET /me', 'backend/src/routes/me.routes.js:8', 'Route chỉ nối đường dẫn → controller.getMe.', 'route'),
+        S(3, 'work', 'controller.getMe', 'backend/src/controllers/auth.controller.js:33-37', 'Dòng đầu: const { user } = await authService.checkLogin(req).', 'controller'),
+        S(3, 'work', 'readToken()', 'backend/src/services/auth.service.js:75-84', 'jwt.verify kiểm chữ ký + hạn. Thiếu, sai hoặc hết hạn → AUTH_TOKEN_INVALID.', 'jwt ✓'),
+        S(4, 'work', 'checkLogin() — so tv', 'backend/src/services/auth.service.js:88-101', 'Bỏ mã tạm (purpose). tv 3 = users.tokenVersion 3 → hợp lệ. Còn kiểm LOCKED và cờ mustChangePassword (dòng 96–99). Trả { user, channel }.', 'tv 3 = 3 ✓'),
+        S(3, 'work', 'getMe() → buildMe()', 'backend/src/services/auth.service.js:221-223', 'Ghép users + profiles thành me.', 'me'),
+        S(0, 'res', 'start() → openHome()', 'apps/mobile/lib/main.dart:52-61', 'Vào thẳng trang chủ. Lỗi khác NETWORK → session.clear() → E01.', '✓ F04 / R01'),
+      ],
+      'Đăng xuất': [
+        ui.accTab, ui.logoutBtn,
+        S(0, 'work', 'logout() — hỏi xác nhận', 'apps/mobile/lib/shared/f03_account_screen.dart:146-158', 'Hộp thoại “Bạn có chắc muốn đăng xuất?”.', 'logout'),
+        S(1, 'req', 'logout() — gọi API', 'apps/mobile/lib/shared/f03_account_screen.dart:160-164', 'POST /auth/logout. Mất mạng vẫn cho đăng xuất trên máy.', 'POST /auth/logout'),
+        appEntry('/api/v1/auth → auth.routes.js'),
+        S(2, 'work', 'route POST /logout', 'backend/src/routes/auth.routes.js:34', 'Route chỉ nối đường dẫn → controller.logout.', 'route'),
+        S(3, 'work', 'controller.logout — checkLogin()', 'backend/src/controllers/auth.controller.js:27-31', 'Dòng đầu checkLogin(req): tv 3 = 3 → hợp lệ. Rồi gọi service.', 'auth ✓'),
+        S(4, 'work', 'logout() — tăng tokenVersion', 'backend/src/services/auth.service.js:212-218', 'fcmToken (không bắt buộc) kiểm bằng check.fcmToken. tokenVersion + 1. NV hiện trường chuyển BUSY.', 'tv 3 → 4', { db: 'tokenVersion: 4' }),
+        S(3, 'res', 'controller trả 204', 'backend/src/controllers/auth.controller.js:30', 'Không có body.', '204'),
+        S(0, 'res', 'session.clear() → E01', 'apps/mobile/lib/shared/f03_account_screen.dart:165-170', 'Xóa token trên máy, về màn mở đầu. CMS: C03AccountPage.jsx:77-82.', '✓ E01', { dev: '(đã xóa token)' }),
+        S(3, 'err', 'máy khác dùng token cũ', 'backend/src/services/auth.service.js:92-93', 'tv 3 ≠ 4 → AUTH_TOKEN_INVALID 401.', '401 tv 3 ≠ 4'),
+        S(0, 'err', 'máy khác bị đăng xuất', 'apps/mobile/lib/main.dart:57-60', 'App: xóa token → E01. CMS: api.js:60-64 tự clearSession, về /login.', '✗ hết phiên'),
+      ],
+      'Đổi mật khẩu': [
+        ui.accTab, ui.pwBtn,
+        S(0, 'work', 'changePassword() — kiểm trên app', 'apps/mobile/lib/shared/f03_account_screen.dart:103-110', 'Nhập lại phải khớp; mật khẩu mới phải khác mật khẩu hiện tại.', 'form'),
+        S(1, 'req', 'changePassword() — gọi API', 'apps/mobile/lib/shared/f03_account_screen.dart:114-117', 'PUT /me/password { currentPassword, newPassword }.', 'PUT /me/password'),
+        appEntry('/api/v1/me → me.routes.js'),
+        S(2, 'work', 'route PUT /password', 'backend/src/routes/me.routes.js:19-24', 'Route chỉ nối đường dẫn → controller.changePassword.', 'route'),
+        S(3, 'work', 'controller.changePassword', 'backend/src/controllers/auth.controller.js:45-49', 'checkLogin(req) trả { user, channel }; truyền channel để ký token mới đúng kênh.', 'controller'),
+        S(3, 'work', 'changePassword() — kiểm', 'backend/src/services/auth.service.js:233-246', 'check.throwIfInvalid (hiện tại không rỗng, mới theo V-PASS) → checkTempLock → verify mật khẩu hiện tại → mới phải khác cũ.', 'verify ✓'),
+        S(4, 'work', 'lưu + tăng tokenVersion', 'backend/src/services/auth.service.js:248-253', 'Hash mới, mustChangePassword = false, tokenVersion + 1, ký token MỚI.', 'tv 3 → 4', { db: 'tokenVersion: 4 · hash mới' }),
+        S(0, 'res', 'session.save(token mới)', 'apps/mobile/lib/shared/f03_account_screen.dart:118-120', 'Máy này vẫn đăng nhập. Máy khác (tv 3) tự bị đăng xuất.', '✓ Đã đổi mật khẩu', { dev: 'secure storage: JWT { tv: 4 }' }),
+      ],
+      '✗ Sai MK hiện tại': [
+        ui.pwBtn,
+        S(1, 'req', 'changePassword() — gọi API', 'apps/mobile/lib/shared/f03_account_screen.dart:114-117', 'PUT /me/password với mật khẩu hiện tại sai.', 'PUT /me/password'),
+        S(2, 'work', 'route PUT /password', 'backend/src/routes/me.routes.js:19-24', 'Chỉ nối → controller; checkLogin(req) hợp lệ, dữ liệu qua throwIfInvalid.', 'route'),
+        S(4, 'err', 'verify sai → recordFailure()', 'backend/src/services/auth.service.js:239-240', 'Sai mật khẩu hiện tại cũng tính vào 5 lần khóa tạm.', 'failedLogins++', { db: 'tokenVersion: 3 · failedLogins: 1' }),
+        ...errBack('AUTH_WRONG_PASSWORD', 'app', 'changePassword() — lỗi dưới ô', 'apps/mobile/lib/shared/f03_account_screen.dart:136-137', 'Mật khẩu hiện tại không đúng'),
+      ],
+    },
+  },
+];
+
+// ---------- Hiển thị ----------
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let sc = 0, va = 0, i = -1, timer = null;
+
+$('lanes').innerHTML = LANES.map(([ic, t, s]) => `<div class="lane"><div class="node">${ic}</div><b>${t}</b><small>${s}</small></div>`).join('');
+const laneEls = [...document.querySelectorAll('.lane')];
+const steps = () => Object.values(SCEN[sc].variants)[va];
+const short = (ref) => ref.split('/').pop();
+
+// Tô màu đơn giản: chú thích, chuỗi, từ khóa
+const TOK = /(\/\/.*$)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`)|\b(const|let|final|async|await|function|return|if|else|throw|try|catch|on|new|import|export|class|void|Future|true|false|null)\b/g;
+function hl(line) {
+  let out = '', last = 0, m;
+  TOK.lastIndex = 0;
+  while ((m = TOK.exec(line))) {
+    out += esc(line.slice(last, m.index)) + `<span class="${m[1] ? 'c' : m[2] ? 's' : 'k'}">${esc(m[0])}</span>`;
+    last = TOK.lastIndex;
+  }
+  return out + esc(line.slice(last));
+}
+
+// Mở file trong VS Code khi trang được mở từ thư mục docs/ của repo
+const ROOT = location.protocol === 'file:' ? decodeURI(location.pathname).replace(/\/docs\/[^/]*$/, '') : null;
+
+function showCode(ref) {
+  const [file, range] = ref.split(':');
+  const start = +range.split('-')[0];
+  $('path').innerHTML = `${esc(file.replace(/[^/]+$/, ''))}<b>${esc(short(file))}</b>:${range}`;
+  $('copy').dataset.ref = `${file}:${start}`;
+  if (ROOT) { $('open').href = `vscode://file${ROOT}/${file}:${start}`; $('open').style.display = ''; }
+  else $('open').style.display = 'none';
+  const lines = CODE[ref];
+  $('code').innerHTML = lines
+    ? lines.map((l, k) => `<span class="ln" style="animation-delay:${k * 25}ms"><span class="n">${start + k}</span>${hl(l)}</span>`).join('')
+    : `<div class="empty">(chưa có đoạn code cho ${esc(ref)})</div>`;
+}
+
+function renderTabs() {
+  $('tabs').innerHTML = SCEN.map((s, k) => `<button class="tab ${k === sc ? 'on' : ''}" data-k="${k}">${s.name}</button>`).join('');
+  $('chips').innerHTML = Object.keys(SCEN[sc].variants).map((v, k) =>
+    `<button class="chip ${k === va ? 'on ' + (/✗|🔒/.test(v) ? 'bad' : 'good') : ''}" data-k="${k}">${v}</button>`).join('');
+  $('steps').innerHTML = steps().map((s) =>
+    `<li style="--k:${COLOR[s.kind]}"><div>${esc(s.title)}<br><code>${esc(short(s.ref))}</code></div></li>`).join('');
+  $('tip').innerHTML = '💡 ' + SCEN[sc].tip;
+}
+
+function setState(dev, db) {
+  for (const [id, val] of [['dev', dev], ['db', db]]) {
+    const el = $(id);
+    if (el.textContent === val) continue;
+    el.textContent = val;
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  }
+}
+
+function movePacket(lane) {
+  const stage = $('stage').getBoundingClientRect();
+  const node = laneEls[lane].querySelector('.node').getBoundingClientRect();
+  const p = $('packet');
+  const x = Math.max(8, Math.min(node.left - stage.left + node.width / 2 - p.offsetWidth / 2, stage.width - p.offsetWidth - 8));
+  p.style.transform = `translateX(${x}px)`;
+}
+
+function show() {
+  const list = steps();
+  let { dev, db } = SCEN[sc].init;
+  for (let k = 0; k <= i; k++) if (list[k].state) ({ dev = dev, db = db } = list[k].state);
+  setState(dev, db);
+
+  [...$('steps').children].forEach((li, k) => li.className = k < i ? 'done' : k === i ? 'cur' : '');
+  $('steps').children[Math.max(i, 0)]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  laneEls.forEach((el) => el.classList.remove('on'));
+  $('count').textContent = `${Math.max(i + 1, 0)} / ${list.length}`;
+  const p = $('packet');
+
+  if (i < 0) {
+    p.style.opacity = 0;
+    $('stage').style.setProperty('--c', COLOR.req);
+    $('bar').style.width = '0';
+    $('now').innerHTML = '<div class="w">Bấm ▶ Chạy hoặc chọn một bước bên phải.</div>';
+    showCode(list[0].ref);
+    return;
+  }
+  const s = list[i];
+  $('stage').style.setProperty('--c', COLOR[s.kind]);
+  laneEls[s.lane].classList.add('on');
+  p.style.opacity = 1;
+  p.textContent = s.pkt;
+  p.classList.remove('pop'); void p.offsetWidth; p.classList.add('pop');
+  movePacket(s.lane);
+  $('bar').style.width = ((i + 1) / list.length * 100) + '%';
+  $('now').innerHTML = `<div class="fade"><div class="t">${esc(s.title)}</div><div class="w">${esc(s.what)}</div></div>`;
+  showCode(s.ref);
+}
+
+function go(n) { i = Math.max(-1, Math.min(n, steps().length - 1)); show(); if (i === steps().length - 1) stop(); }
+function stop() { clearInterval(timer); timer = null; $('play').textContent = i === steps().length - 1 ? '↻ Chạy lại' : '▶ Chạy'; }
+function play() {
+  if (timer) return stop();
+  if (i === steps().length - 1) i = -1;
+  $('play').textContent = '⏸ Dừng';
+  go(i + 1);
+  timer = setInterval(() => go(i + 1), 2200);
+}
+function pick(newSc, newVa) { stop(); sc = newSc; va = newVa; i = -1; renderTabs(); show(); $('play').textContent = '▶ Chạy'; }
+
+$('tabs').onclick = (e) => { const b = e.target.closest('.tab'); if (b) pick(+b.dataset.k, 0); };
+$('chips').onclick = (e) => { const b = e.target.closest('.chip'); if (b) { pick(sc, +b.dataset.k); play(); } };
+$('steps').onclick = (e) => { const li = e.target.closest('li'); if (li) { stop(); go([...li.parentNode.children].indexOf(li)); } };
+$('play').onclick = play;
+$('next').onclick = () => { stop(); go(i + 1); };
+$('prev').onclick = () => { stop(); go(i - 1); };
+$('reset').onclick = () => { stop(); go(-1); };
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('copy').dataset.ref); $('copy').textContent = '✓ Đã chép'; }
+  catch { $('copy').textContent = $('copy').dataset.ref; }
+  setTimeout(() => $('copy').textContent = '📋 Chép', 1500);
+};
+document.onkeydown = (e) => {
+  if (e.key === 'ArrowRight') $('next').click();
+  else if (e.key === 'ArrowLeft') $('prev').click();
+  else if (e.key === ' ') { e.preventDefault(); play(); }
+};
+addEventListener('resize', () => i >= 0 && movePacket(steps()[i].lane));
+
+pick(0, 0);
+</script>
+</body>
+</html>

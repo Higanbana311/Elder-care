@@ -19,7 +19,6 @@
     "argon2": "^0.45.2",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
-    "express-validator": "^7.3.2",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.24.12",
     "otplib": "^12.0.1",
@@ -28,11 +27,14 @@
   },
   "devDependencies": {
     "jest": "^30.5.2",
+    "mongodb-memory-server": "^11.4.0",
     "swagger-autogen": "^2.23.7"
   },
   "jest": {
     "setupFiles": [
       "<rootDir>/tests/setup-env.js"
-    ]
+    ],
+    "globalSetup": "<rootDir>/tests/global-setup.js",
+    "globalTeardown": "<rootDir>/tests/global-teardown.js"
   }
 }

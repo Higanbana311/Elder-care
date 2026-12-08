@@ -27,14 +27,14 @@ Cần: **Node.js 24** và **Docker Desktop** (để chạy MongoDB).
 
    **Dùng MongoDB Atlas của nhóm thay cho bước 1:** xin chuỗi kết nối (gửi riêng, không dán vào nhóm chat), dán vào `MONGO_URI`
    trong `.env`, nhớ có `/eldercare` trước dấu `?`. Nhờ chủ project Atlas thêm IP máy mình ở **Network Access**
-   (xem IP tại https://api.ipify.org). `npm test` vẫn dùng MongoDB local vì test xóa sạch database mỗi lần chạy.
+   (xem IP tại https://api.ipify.org). `npm test` không đụng Atlas hay Mongo trên máy: test tự bật MongoDB tạm trong bộ nhớ.
 
 3. Chạy:
 
    ```
    npm run dev      # tự khởi động lại khi sửa code
    npm start        # chạy bình thường
-   npm test         # chạy test (cần MongoDB đang chạy, dùng database riêng eldercare_test)
+   npm test         # chạy test: tự bật MongoDB tạm (replica set) trong bộ nhớ, lần đầu tải mongod ~780 MB vào cache
    npm run seed     # tạo tài khoản mẫu: Admin, NV theo dõi, NV hiện trường (xem scripts/seed.js)
    npm run reset-totp -- 0900000001   # Admin mất điện thoại xác thực → xóa TOTP
    npm run swagger  # sinh lại tài liệu Swagger sau khi thêm / sửa route
@@ -60,30 +60,34 @@ rồi chạy `npm run swagger` để cập nhật `src/config/swagger.json`.
 ```
 src/
   server.js        # điểm khởi động: kết nối MongoDB rồi mở cổng
-  app.js           # tạo Express app, gắn routes và middleware lỗi
+  app.js           # tạo Express app: chống spam (rate limit), gắn routes, hàm xử lý lỗi duy nhất
   config/          # env.js (biến môi trường), db.js (kết nối MongoDB), constants.js (hằng số CFG-xx), swagger.json (tự sinh)
-  routes/          # khai báo URL → middleware → controller
-  middlewares/     # auth.js (kiểm token), validate.js (kiểm dữ liệu), rateLimit.js, error.js
-  controllers/     # đọc req, gọi service, trả { data }
-  services/        # nghiệp vụ, gọi model
+  routes/          # khai báo URL → controller (không có gì khác)
+  controllers/     # kiểm đăng nhập (gọi service), gọi service, trả { data }
+  services/        # nghiệp vụ: kiểm token, kiểm dữ liệu, kiểm quyền, gọi model; sai thì throw AppError
   models/          # schema Mongoose, mỗi collection 1 file
-  utils/           # errors.js (mã lỗi), enums.js, crypto.js (mã hóa AES)
+  utils/           # errors.js (mã lỗi), validators.js (luật kiểm dữ liệu), enums.js, crypto.js (mã hóa AES)
 scripts/           # seed.js, reset-totp.js, swagger.js (sinh config/swagger.json)
 tests/             # test Jest
 ```
 
-Luồng một request: **route → middleware → controller → service → model**. Controller không gọi model trực tiếp.
+Luồng một request: **route → controller → service → model**. Controller không gọi model trực tiếp.
+Không có thư mục `middlewares/`: mọi kiểm tra (token, dữ liệu, vai trò) nằm trong service và báo lỗi bằng `throw new AppError(...)`.
 
 Ví dụ đọc theo nhóm `auth` (đã làm xong, dùng làm mẫu):
-`routes/auth.routes.js` → `middlewares/validate.js` → `controllers/auth.controller.js` → `services/auth.service.js` → `models/User.model.js`.
+`routes/auth.routes.js` → `controllers/auth.controller.js` → `services/auth.service.js` → `models/User.model.js`.
 
 ## Quy ước khi viết code
 
 - Trả thành công: `res.json({ data: ... })` (tạo mới dùng `res.status(201)`).
-- Báo lỗi nghiệp vụ: `throw new AppError('NOT_FOUND')`, mã lấy trong `src/utils/errors.js`. Không cần `try/catch` trong controller: Express 5 tự chuyển lỗi tới `middlewares/error.js`.
+- Báo lỗi nghiệp vụ: `throw new AppError('NOT_FOUND')`, mã lấy trong `src/utils/errors.js`. Không cần `try/catch` trong controller: Express 5 tự chuyển lỗi tới hàm xử lý lỗi cuối `app.js`.
 - Biến môi trường chỉ đọc qua `src/config/env.js`. Hằng số nghiệp vụ để ở `src/config/constants.js`.
-- Kiểm dữ liệu gửi lên: `validate([...])` trên route, luật dùng chung trong `rules` (`middlewares/validate.js`).
-- Bắt đăng nhập: `requireUser()` (mọi vai trò) hoặc `requireUser('FAMILY')` (chỉ vai trò đó). Trong controller dùng `req.user`.
+- Kiểm dữ liệu gửi lên: ở **đầu hàm service**, luật dùng chung trong `src/utils/validators.js`:
+  ```js
+  check.throwIfInvalid({ phone: check.phone(phone), password: check.password(password) }); // sai → VALIDATION_ERROR
+  ```
+- Bắt đăng nhập: dòng đầu controller gọi `const { user } = await authService.checkLogin(req);` rồi truyền `user` cho service.
+  Chỉ cho vài vai trò: service tự kiểm, ví dụ `if (user.role !== 'FAMILY') throw new AppError('FORBIDDEN');`.
 - Thêm một nhóm API mới (ví dụ `auth`):
   1. `models/User.model.js`
   2. `services/auth.service.js`
