@@ -16,3 +16,8 @@ backend/secrets/
 *firebase-adminsdk*.json
 google-services.json
 apps/mobile/firebase.json
+
+# Dịch vụ AI
+ai/.venv/
+ai/.env
+*.pt
