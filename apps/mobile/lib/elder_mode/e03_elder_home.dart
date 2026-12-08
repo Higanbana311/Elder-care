@@ -4,12 +4,11 @@
 // Push INCIDENT_DISPATCHED khi đang mở → mở E04 "Người hỗ trợ đang đến".
 // Có vòng tay (Advanced): BandService nối BLE theo wearableCode, dòng 3 hiện trạng thái vòng; hỏi lại #43 mỗi 60 giây
 // để biết vòng mới ghép / bị gỡ (LLD §2.7).
-// TODO(E02): màn kiểm tra quyền — hiện chỉ xin quyền vị trí khi mở màn, quyền Bluetooth do thư viện BLE tự hỏi.
+// Thiếu quyền vị trí / thông báo → banner "Điện thoại chưa đủ quyền", chạm → E02. Kiểm tra lại mỗi khi app trở lại màn hình.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:geolocator/geolocator.dart';
 
 import '../shared/api_client.dart';
 import '../shared/push.dart';
@@ -17,6 +16,7 @@ import '../shared/session.dart';
 import '../shared/theme.dart';
 import 'e01_pair_screen.dart';
 import 'band_service.dart';
+import 'e02_permissions_screen.dart';
 import 'e04_help_screen.dart';
 import 'sos.dart';
 
@@ -38,6 +38,7 @@ class ElderHome extends StatefulWidget {
 
 class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   Map<String, dynamic>? info;
+  bool missingPermissions = false;
   String? error;
   late final hold = AnimationController(
     vsync: this,
@@ -57,7 +58,7 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
     load();
     poll = Timer.periodic(const Duration(seconds: 60), (_) => load());
     registerPushToken();
-    askLocationPermission();
+    checkPermissions();
     sub = pushEvents.stream.listen((data) {
       load();
       if (data['type'] == 'INCIDENT_DISPATCHED' && mounted) {
@@ -79,12 +80,15 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
   // FSD SCR-E03: gọi lại khi app trở lại màn hình
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) load();
+    if (state == AppLifecycleState.resumed) {
+      load();
+      checkPermissions();
+    }
   }
 
-  // Xin quyền vị trí sẵn để lúc bấm SOS không phải hỏi (FR-32 gửi kèm GPS)
-  Future<void> askLocationPermission() async {
-    if (await Geolocator.checkPermission() == LocationPermission.denied) await Geolocator.requestPermission();
+  Future<void> checkPermissions() async {
+    final missing = await missingRequiredPermissions();
+    if (mounted) setState(() => missingPermissions = missing);
   }
 
   Future<void> load() async {
@@ -215,6 +219,31 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
                   'Chưa có gói dịch vụ — SOS sẽ báo người thân',
                   style: TextStyle(fontSize: 20, color: textMuted),
                   textAlign: TextAlign.center,
+                ),
+              // 5. Banner thiếu quyền → E02
+              if (missingPermissions)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Material(
+                    color: const Color(0xFFFFE08A),
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () =>
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => const PermissionsScreen())),
+                      child: const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Icon(Icons.warning_amber_rounded, size: 32),
+                            SizedBox(width: 12),
+                            Expanded(child: Text('Điện thoại chưa đủ quyền', style: TextStyle(fontSize: 22))),
+                            Icon(Icons.chevron_right, size: 32),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               if (error != null) ...[
                 Text(
