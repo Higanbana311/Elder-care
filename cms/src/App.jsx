@@ -12,6 +12,7 @@ import C01LoginPage from './pages/auth/C01LoginPage.jsx'
 import C02TotpPage from './pages/auth/C02TotpPage.jsx'
 import C03AccountPage from './pages/auth/C03AccountPage.jsx'
 import C04MonitorPage from './pages/monitor/C04MonitorPage.jsx'
+import C05ElderPage from './pages/monitor/C05ElderPage.jsx'
 import C06AlertsPage from './pages/monitor/C06AlertsPage.jsx'
 import C07IncidentPage from './pages/monitor/C07IncidentPage.jsx'
 import C08HistoryPage from './pages/monitor/C08HistoryPage.jsx'
@@ -29,6 +30,7 @@ export default function App() {
         <Route element={<MainLayout />}>
           <Route path="/" element={<HomeRedirect />} />
           <Route path="/monitor" element={<C04MonitorPage />} />
+          <Route path="/monitor/elders/:id" element={<C05ElderPage />} />
           <Route path="/alerts" element={<C06AlertsPage />} />
           <Route path="/incidents/:id" element={<C07IncidentPage />} />
           <Route path="/history" element={<C08HistoryPage />} />
@@ -51,7 +53,7 @@ function HomeRedirect() {
   return <Navigate to={me.role === 'ADMIN' ? '/admin/users' : '/monitor'} replace />
 }
 
-// Menu trái theo vai trò. TODO: thêm C05 (NV theo dõi) khi làm trang đó
+// Menu trái theo vai trò
 const MENU = {
   MONITOR: [
     { key: '/monitor', label: 'Bảng theo dõi' },

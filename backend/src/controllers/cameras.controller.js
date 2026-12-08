@@ -23,4 +23,9 @@ async function remove(req, res) {
   res.status(204).end();
 }
 
-module.exports = { list, create, update, remove };
+async function startLive(req, res) {
+  const { user } = await authService.checkLogin(req);
+  res.status(201).json({ data: await camerasService.startLive(user, req.params.id) });
+}
+
+module.exports = { list, create, update, remove, startLive };

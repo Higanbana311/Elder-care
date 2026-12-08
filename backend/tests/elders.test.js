@@ -75,7 +75,10 @@ test('FR-10: danh sách chỉ có NCT của mình', async () => {
 test('QT-02: người thân khác không xem / sửa được → FORBIDDEN; NV theo dõi xem được NCT chưa phân công', async () => {
   expect((await api('GET', '/elders/' + elderId, { token: familyB })).body.error.code).toBe('FORBIDDEN');
   expect((await api('PUT', '/elders/' + elderId, { token: familyB, body: hoa })).body.error.code).toBe('FORBIDDEN');
-  expect((await api('GET', '/elders/' + elderId, { token: monitor })).status).toBe(200);
+  const forMonitor = await api('GET', '/elders/' + elderId, { token: monitor });
+  expect(forMonitor.status).toBe(200);
+  expect(forMonitor.body.data.family).toEqual({ fullName: expect.any(String), phone: expect.stringMatching(/^0\d{9}$/) });
+  expect((await api('GET', '/elders/' + elderId, { token: familyA })).body.data.family).toBeUndefined();
   expect((await api('POST', '/elders', { token: monitor, body: hoa })).body.error.code).toBe('FORBIDDEN');
   expect((await api('GET', '/elders/abc', { token: familyA })).body.error.code).toBe('NOT_FOUND');
 });

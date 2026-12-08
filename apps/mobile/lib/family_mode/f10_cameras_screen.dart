@@ -1,11 +1,12 @@
-// SCR-F10 — Camera (FR-13, FR-33). API #22 GET /elders/:id/cameras
-// Mỗi camera: tên, phòng, chip trạng thái, lần hoạt động cuối. Chạm → F11 sửa, nút "+" → F11 thêm (ẩn khi đủ 4 camera).
-// shortcut: chưa có nút "Xem trực tiếp" (F12) — thêm khi làm FR-41.
+// SCR-F10 — Camera (FR-13, FR-33, FR-41). API #22 GET /elders/:id/cameras
+// Mỗi camera: tên, phòng, chip trạng thái, lần hoạt động cuối, nút xem trực tiếp (F12, chỉ khi đang hoạt động).
+// Chạm → F11 sửa, nút "+" → F11 thêm (ẩn khi đủ 4 camera).
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
 import '../shared/theme.dart';
 import 'f11_camera_form_screen.dart';
+import 'f12_live_screen.dart';
 
 const maxCameras = 4; // CFG-14
 
@@ -105,7 +106,13 @@ class _CamerasScreenState extends State<CamerasScreen> {
           for (final c in list)
             Card(
               child: ListTile(
-                leading: const Icon(Icons.videocam_outlined),
+                leading: c['state'] == 'ONLINE'
+                    ? IconButton(
+                        tooltip: 'Xem trực tiếp',
+                        icon: const Icon(Icons.play_circle_fill, color: primary),
+                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScreen(camera: c))),
+                      )
+                    : const Icon(Icons.videocam_outlined),
                 title: Text(c['name']),
                 subtitle: Text(
                   c['lastSeenAt'] == null

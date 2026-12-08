@@ -1,0 +1,93 @@
+"""Dịch vụ AI phát hiện ngã qua camera (FR-30). Chạy: .venv\\Scripts\\python main.py
+
+Mỗi 60 s hỏi backend danh sách camera cần phân tích (#77), mở / đóng luồng cho từng camera.
+Phát hiện ngã → POST /internal/detections (#78). Camera đọc được / mất luồng → PUT /internal/cameras/:id/status (#79).
+"""
+import logging
+import os
+import sys
+import time
+
+import requests
+from dotenv import load_dotenv
+
+from camera import CameraWatcher, Detector
+
+load_dotenv()
+BACKEND_URL = os.environ.get('BACKEND_URL', 'http://localhost:3000/api/v1').rstrip('/')
+AI_SERVICE_TOKEN = os.environ['AI_SERVICE_TOKEN']  # trùng với backend/.env
+MODEL = os.environ.get('MODEL', 'yolo26n-pose.pt')  # lần đầu chạy Ultralytics tự tải về
+FALL_CONFIDENCE = float(os.environ.get('FALL_CONFIDENCE', '0.6'))  # CFG-07
+FALL_SECONDS = float(os.environ.get('FALL_SECONDS', '10'))  # CFG-07
+REFRESH = 60  # giây giữa 2 lần lấy danh sách camera
+
+log = logging.getLogger('ai')
+
+
+class Backend:
+    def __init__(self, url, token):
+        self.url = url
+        self.http = requests.Session()
+        self.http.headers['X-Service-Token'] = token
+
+    def cameras(self):
+        r = self.http.get(self.url + '/internal/cameras', timeout=10)
+        r.raise_for_status()
+        return r.json()['data']
+
+    def set_status(self, cam_id, status):
+        try:
+            self.http.put(f'{self.url}/internal/cameras/{cam_id}/status', json={'status': status}, timeout=10).raise_for_status()
+            log.info('Camera %s: %s', cam_id, status)
+        except requests.RequestException as e:
+            log.warning('Camera %s: không báo được trạng thái %s (%s)', cam_id, status, e)
+
+    def send_detection(self, cam_id, detected_at, conf, image, clip):
+        """Thử 3 lần, mỗi lần cách 5 s (LLD §2.6)."""
+        files = {'image': ('fall.jpg', image, 'image/jpeg')}
+        if clip:
+            files['clip'] = ('fall.mp4', clip, 'video/mp4')
+        data = {'cameraId': cam_id, 'detectedAt': detected_at, 'confidence': f'{conf:.2f}'}
+        for attempt in range(1, 4):
+            try:
+                r = self.http.post(self.url + '/internal/detections', data=data, files=files, timeout=60)
+                r.raise_for_status()
+                log.info('Camera %s: đã gửi, sự cố %s', cam_id, r.json()['data']['incidentId'])
+                return
+            except requests.RequestException as e:
+                log.warning('Camera %s: gửi lần %d lỗi (%s)', cam_id, attempt, e)
+                if attempt < 3:
+                    time.sleep(5)
+        log.error('Camera %s: bỏ phát hiện lúc %s sau 3 lần gửi lỗi', cam_id, detected_at)
+
+
+def main():
+    sys.stderr.reconfigure(encoding='utf-8')  # Windows ghi log ra file / ống dẫn bằng cp1252 làm vỡ chữ Việt
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
+    backend = Backend(BACKEND_URL, AI_SERVICE_TOKEN)
+    detector = Detector(MODEL, FALL_CONFIDENCE)
+    log.info('Đã nạp model %s, ngã = nằm ≥ %.0f s với độ tin cậy ≥ %.2f', MODEL, FALL_SECONDS, FALL_CONFIDENCE)
+    watchers = {}
+    while True:
+        try:
+            wanted = {c['id']: c for c in backend.cameras()}
+        except requests.RequestException as e:
+            log.warning('Không lấy được danh sách camera (%s)', e)
+            time.sleep(REFRESH)
+            continue
+        # Camera bị tắt / hết gói / đổi địa chỉ → dừng luồng cũ
+        for cam_id, w in list(watchers.items()):
+            if cam_id not in wanted or wanted[cam_id]['rtspUrl'] != w.cam['rtspUrl']:
+                w.stop()
+                del watchers[cam_id]
+                log.info('Camera %s: ngừng phân tích', cam_id)
+        for cam_id, cam in wanted.items():
+            if cam_id not in watchers:
+                watchers[cam_id] = CameraWatcher(cam, detector, backend, FALL_SECONDS)
+                watchers[cam_id].start()
+                log.info('Camera %s: bắt đầu phân tích', cam_id)
+        time.sleep(REFRESH)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,6 @@
+# Dịch vụ AI phát hiện ngã (FR-30). Python 3.12.
+# Cài torch bản CUDA TRƯỚC (xem README), nếu không pip lấy bản chỉ chạy CPU từ PyPI.
+ultralytics
+opencv-python
+requests
+python-dotenv

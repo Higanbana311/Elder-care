@@ -15,4 +15,7 @@ router.put(
 // #25 Xóa camera
 router.delete('/:id', /* #swagger.tags = ['Cameras'] */ controller.remove);
 
+// #26 Xem trực tiếp: cấp token xem 5 phút (CFG-11) + đường HLS. Camera mất kết nối → LIVE_NOT_AVAILABLE
+router.post('/:id/live', /* #swagger.tags = ['Cameras'] */ controller.startLive);
+
 module.exports = router;
