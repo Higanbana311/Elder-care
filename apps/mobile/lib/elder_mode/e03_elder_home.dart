@@ -2,7 +2,9 @@
 // Tên NCT, giờ, ngày; nút SOS đỏ: giữ 3 giây (CFG-12, vòng tiến trình + rung mỗi giây) → E04 gửi SOS; thả sớm → không gửi.
 // Không có gói → dòng "Chưa có gói dịch vụ — SOS sẽ báo người thân". Máy bị gỡ (DEVICE_KEY_INVALID) → xóa khóa → về E01.
 // Push INCIDENT_DISPATCHED khi đang mở → mở E04 "Người hỗ trợ đang đến".
-// TODO(FR-31): trạng thái vòng tay; TODO(E02): màn kiểm tra quyền — hiện chỉ xin quyền vị trí khi mở màn.
+// Có vòng tay (Advanced): BandService nối BLE theo wearableCode, dòng 3 hiện trạng thái vòng; hỏi lại #43 mỗi 60 giây
+// để biết vòng mới ghép / bị gỡ (LLD §2.7).
+// TODO(E02): màn kiểm tra quyền — hiện chỉ xin quyền vị trí khi mở màn, quyền Bluetooth do thư viện BLE tự hỏi.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -14,7 +16,16 @@ import '../shared/push.dart';
 import '../shared/session.dart';
 import '../shared/theme.dart';
 import 'e01_pair_screen.dart';
+import 'band_service.dart';
 import 'e04_help_screen.dart';
+import 'sos.dart';
+
+const _bandLabels = {
+  'measuring': ('Vòng tay đang đo', primary),
+  'notWorn': ('Vòng tay chưa đeo', Color(0xFFB26A00)),
+  'lowBattery': ('Vòng tay sắp hết pin — hãy sạc', Color(0xFFB26A00)),
+  'off': ('Mất kết nối vòng tay', danger),
+};
 
 const sosHoldSeconds = 3; // CFG-12
 
@@ -33,6 +44,7 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
     duration: const Duration(seconds: sosHoldSeconds),
   );
   Timer? vibrate;
+  Timer? poll;
   StreamSubscription? sub;
 
   @override
@@ -43,6 +55,7 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
       if (s == AnimationStatus.completed) openHelp();
     });
     load();
+    poll = Timer.periodic(const Duration(seconds: 60), (_) => load());
     registerPushToken();
     askLocationPermission();
     sub = pushEvents.stream.listen((data) {
@@ -58,6 +71,7 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
     WidgetsBinding.instance.removeObserver(this);
     hold.dispose();
     vibrate?.cancel();
+    poll?.cancel();
     sub?.cancel();
     super.dispose();
   }
@@ -76,6 +90,7 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
   Future<void> load() async {
     try {
       final data = await callApi('GET', '/device/me');
+      BandService.instance.setCode(data['wearableCode']);
       if (mounted) {
         setState(() {
           info = data;
@@ -85,6 +100,7 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
     } on ApiError catch (e) {
       if (e.code == 'DEVICE_KEY_INVALID') {
         // Người thân đã gỡ máy hoặc gắn máy khác
+        await BandService.instance.stop();
         await session.clearDeviceKey();
         if (mounted) {
           Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const PairScreen()), (r) => false);
@@ -110,7 +126,8 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
 
   Future<void> openHelp() async {
     vibrate?.cancel();
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen(send: true)));
+    triggerSos('SOS'); // gửi chạy riêng, E04 chỉ hiện trạng thái
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen()));
     hold.reset();
     load();
   }
@@ -178,6 +195,19 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
                 ),
               ),
               const Spacer(),
+
+              // 3. Trạng thái vòng tay — chỉ khi có vòng
+              ValueListenableBuilder<String?>(
+                valueListenable: BandService.instance.status,
+                builder: (_, status, _) {
+                  final label = _bandLabels[status];
+                  if (label == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(label.$1, style: TextStyle(fontSize: 22, color: label.$2, fontWeight: FontWeight.bold)),
+                  );
+                },
+              ),
 
               // 4. Dòng gói — chỉ khi không có gói còn hiệu lực
               if (info != null && info!['plan'] == null)

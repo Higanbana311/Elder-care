@@ -1,5 +1,6 @@
 // Controller cho /device (máy NCT): kiểm khóa thiết bị (trừ pair) → gọi service → trả { data }.
 const deviceService = require('../services/device.service');
+const heartRateService = require('../services/heartRate.service');
 
 async function pair(req, res) {
   res.status(201).json({ data: await deviceService.pair(req.body) });
@@ -21,4 +22,9 @@ async function sos(req, res) {
   res.status(201).json({ data: await deviceService.sos(elder, req.body) });
 }
 
-module.exports = { pair, me, setPushToken, sos };
+async function heartRate(req, res) {
+  const elder = await deviceService.checkDevice(req);
+  res.json({ data: await heartRateService.ingest(elder, req.body) });
+}
+
+module.exports = { pair, me, setPushToken, sos, heartRate };

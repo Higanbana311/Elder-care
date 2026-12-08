@@ -1,4 +1,5 @@
-// Nghiệp vụ máy NCT (điện thoại của người cao tuổi): FR-12 gắn máy bằng QR. api-spec #42–#44.
+// Nghiệp vụ máy NCT (điện thoại của người cao tuổi): FR-12 gắn máy bằng QR, FR-32 / FR-34 SOS và ngã, FR-31 gửi nhịp tim.
+// api-spec #42–#46.
 // Máy NCT không có tài khoản: xác thực bằng khóa thiết bị gửi trong header X-Device-Key.
 const C = require('../config/constants');
 const Elder = require('../models/Elder.model');
@@ -9,6 +10,7 @@ const billingService = require('./billing.service');
 const incidentsService = require('./incidents.service');
 const missionsService = require('./missions.service');
 const notifications = require('./notifications.service');
+const wearablesService = require('./wearables.service');
 
 // ---------- Kiểm máy NCT (controller gọi ở dòng đầu) ----------
 
@@ -60,14 +62,16 @@ async function runningMission(incidentId) {
   return m ? { status: m.status } : null;
 }
 
-// #43 GET /device/me — E03 gọi khi mở màn; dịch vụ nền gọi mỗi 60 giây
-// shortcut: wearableCode luôn null vì chưa có nhóm wearables.
+// #43 GET /device/me — E03 gọi khi mở màn; dịch vụ nền gọi mỗi 60 giây.
+// wearableCode: mã vòng đang gán (máy NCT quét BLE tên đó); wearable: trạng thái vòng cho dòng 3 của E03.
 async function me(elder) {
   const open = (await incidentsService.openOf([elder._id])).get(elder.id);
+  const band = await wearablesService.assignedOf(elder._id);
   return {
     elder: { id: elder.id, fullName: elder.fullName },
     plan: await billingService.activePlan(elder._id),
-    wearableCode: null,
+    wearableCode: band ? band.code : null,
+    wearable: band ? wearablesService.toWearable(band) : null,
     openIncident: open ? { id: open.id, status: open.status, mission: await runningMission(open.id) } : null,
   };
 }

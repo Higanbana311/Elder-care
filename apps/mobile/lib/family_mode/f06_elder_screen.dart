@@ -1,7 +1,6 @@
-// SCR-F06 — Trang NCT (FR-10, FR-12, FR-45). API #12 GET /elders/:id · #17 DELETE /elders/:id/device
+// SCR-F06 — Trang NCT (FR-10, FR-12, FR-33, FR-45). API #12 GET /elders/:id · #17 DELETE /elders/:id/device
 // Có: thông tin NCT + nút Sửa (F05), thẻ Sự cố đang mở (F19), thẻ Máy NCT (gắn → F07, gỡ máy), mục Hồ sơ y tế (F08),
-// Camera (F10), Gói dịch vụ (F15), Lịch sử sự cố (F18).
-// TODO(FR-14, 42): mục Vòng tay, Nhịp tim của lưới.
+// Camera (F10), Vòng tay (F13) và Nhịp tim (F14) — khóa khi không có Advanced, Gói dịch vụ (F15), Lịch sử sự cố (F18).
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
@@ -10,6 +9,8 @@ import 'f05_elder_form_screen.dart';
 import 'f07_pair_code_screen.dart';
 import 'f08_medical_records_screen.dart';
 import 'f10_cameras_screen.dart';
+import 'f13_wearable_screen.dart';
+import 'f14_heart_rate_screen.dart';
 import 'f15_packages_screen.dart';
 import 'f18_incident_history_screen.dart';
 import 'f19_incident_screen.dart';
@@ -103,6 +104,8 @@ class _ElderScreenState extends State<ElderScreen> {
     final cameras = e['cameras'] as List;
     final offline = cameras.where((c) => c['state'] == 'OFFLINE').length;
     final incident = e['openIncident'];
+    final advanced = e['plan']?['tier'] == 'ADVANCED';
+    final band = e['wearable'];
     return Scaffold(
       appBar: AppBar(
         title: Text(e['fullName']),
@@ -180,7 +183,7 @@ class _ElderScreenState extends State<ElderScreen> {
             ),
             const SizedBox(height: 8),
 
-            // 4. Lưới mục — chưa có Vòng tay, Nhịp tim
+            // 4. Lưới mục
             Card(
               child: ListTile(
                 leading: const Icon(Icons.medical_information_outlined),
@@ -200,6 +203,36 @@ class _ElderScreenState extends State<ElderScreen> {
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => open(CamerasScreen(elderId: widget.elderId)),
+              ),
+            ),
+            // Vòng tay, Nhịp tim: không có Advanced → khóa, chạm mở Gói dịch vụ (FSD §2.3)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.watch_outlined),
+                title: const Text('Vòng tay'),
+                subtitle: Text(
+                  !advanced
+                      ? 'Cần gói Advanced'
+                      : band == null
+                      ? 'Chưa ghép'
+                      : '${wearableStateLabels[band['state']]}${band['battery'] != null ? ' · pin ${band['battery']}%' : ''}',
+                  style: TextStyle(color: advanced && band != null && band['state'] != 'ONLINE' ? danger : textMuted),
+                ),
+                trailing: Icon(advanced ? Icons.chevron_right : Icons.lock_outline),
+                onTap: () => open(
+                  advanced ? WearableScreen(elderId: widget.elderId) : PackagesScreen(elderId: widget.elderId, elderName: e['fullName']),
+                ),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.favorite_border),
+                title: const Text('Nhịp tim'),
+                subtitle: advanced ? null : const Text('Cần gói Advanced', style: TextStyle(color: textMuted)),
+                trailing: Icon(advanced ? Icons.chevron_right : Icons.lock_outline),
+                onTap: () => open(
+                  advanced ? HeartRateScreen(elderId: widget.elderId) : PackagesScreen(elderId: widget.elderId, elderName: e['fullName']),
+                ),
               ),
             ),
             Card(

@@ -1,29 +1,30 @@
-// SCR-E04 — Trạng thái trợ giúp (FR-32, FR-55). API #45 POST /device/sos · #43 GET /device/me (hỏi lại mỗi 10 giây)
-// Chữ rất to + giọng nói đọc mỗi khi trạng thái đổi:
-//   Đang gửi… → Đã gửi (có gói) / Đã báo người thân (không gói) → Người hỗ trợ đang đến (có nhiệm vụ) → sự cố đóng: về E03.
-// Không tự gọi điện (D-52).
+// SCR-E04 — Trạng thái trợ giúp (FR-32, FR-34, FR-55). API #43 GET /device/me (hỏi lại mỗi 10 giây)
+// Việc gửi SOS (#45) nằm ở sos.dart; màn này nghe sosState rồi hiện chữ rất to + đọc giọng nói mỗi khi trạng thái đổi:
+//   Đang gửi… → Đã gửi (có gói) / Phát hiện ngã — đã báo trung tâm / Đã báo người thân (không gói)
+//   → Người hỗ trợ đang đến (có nhiệm vụ) → sự cố đóng: về E03. Không tự gọi điện (D-52).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:geolocator/geolocator.dart';
 
 import '../shared/api_client.dart';
 import '../shared/push.dart';
-import '../shared/theme.dart';
+import 'sos.dart';
 
 const _messages = {
   'sending': 'Đang gửi yêu cầu trợ giúp…',
   'sent': 'Đã gửi. Trung tâm ElderCare đang xem.',
+  'fallSent': 'Phát hiện ngã — đã báo trung tâm.',
   'noPlan': 'Đã báo người thân.',
   'coming': 'Người hỗ trợ đang đến',
+  'failed': 'Chưa gửi được. Hãy bấm SOS lại.',
 };
 
 class HelpScreen extends StatefulWidget {
-  // send = true: vừa giữ nút SOS → gửi #45. false: mở từ push INCIDENT_DISPATCHED → chỉ theo dõi.
-  const HelpScreen({super.key, this.send = false});
+  // Mở sau triggerSos() (nút SOS / vòng tay) hoặc từ push INCIDENT_DISPATCHED (sosState rỗng → chỉ theo dõi)
+  const HelpScreen({super.key});
 
-  final bool send;
+  static bool isOpen = false; // vòng tay báo SOS khi E04 đang mở → không mở thêm màn nữa
 
   @override
   State<HelpScreen> createState() => _HelpScreenState();
@@ -39,68 +40,41 @@ class _HelpScreenState extends State<HelpScreen> {
   @override
   void initState() {
     super.initState();
+    HelpScreen.isOpen = true;
     tts.setLanguage('vi-VN');
-    if (widget.send) {
-      speak('sending');
-      sendSos();
+    sosState.addListener(onSos);
+    final v = sosState.value;
+    if (v == null || v == 'sent' || v == 'fallSent') watch(); // mở từ push: chỉ theo dõi
+    if (v == null) {
+      state = 'sent';
     } else {
-      watch();
+      speak(v);
     }
     sub = pushEvents.stream.listen((_) => watch()); // INCIDENT_DISPATCHED / INCIDENT_CLOSED → hỏi lại ngay
   }
 
   @override
   void dispose() {
+    HelpScreen.isOpen = false;
+    sosState.removeListener(onSos);
+    if (sosState.value != 'sending') sosState.value = null; // SOS lần sau bắt đầu lại từ đầu
     timer?.cancel();
     sub?.cancel();
     tts.stop();
     super.dispose();
   }
 
+  void onSos() {
+    final v = sosState.value;
+    if (v == null) return;
+    if (v != state) speak(v);
+    if (v == 'sent' || v == 'fallSent') watch();
+  }
+
   void speak(String newState) {
     if (!mounted) return;
     setState(() => state = newState);
     tts.speak(_messages[newState]!);
-  }
-
-  // GPS chờ tối đa 10 giây; không có quyền / không lấy được → gửi không vị trí (FR-32)
-  Future<Map<String, dynamic>?> currentLocation() async {
-    try {
-      final permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return null;
-      final p = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 10)),
-      );
-      return {'lat': p.latitude, 'lng': p.longitude, 'accuracyM': p.accuracy, 'at': p.timestamp.toUtc().toIso8601String()};
-    } catch (_) {
-      return null;
-    }
-  }
-
-  // LUỒNG SOS (E04):
-  // Bước 1: lấy GPS (≤ 10 giây)
-  // Bước 2: POST /device/sos; mất mạng → giữ "Đang gửi…", thử lại mỗi 10 giây
-  // Bước 3: có gói → "Đã gửi" rồi theo dõi sự cố; không gói → "Đã báo người thân"
-  Future<void> sendSos() async {
-    final location = await currentLocation();
-    while (mounted) {
-      try {
-        final data = await callApi('POST', '/device/sos', {'location': location});
-        if (data['noPlan'] == true) {
-          speak('noPlan');
-        } else {
-          speak('sent');
-          watch();
-        }
-        return;
-      } on ApiError catch (e) {
-        if (e.code != 'NETWORK') {
-          if (mounted) showToast(context, e.message);
-          return;
-        }
-        await Future.delayed(const Duration(seconds: 10));
-      }
-    }
   }
 
   // Hỏi lại #43 mỗi 10 giây: có nhiệm vụ → "Người hỗ trợ đang đến"; sự cố đóng → về E03

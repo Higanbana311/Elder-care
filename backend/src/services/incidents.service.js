@@ -145,13 +145,24 @@ async function notifyClosed(incident) {
 // ---------- Dùng chung với service khác ----------
 
 // LLD §4.2 — tạo sự cố mới hoặc gộp vào sự cố đang mở của NCT (QT-05). Người xử lý = NV được giao lúc tạo (QT-06).
-// payload: { at, cameraId, confidence, location }. Không có gói còn hiệu lực → không tạo (QT-11).
-// shortcut: nguồn HEART_RATE chưa có cách "không phát lại khi đã có" (LLD §4.2) — thêm khi làm FR-31.
-async function raise(elderId, source, { at = new Date(), cameraId, confidence, location } = {}) {
+// payload: { at, cameraId, confidence, location, series }. Không có gói còn hiệu lực → không tạo (QT-11).
+// series: chuỗi nhịp tim lúc phát hiện (nguồn HEART_RATE) — lưu vào heartRateSeries.
+async function raise(elderId, source, { at = new Date(), cameraId, confidence, location, series } = {}) {
   if (!(await billingService.activePlan(elderId))) return { incident: null, noPlan: true };
   const entry = { source, at, cameraId, confidence };
   const merge = { $push: { sources: entry, timeline: { at: new Date(), action: 'MERGED', detail: source } } };
   if (location) merge.$set = { location };
+  if (series) merge.$set = { ...merge.$set, heartRateSeries: series };
+
+  // Nhịp tim vẫn bất thường mỗi lần máy NCT gửi (10 giây): sự cố mở đã có nguồn HEART_RATE thì chỉ cập nhật chuỗi, không báo lại
+  if (source === 'HEART_RATE') {
+    const known = await Incident.findOneAndUpdate(
+      { elderId, status: { $in: OPEN }, 'sources.source': 'HEART_RATE' },
+      { $set: { heartRateSeries: series || [] } },
+      { new: true },
+    );
+    if (known) return { incident: known, created: false };
+  }
 
   // Gộp nếu đang có sự cố mở; không có thì tạo. Hai phát hiện cùng lúc: lần tạo sau lỗi trùng khóa (11000) → vòng sau gộp.
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -168,6 +179,7 @@ async function raise(elderId, source, { at = new Date(), cameraId, confidence, l
         sources: [entry],
         handledBy: elder.assignedTo || null,
         location: location || null,
+        heartRateSeries: series || [],
         timeline: [{ at: new Date(), action: 'CREATED', detail: source }],
       });
       socket.emitIncidentNew(incident);

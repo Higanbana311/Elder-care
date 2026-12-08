@@ -1,4 +1,4 @@
-// Nghiệp vụ hồ sơ NCT: FR-10 quản lý hồ sơ, FR-12 gắn / gỡ máy NCT (phía người thân).
+// Nghiệp vụ hồ sơ NCT: FR-10 quản lý hồ sơ, FR-12 gắn / gỡ máy NCT (phía người thân), FR-33 trạng thái thiết bị.
 // api-spec #10–#17. Mỗi hàm tự kiểm vai trò + dữ liệu ở đầu hàm; sai thì throw AppError.
 const C = require('../config/constants');
 const Elder = require('../models/Elder.model');
@@ -11,6 +11,8 @@ const medicalRecordsService = require('./medicalRecords.service');
 const billingService = require('./billing.service');
 const camerasService = require('./cameras.service');
 const incidentsService = require('./incidents.service');
+const wearablesService = require('./wearables.service');
+const heartRateService = require('./heartRate.service');
 
 // ---------- Hàm phụ ----------
 
@@ -39,9 +41,8 @@ function toSummary(elder, plan, openIncident = null) {
   };
 }
 
-// Elder (api-spec §1.5) — trang F06. cameras = camerasService.briefOfElder(elder._id)
-// shortcut: wearable luôn null vì chưa có nhóm wearables.
-function toElder(elder, plan, cameras = [], openIncident = null) {
+// Elder (api-spec §1.5) — trang F06. cameras = camerasService.briefOfElder(elder._id), wearable = Wearable | null
+function toElder(elder, plan, cameras = [], openIncident = null, wearable = null) {
   const d = elder.device;
   return {
     ...toSummary(elder, plan, openIncident),
@@ -50,7 +51,7 @@ function toElder(elder, plan, cameras = [], openIncident = null) {
     phone: elder.phone || null,
     note: elder.note || null,
     device: d ? { pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt, state: deviceState(d.lastSeenAt) } : null,
-    wearable: null,
+    wearable,
     cameras,
   };
 }
@@ -78,8 +79,13 @@ function readElderInput({ fullName, dob, gender, address, phone, note } = {}) {
 
 // Elder đầy đủ cho F06 / C05
 async function fullElder(elder) {
-  const open = await incidentsService.openOf([elder._id]);
-  return toElder(elder, await billingService.activePlan(elder._id), await camerasService.briefOfElder(elder._id), open.get(elder.id) || null);
+  const [open, plan, cameras, band] = await Promise.all([
+    incidentsService.openOf([elder._id]),
+    billingService.activePlan(elder._id),
+    camerasService.briefOfElder(elder._id),
+    wearablesService.assignedOf(elder._id),
+  ]);
+  return toElder(elder, plan, cameras, open.get(elder.id) || null, band ? wearablesService.toWearable(band) : null);
 }
 
 // ---------- API ----------
@@ -99,7 +105,6 @@ async function list(user) {
 }
 
 // #51 GET /monitor/elders — C04: NCT giao cho mình + NCT có gói chưa phân công (FR-40)
-// shortcut: latestHeartRate / wearableState luôn null vì chưa có nhóm heartRate, wearables — thêm khi làm FR-31, FR-14.
 async function listForMonitor(user) {
   if (user.role !== 'MONITOR') throw new AppError('FORBIDDEN');
   const elders = await Elder.find({ status: 'ACTIVE', $or: [{ assignedTo: user._id }, { assignedTo: null }] }).sort({ fullName: 1 });
@@ -108,11 +113,12 @@ async function listForMonitor(user) {
   for (const e of elders) {
     const plan = await billingService.activePlan(e._id);
     if (!e.assignedTo && !plan) continue; // NCT chưa phân công chỉ hiện khi có gói còn hiệu lực
+    const band = await wearablesService.assignedOf(e._id);
     items.push({
       ...toSummary(e, plan, open.get(e.id) || null),
-      latestHeartRate: null,
+      latestHeartRate: band ? await heartRateService.latestOf(e._id) : null,
       deviceState: e.device ? deviceState(e.device.lastSeenAt) : null,
-      wearableState: null,
+      wearableState: band ? wearablesService.toWearable(band).state : null,
       cameraStates: await camerasService.briefOfElder(e._id),
     });
   }
@@ -143,8 +149,7 @@ async function update(user, elderId, body) {
 }
 
 // #14 DELETE /elders/:id — xóa mềm (QT-12): còn gói (đang chạy hoặc đã mua nối tiếp) thì chặn;
-// gỡ máy NCT, xóa camera và hồ sơ y tế, hồ sơ chuyển DELETED.
-// shortcut: chưa trả vòng tay về kho — thêm khi làm nhóm wearables.
+// gỡ máy NCT, xóa camera và hồ sơ y tế, trả vòng tay về kho, hồ sơ chuyển DELETED.
 async function remove(user, elderId) {
   requireFamily(user);
   const elder = await canAccessElder(user, elderId);
@@ -158,6 +163,7 @@ async function remove(user, elderId) {
   await elder.save();
   await camerasService.removeAllOfElder(elder._id);
   await medicalRecordsService.removeAllOfElder(elder._id);
+  await wearablesService.release(elder._id); // vòng về kho
 }
 
 // #15 POST /elders/:id/pair-code — tạo mã QR mới, mã cũ mất hiệu lực (LLD §4.1 bước 1)
