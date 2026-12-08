@@ -29,6 +29,12 @@ String formatDateTime(String? iso) {
   return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
 }
 
+/// 99000 → "99.000 đ"
+String formatMoney(int vnd) {
+  final digits = vnd.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => '.');
+  return '$digits đ';
+}
+
 /// Nhãn gói (FSD §2.3): xám "Chưa có gói" · teal Basic · tím Advanced · vàng khi còn ≤ 7 ngày
 Widget planChip(Map<String, dynamic>? plan) {
   if (plan == null) return const Chip(label: Text('Chưa có gói'));

@@ -89,7 +89,7 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 | Bluetooth | `flutter_blue_plus` | như trên | Heart Rate `0x180D`, Battery `0x180F`, dịch vụ riêng (LLD §2.5) | FR-31 | ✅ |
 | Push | `firebase_messaging` + `flutter_local_notifications` (chỉ để tạo kênh thông báo ưu tiên cao có âm riêng cho nhiệm vụ) | như trên | Message có `notification` → Android tự hiện khi app ở nền; app đang mở → `onMessage` làm mới màn | FR-55 | ✅ |
 | QR | `mobile_scanner` (quét — E01, F13), `qr_flutter` (hiện — F07) | như trên | — | FR-12, FR-14 | ✅ |
-| Khác | `geolocator` (SOS), `permission_handler`, `flutter_secure_storage` (token, khóa thiết bị), `dio`, `flutter_riverpod`, `go_router`, `fl_chart`, `video_player` (HLS), `url_launcher` (thanh toán, chỉ đường, gọi điện), `flutter_tts` | như trên | Mỗi gói thay một khối mã tự viết | — | ✅ |
+| Khác | `geolocator` (SOS), `permission_handler`, `flutter_secure_storage` (token, khóa thiết bị), `dio`, `flutter_riverpod`, `go_router`, `fl_chart`, `video_player` (HLS), `url_launcher` (thanh toán, chỉ đường, gọi điện, mở tệp hồ sơ y tế), `flutter_tts`, `image_picker` + `file_picker` (F09: chụp ảnh / chọn tệp hồ sơ y tế) | như trên | Mỗi gói thay một khối mã tự viết | — | ✅ |
 | **Bỏ ở v2.0** | `sensors_plus`, `sqflite_sqlcipher`, `socket_io_client`, full-screen intent báo động | — | Không còn trong phạm vi (D-41); bộ đệm nhịp tim offline giữ trong RAM ≤ 1 giờ | — | ⏳ |
 
 ### 3.4 Web CMS

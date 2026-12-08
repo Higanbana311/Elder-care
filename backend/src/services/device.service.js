@@ -5,6 +5,7 @@ const Elder = require('../models/Elder.model');
 const { AppError } = require('../utils/errors');
 const { sha256, randomToken } = require('../utils/crypto');
 const check = require('../utils/validators');
+const billingService = require('./billing.service');
 
 // ---------- Kiểm máy NCT (controller gọi ở dòng đầu) ----------
 
@@ -51,11 +52,11 @@ async function pair({ code } = {}) {
 }
 
 // #43 GET /device/me — E03 gọi khi mở màn; dịch vụ nền gọi mỗi 60 giây
-// shortcut: plan / wearableCode / openIncident luôn null vì chưa có nhóm billing, wearables, incidents.
+// shortcut: wearableCode / openIncident luôn null vì chưa có nhóm wearables, incidents.
 async function me(elder) {
   return {
     elder: { id: elder.id, fullName: elder.fullName },
-    plan: null,
+    plan: await billingService.activePlan(elder._id),
     wearableCode: null,
     openIncident: null,
   };

@@ -1,5 +1,6 @@
 // Luật kiểm dữ liệu dùng chung (SRS §3.2, V-xxx). Service gọi các hàm này rồi throwIfInvalid.
 // Mỗi hàm check: đúng → null, sai → câu báo lỗi.
+const C = require('../config/constants');
 const { AppError } = require('./errors');
 
 // V-PHONE: bỏ khoảng trắng, +84 → 0. Gọi trước khi kiểm và lưu.
@@ -65,6 +66,24 @@ function text(v) {
   return typeof v === 'string' && v.trim().length <= 1000 ? null : 'Tối đa 1000 ký tự';
 }
 
+// V-TEXT bắt buộc: không rỗng (chỉ khoảng trắng coi là rỗng), ≤ 1000 ký tự
+function requiredText(v) {
+  if (typeof v !== 'string' || v.trim() === '') return 'Vui lòng nhập nội dung';
+  return text(v);
+}
+
+// Ngày ghi nhận (không bắt buộc): YYYY-MM-DD, ngày có thật, không ở tương lai — cùng luật với dob()
+function pastDate(v) {
+  return dob(v) ? 'Ngày không hợp lệ' : null;
+}
+
+// V-FILE: JPG / PNG / PDF ≤ 5 MB. f = tệp multer (không có tệp → hợp lệ). Cỡ tệp multer đã chặn, kiểm lại cho chắc.
+function medicalFile(f) {
+  if (!f) return null;
+  const ok = C.MEDICAL_FILE_TYPES.includes(f.mimetype) && f.size <= C.MEDICAL_FILE_MAX_BYTES;
+  return ok ? null : 'Tệp phải là JPG, PNG hoặc PDF và không quá 5 MB';
+}
+
 // Giá trị phải nằm trong danh sách (enum). Không bắt buộc.
 function oneOf(v, list) {
   if (v === undefined || v === null) return null;
@@ -101,6 +120,9 @@ module.exports = {
   ageFromDob,
   address,
   text,
+  requiredText,
+  pastDate,
+  medicalFile,
   oneOf,
   totpCode,
   fcmToken,
