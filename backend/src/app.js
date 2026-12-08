@@ -44,6 +44,9 @@ app.use('/api/v1/device', require('./routes/device.routes'));
 app.use('/api/v1/medical-records', require('./routes/medicalRecords.routes'));
 app.use('/api/v1/cameras', require('./routes/cameras.routes'));
 app.use('/api/v1/admin', require('./routes/admin.routes'));
+app.use('/api/v1/incidents', require('./routes/incidents.routes'));
+app.use('/api/v1/monitor', require('./routes/monitor.routes'));
+app.use('/api/v1/internal', require('./routes/internal.routes'));
 app.use('/api/v1/packages', require('./routes/packages.routes'));
 app.use('/api/v1/payments', require('./routes/payments.routes'));
 

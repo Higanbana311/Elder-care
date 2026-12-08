@@ -2,6 +2,7 @@
 const env = require('./config/env');
 const { connectDb } = require('./config/db');
 const app = require('./app');
+const socket = require('./socket');
 
 async function start() {
   try {
@@ -11,9 +12,10 @@ async function start() {
     process.exit(1);
   }
 
-  app.listen(env.PORT, () => {
+  const server = app.listen(env.PORT, () => {
     console.log(`Backend chạy tại http://localhost:${env.PORT}`);
   });
+  socket.init(server); // Socket.IO /cms dùng chung cổng với API
 }
 
 start();

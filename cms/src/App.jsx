@@ -8,6 +8,9 @@ import C01LoginPage from './pages/auth/C01LoginPage.jsx'
 import C02TotpPage from './pages/auth/C02TotpPage.jsx'
 import C03AccountPage from './pages/auth/C03AccountPage.jsx'
 import C04MonitorPage from './pages/monitor/C04MonitorPage.jsx'
+import C06AlertsPage from './pages/monitor/C06AlertsPage.jsx'
+import C07IncidentPage from './pages/monitor/C07IncidentPage.jsx'
+import IncidentAlert from './pages/monitor/IncidentAlert.jsx'
 
 export default function App() {
   return (
@@ -21,6 +24,8 @@ export default function App() {
         <Route element={<MainLayout />}>
           <Route path="/" element={<HomeRedirect />} />
           <Route path="/monitor" element={<C04MonitorPage />} />
+          <Route path="/alerts" element={<C06AlertsPage />} />
+          <Route path="/incidents/:id" element={<C07IncidentPage />} />
           <Route path="/admin/users" element={<C09UsersPage />} />
           <Route path="/admin/assign" element={<C13AssignPage />} />
           <Route path="/account" element={<C03AccountPage />} />
@@ -36,10 +41,11 @@ function HomeRedirect() {
   return <Navigate to={me.role === 'ADMIN' ? '/admin/users' : '/monitor'} replace />
 }
 
-// Menu trái theo vai trò. TODO: thêm C05–C08 (NV theo dõi), C10–C12, C14 (Admin) khi làm các trang đó
+// Menu trái theo vai trò. TODO: thêm C05, C08 (NV theo dõi), C10–C12, C14 (Admin) khi làm các trang đó
 const MENU = {
   MONITOR: [
     { key: '/monitor', label: 'Bảng theo dõi' },
+    { key: '/alerts', label: 'Cảnh báo đang mở' },
     { key: '/account', label: 'Tài khoản' },
   ],
   ADMIN: [
@@ -61,6 +67,8 @@ function MainLayout() {
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
+      {/* NV theo dõi: âm báo + thông báo nổi khi có sự cố ở mọi trang (FR-43) */}
+      {me.role === 'MONITOR' && <IncidentAlert />}
       <Layout.Sider theme="light" width={220}>
         <div style={{ padding: 16, fontWeight: 'bold', fontSize: 18 }}>ElderCare</div>
         <Menu

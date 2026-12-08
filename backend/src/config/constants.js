@@ -35,6 +35,12 @@ module.exports = {
   // CFG-14: số camera tối đa của một NCT (FR-13)
   MAX_CAMERAS: 4,
 
+  // Media sự cố (FR-30): tải Cloudinary lỗi thì thử lại sau chừng này giây, tối đa 3 lần (HLD)
+  MEDIA_RETRY_SECONDS: 5,
+  // Ảnh / clip AI gửi kèm phát hiện ngã (LLD §2.2 V-FILE)
+  DETECTION_IMAGE_MAX_BYTES: 2 * 1024 * 1024,
+  DETECTION_CLIP_MAX_BYTES: 20 * 1024 * 1024,
+
   // CFG-09: đơn thanh toán chờ IPN quá chừng này phút thì hiện là hết hạn (FR-21)
   PAYMENT_PENDING_MINUTES: 15,
 };
