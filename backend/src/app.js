@@ -23,7 +23,7 @@ app.get('/health', (req, res) => {
 // Tài liệu API: http://localhost:3000/api/docs (sinh lại bằng npm run swagger)
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(require('./config/swagger.json')));
 
-// Chống spam (LLD §2.2): API chung 300 lần / IP / phút; đăng ký 5 lần / IP / giờ. Jest tự đặt NODE_ENV=test → bỏ qua.
+// Chống spam (LLD §2.2): API chung 300 lần / IP / phút; đăng ký 5 lần / IP / giờ; gắn máy NCT 10 lần / IP / phút. Jest tự đặt NODE_ENV=test → bỏ qua.
 function limiter(windowMs, limit) {
   return rateLimit({
     windowMs,
@@ -34,10 +34,13 @@ function limiter(windowMs, limit) {
 }
 app.use('/api/v1', limiter(60 * 1000, 300));
 app.use('/api/v1/auth/register', limiter(60 * 60 * 1000, 5));
+app.use('/api/v1/device/pair', limiter(60 * 1000, 10));
 
 // Routes nghiệp vụ — mỗi nhóm một file trong routes/
 app.use('/api/v1/auth', require('./routes/auth.routes'));
 app.use('/api/v1/me', require('./routes/me.routes'));
+app.use('/api/v1/elders', require('./routes/elders.routes'));
+app.use('/api/v1/device', require('./routes/device.routes'));
 
 // Không route nào khớp → 404
 app.use((req, res, next) => next(new AppError('NOT_FOUND')));

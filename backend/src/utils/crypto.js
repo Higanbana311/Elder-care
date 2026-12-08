@@ -1,4 +1,4 @@
-// Mã hóa trường nhạy cảm (TOTP secret, RTSP, hồ sơ y tế) bằng AES-256-GCM — LLD §0.
+// Mã hóa trường nhạy cảm (TOTP secret, RTSP, hồ sơ y tế) bằng AES-256-GCM — LLD §0. Thêm băm SHA-256 và sinh mã ngẫu nhiên.
 // Chuỗi lưu DB có dạng: v1:<iv>:<tag>:<ciphertext> (base64).
 const crypto = require('node:crypto');
 const env = require('../config/env');
@@ -20,4 +20,14 @@ function decrypt(blob) {
   return Buffer.concat([decipher.update(Buffer.from(encrypted, 'base64')), decipher.final()]).toString('utf8');
 }
 
-module.exports = { encrypt, decrypt };
+// Băm mã QR gắn máy / khóa thiết bị trước khi lưu DB (LLD §0: *Hash = SHA-256 hex)
+function sha256(text) {
+  return crypto.createHash('sha256').update(text).digest('hex');
+}
+
+// Chuỗi ngẫu nhiên an toàn, dạng base64url (dùng được trong URL / QR)
+function randomToken(bytes) {
+  return crypto.randomBytes(bytes).toString('base64url');
+}
+
+module.exports = { encrypt, decrypt, sha256, randomToken };
