@@ -84,7 +84,11 @@ class _HelpScreenState extends State<HelpScreen> {
       final open = (await callApi('GET', '/device/me'))['openIncident'];
       if (!mounted) return;
       if (open == null) {
-        if (hadIncident) Navigator.pop(context);
+        if (hadIncident) {
+          // push + nhịp 10 giây có thể cùng tới: chỉ pop 1 lần, pop 2 lần làm mất luôn E03 (màn đen)
+          hadIncident = false;
+          Navigator.pop(context);
+        }
         return;
       }
       hadIncident = true;

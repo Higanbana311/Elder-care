@@ -110,11 +110,13 @@ class _CameraFormScreenState extends State<CameraFormScreen> {
             maxLength: 50,
             decoration: InputDecoration(labelText: 'Tên *', errorText: errors['name']),
           ),
+          const SizedBox(height: 12), // chừa chỗ cho dòng lỗi, không đè nhãn ô dưới
           TextField(
             controller: roomController,
             maxLength: 50,
             decoration: InputDecoration(labelText: 'Vị trí phòng *', hintText: 'Phòng khách', errorText: errors['roomLocation']),
           ),
+          const SizedBox(height: 12),
           if (editRtsp)
             TextField(
               controller: rtspController,
