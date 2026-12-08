@@ -681,6 +681,40 @@
         }
       }
     },
+    "/api/v1/device/sos": {
+      "post": {
+        "tags": [
+          "Device"
+        ],
+        "description": "",
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "location": {
+                  "lat": 10.7769,
+                  "lng": 106.7009,
+                  "accuracyM": 15,
+                  "at": "2026-12-08T10:00:00Z"
+                },
+                "cause": "SOS"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/medical-records/{id}": {
       "put": {
         "tags": [
@@ -1303,6 +1337,42 @@
                 "reason": "Người thân đã đưa đi viện"
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }

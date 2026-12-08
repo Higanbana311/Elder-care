@@ -12,6 +12,8 @@ const { PROVIDERS } = require('../utils/enums');
 const { canAccessElder } = require('../utils/access');
 const gateway = require('../utils/payGateway');
 const check = require('../utils/validators');
+const socket = require('../socket');
+const notifications = require('./notifications.service');
 
 const DAY = 24 * 3600 * 1000;
 
@@ -223,7 +225,11 @@ async function applyIpn({ orderId, amount, success, txnId }) {
     await sub.save({ session });
     result = 'PAID';
   });
-  // shortcut: chưa có utils/push.js và Socket.IO → chưa bắn push SUBSCRIPTION_ACTIVE / emitElderUpdated (FR-55, FR-64).
+  if (result === 'PAID') {
+    const sub = await Subscription.findById(payment.subscriptionId);
+    await notifications.notify(await notifications.familyOf(sub.elderId), 'SUBSCRIPTION_ACTIVE', sub.elderId);
+    socket.emitElderUpdated(await Elder.findById(sub.elderId)); // NCT có gói → có thể hiện ở C13 / C04
+  }
   return result;
 }
 

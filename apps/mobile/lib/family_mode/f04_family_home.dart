@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
 import '../shared/f03_account_screen.dart';
+import '../shared/f20_notifications_screen.dart';
 import '../shared/theme.dart';
 import 'f05_elder_form_screen.dart';
 import 'f06_elder_screen.dart';
@@ -21,7 +22,7 @@ class _FamilyHomeState extends State<FamilyHome> {
   Widget build(BuildContext context) {
     final tabs = [
       const ElderListTab(),
-      const Scaffold(body: Center(child: Text('Chưa có thông báo'))), // TODO(FR-55): F20
+      const NotificationsScreen(), // F20
       const AccountScreen(),
     ];
 

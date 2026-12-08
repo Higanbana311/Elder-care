@@ -1,7 +1,7 @@
 // Nghiệp vụ nhiệm vụ cứu hộ: FR-44 (NV theo dõi điều / hủy), FR-50..53 (NV hiện trường). api-spec #47–#50, #54–#56. LLD §4.4.
 // Ràng buộc "1 nhiệm vụ đang chạy / người / sự cố" nằm ở chỉ mục unique của RescueMission (QT-07).
-// shortcut: chưa có utils/push.js → chưa push MISSION_ASSIGNED / MISSION_CANCELLED (NV hiện trường), INCIDENT_DISPATCHED /
-//           INCIDENT_CLOSED (người thân, máy NCT); app R01 / R02 tự hỏi lại mỗi 10 giây. Thêm khi làm FR-55.
+// Thông báo sau khi lưu xong: MISSION_ASSIGNED / MISSION_CANCELLED (NV hiện trường), INCIDENT_DISPATCHED / INCIDENT_CLOSED
+// (người thân, máy NCT). App R01 / R02 vẫn tự hỏi lại mỗi 10 giây phòng khi push chậm / chưa cấu hình Firebase.
 const mongoose = require('mongoose');
 const RescueMission = require('../models/RescueMission.model');
 const Incident = require('../models/Incident.model');
@@ -16,6 +16,7 @@ const { decrypt } = require('../utils/crypto');
 const check = require('../utils/validators');
 const socket = require('../socket');
 const authService = require('./auth.service');
+const notifications = require('./notifications.service');
 
 const RUNNING = ['ASSIGNED', 'HANDLING'];
 // Trạng thái mới → trạng thái phải đang ở (đi đúng thứ tự, không bỏ bước — QT-08)
@@ -176,7 +177,12 @@ async function updateStatus(user, missionId, { status, note } = {}) {
     const current = (await RescueMission.findById(mission._id)).status;
     throw new AppError('MISSION_INVALID_TRANSITION', { details: { current } });
   }
-  socket.emitIncidentUpdated(await Incident.findById(mission.incidentId));
+  const incident = await Incident.findById(mission.incidentId);
+  socket.emitIncidentUpdated(incident);
+  if (status === 'COMPLETED') {
+    await notifications.notify(await notifications.familyOf(incident.elderId), 'INCIDENT_CLOSED', incident._id);
+    await notifications.notifyDevice(incident.elderId, 'INCIDENT_CLOSED', incident._id);
+  }
   return toDetail(updated);
 }
 
@@ -225,6 +231,9 @@ async function dispatch(user, incidentId, { responderId } = {}) {
     throw err;
   }
   socket.emitIncidentUpdated(incident);
+  await notifications.notify([mission.responderId], 'MISSION_ASSIGNED', mission._id);
+  await notifications.notify(await notifications.familyOf(incident.elderId), 'INCIDENT_DISPATCHED', incident._id);
+  await notifications.notifyDevice(incident.elderId, 'INCIDENT_DISPATCHED', incident._id);
   return (await toMissions([mission]))[0];
 }
 
@@ -251,6 +260,7 @@ async function cancel(user, missionId, { reason } = {}) {
   });
   if (!updated) throw new AppError('MISSION_INVALID_TRANSITION', { details: { current: (await RescueMission.findById(mission._id)).status } });
   socket.emitIncidentUpdated(incident);
+  await notifications.notify([updated.responderId], 'MISSION_CANCELLED', updated._id);
   return (await toMissions([updated]))[0];
 }
 

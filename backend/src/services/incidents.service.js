@@ -1,6 +1,5 @@
 // Nghiệp vụ sự cố: FR-30 (tạo từ phát hiện), FR-43 (báo CMS), FR-44 (xử lý), FR-45 (danh sách / chi tiết).
 // api-spec #38, #39, #52, #53, #57, #58. raise() là CỬA DUY NHẤT tạo / gộp sự cố (LLD §4.2).
-// shortcut: chưa có utils/push.js → chưa push INCIDENT_NEW / INCIDENT_CLOSED tới người thân, máy NCT. Thêm khi làm FR-50..55.
 const mongoose = require('mongoose');
 const C = require('../config/constants');
 const Incident = require('../models/Incident.model');
@@ -17,6 +16,7 @@ const socket = require('../socket');
 const billingService = require('./billing.service');
 const medicalRecordsService = require('./medicalRecords.service');
 const missionsService = require('./missions.service');
+const notifications = require('./notifications.service');
 
 const OPEN = ['NEW', 'IN_PROGRESS'];
 
@@ -112,6 +112,7 @@ async function transition(user, incidentId, fromStatus, set, entry, wrongStatusM
     throw new AppError('VALIDATION_ERROR', { details: [{ field: 'status', message: wrongStatusMessage }] });
   }
   socket.emitIncidentUpdated(updated);
+  if (updated.status === 'CLOSED') await notifyClosed(updated);
   return toIncident(user, updated, await Elder.findById(updated.elderId));
 }
 
@@ -131,6 +132,12 @@ async function uploadWithRetry(doc, buffer, incident) {
   }
   doc.status = 'FAILED';
   await doc.save();
+}
+
+// Sự cố đóng → báo người thân + máy NCT (máy NCT về E03)
+async function notifyClosed(incident) {
+  await notifications.notify(await notifications.familyOf(incident.elderId), 'INCIDENT_CLOSED', incident._id);
+  await notifications.notifyDevice(incident.elderId, 'INCIDENT_CLOSED', incident._id);
 }
 
 // ---------- Dùng chung với service khác ----------
@@ -162,6 +169,7 @@ async function raise(elderId, source, { at = new Date(), cameraId, confidence, l
         timeline: [{ at: new Date(), action: 'CREATED', detail: source }],
       });
       socket.emitIncidentNew(incident);
+      await notifications.notify([elder.familyId], 'INCIDENT_NEW', incident._id); // chỉ khi tạo mới (SRS §3.4)
       return { incident, created: true };
     } catch (err) {
       if (err.code !== 11000) throw err;
@@ -285,6 +293,7 @@ async function createManual(user, { elderId, note } = {}) {
       timeline: [{ at: now, actorId: user._id, action: 'CREATED', detail: note.trim() }],
     });
     socket.emitIncidentUpdated(incident);
+    await notifications.notify([elder.familyId], 'INCIDENT_NEW', incident._id);
     return toIncident(user, incident, elder);
   } catch (err) {
     if (err.code !== 11000) throw err;
@@ -319,4 +328,4 @@ async function close(user, incidentId, { note } = {}) {
   return transition(user, incidentId, OPEN, set, { action: 'CLOSED', detail: note ? note.trim() : undefined }, 'Sự cố đã đóng', true);
 }
 
-module.exports = { raise, saveEvidence, openOf, reassignOpen, handleDetection, list, get, createManual, start, recordExternal, close };
+module.exports = { notifyClosed, raise, saveEvidence, openOf, reassignOpen, handleDetection, list, get, createManual, start, recordExternal, close };

@@ -10,3 +10,8 @@ docs/swp391/out/*_before-*.docx
 # Node
 node_modules/
 .env
+
+# Khóa Firebase (FCM) — không commit
+backend/secrets/
+*firebase-adminsdk*.json
+google-services.json

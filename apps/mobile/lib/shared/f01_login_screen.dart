@@ -44,7 +44,6 @@ class _LoginScreenState extends State<LoginScreen> {
         'channel': 'APP',
       });
       await session.save(data['token'], data['me']);
-      // TODO(FR-02): gửi push token PUT /me/push-token khi đã cài Firebase (FCM)
       if (mounted) openHome(context, data['me']);
     } on ApiError catch (e) {
       if (!mounted) return;

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../shared/api_client.dart';
+import '../shared/push.dart';
 import '../shared/theme.dart';
 import 'r01_responder_home.dart';
 
@@ -34,17 +35,20 @@ class _MissionScreenState extends State<MissionScreen> {
   bool busy = false;
   bool cancelShown = false;
   Timer? timer;
+  StreamSubscription? sub;
 
   @override
   void initState() {
     super.initState();
     load();
     timer = Timer.periodic(const Duration(seconds: 10), (_) => load());
+    sub = pushEvents.stream.listen((_) => load()); // MISSION_CANCELLED → hiện hộp hủy ngay
   }
 
   @override
   void dispose() {
     timer?.cancel();
+    sub?.cancel();
     super.dispose();
   }
 

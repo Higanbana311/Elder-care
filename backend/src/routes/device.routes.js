@@ -1,4 +1,4 @@
-// /api/v1/device — api-spec #42–#44 (máy NCT). Trừ /pair, mọi API cần header X-Device-Key.
+// /api/v1/device — api-spec #42–#45 (máy NCT). Trừ /pair, mọi API cần header X-Device-Key.
 const express = require('express');
 const controller = require('../controllers/device.controller');
 
@@ -28,6 +28,15 @@ router.put(
   // #swagger.security = [{ deviceKey: [] }]
   /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { fcmToken: 'token-fcm-may-nct' } } } } */
   controller.setPushToken,
+);
+
+// #45 SOS (nút trên máy NCT / vòng tay) kèm vị trí GPS; cause=FALL khi vòng tay phát hiện ngã (cần Advanced)
+router.post(
+  '/sos',
+  // #swagger.tags = ['Device']
+  // #swagger.security = [{ deviceKey: [] }]
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { location: { lat: 10.7769, lng: 106.7009, accuracyM: 15, at: '2026-12-08T10:00:00Z' }, cause: 'SOS' } } } } */
+  controller.sos,
 );
 
 module.exports = router;

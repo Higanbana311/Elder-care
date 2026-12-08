@@ -1,12 +1,14 @@
 // Chế độ nhân viên hiện trường: thanh dưới 3 tab (FSD §3.2) — Nhiệm vụ (R01) · Lịch sử (R03) · Tài khoản (F03)
 // SCR-R01 (FR-50, FR-51). API #6 GET /me · #47 PUT /responder/availability · #48 GET /responder/missions?status=active
-// shortcut: chưa có push MISSION_ASSIGNED (FR-55) → R01 tự hỏi lại mỗi 10 giây để thấy nhiệm vụ mới.
+// Push MISSION_ASSIGNED / MISSION_CANCELLED lúc đang mở → tải lại ngay; vẫn tự hỏi lại mỗi 10 giây phòng push chậm.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
 import '../shared/f03_account_screen.dart';
+import '../shared/f20_notifications_screen.dart';
+import '../shared/push.dart';
 import '../shared/theme.dart';
 import 'r02_mission_screen.dart';
 import 'r03_history_screen.dart';
@@ -57,17 +59,20 @@ class _MissionsTabState extends State<MissionsTab> {
   bool switching = false;
   String? error;
   Timer? timer;
+  StreamSubscription? sub;
 
   @override
   void initState() {
     super.initState();
     load();
     timer = Timer.periodic(const Duration(seconds: 10), (_) => load());
+    sub = pushEvents.stream.listen((_) => load());
   }
 
   @override
   void dispose() {
     timer?.cancel();
+    sub?.cancel();
     super.dispose();
   }
 
@@ -107,7 +112,7 @@ class _MissionsTabState extends State<MissionsTab> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Nhiệm vụ')),
+      appBar: AppBar(title: const Text('Nhiệm vụ'), actions: const [NotificationBell()]),
       body: !loaded
           ? Center(
               child: error == null

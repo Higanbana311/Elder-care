@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../family_mode/f04_family_home.dart';
 import '../responder_mode/r01_responder_home.dart';
 import 'f03_account_screen.dart';
+import 'push.dart';
 
 void openHome(BuildContext context, Map<String, dynamic> me) {
   Widget screen;
@@ -15,6 +16,8 @@ void openHome(BuildContext context, Map<String, dynamic> me) {
   } else {
     screen = const FamilyHome(); // F04
   }
+
+  registerPushToken(); // FR-55: máy này nhận push của tài khoản vừa vào
 
   // Xóa hết các màn trước (đăng nhập, đăng ký) để bấm Back không quay lại được
   Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => screen), (route) => false);
