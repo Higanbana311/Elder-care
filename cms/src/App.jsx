@@ -10,7 +10,6 @@ import C12DevicesPage from './pages/admin/C12DevicesPage.jsx'
 import C14StatsPage from './pages/admin/C14StatsPage.jsx'
 import C13AssignPage from './pages/admin/C13AssignPage.jsx'
 import C01LoginPage from './pages/auth/C01LoginPage.jsx'
-import C02TotpPage from './pages/auth/C02TotpPage.jsx'
 import C03AccountPage from './pages/auth/C03AccountPage.jsx'
 import C04MonitorPage from './pages/monitor/C04MonitorPage.jsx'
 import C05ElderPage from './pages/monitor/C05ElderPage.jsx'
@@ -25,7 +24,6 @@ export default function App() {
       <Routes>
         {/* Chưa đăng nhập */}
         <Route path="/login" element={<C01LoginPage />} />
-        <Route path="/totp" element={<C02TotpPage />} />
 
         {/* Đã đăng nhập: có menu trái */}
         <Route element={<MainLayout />}>

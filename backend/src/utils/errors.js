@@ -4,7 +4,6 @@ const ERRORS = {
   VALIDATION_ERROR: { status: 400, message: 'Dữ liệu không hợp lệ' },
   AUTH_INVALID: { status: 401, message: 'Số điện thoại hoặc mật khẩu không đúng' },
   AUTH_TOKEN_INVALID: { status: 401, message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' },
-  AUTH_TOTP_INVALID: { status: 401, message: 'Mã xác thực không đúng' },
   DEVICE_KEY_INVALID: { status: 401, message: 'Máy chưa được gắn hoặc đã bị gỡ' },
   AUTH_TEMP_LOCKED: { status: 423, message: 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau {n} phút.' },
   AUTH_LOCKED: { status: 423, message: 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.' },

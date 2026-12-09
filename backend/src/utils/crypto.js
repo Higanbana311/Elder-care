@@ -1,4 +1,4 @@
-// Mã hóa trường nhạy cảm (TOTP secret, RTSP, hồ sơ y tế) bằng AES-256-GCM — LLD §0. Thêm băm SHA-256 và sinh mã ngẫu nhiên.
+// Mã hóa trường nhạy cảm (RTSP, hồ sơ y tế) bằng AES-256-GCM — LLD §0. Thêm băm SHA-256 và sinh mã ngẫu nhiên.
 // Chuỗi lưu DB có dạng: v1:<iv>:<tag>:<ciphertext> (base64).
 const crypto = require('node:crypto');
 const env = require('../config/env');

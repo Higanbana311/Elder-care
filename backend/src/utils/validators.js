@@ -105,11 +105,6 @@ function oneOf(v, list) {
   return list.includes(v) ? null : 'Giá trị không hợp lệ';
 }
 
-// V-TOTP: 6 chữ số
-function totpCode(v) {
-  return typeof v === 'string' && /^\d{6}$/.test(v) ? null : 'Mã xác thực gồm 6 chữ số';
-}
-
 // Push token FCM
 function fcmToken(v) {
   return typeof v === 'string' && v.length >= 1 && v.length <= 4096 ? null : 'fcmToken không hợp lệ';
@@ -163,7 +158,6 @@ module.exports = {
   roomLocation,
   rtspUrl,
   oneOf,
-  totpCode,
   fcmToken,
   money,
   escapeRegex,

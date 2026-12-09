@@ -17,19 +17,14 @@ export default function C01LoginPage() {
 
   // LUỒNG ĐĂNG NHẬP (CMS):
   // Bước 1: gửi SĐT + mật khẩu                   → backend/src/routes/auth.routes.js  POST /login
-  // Bước 2a: NV theo dõi → nhận token → lưu → C04 (/monitor)
-  // Bước 2b: Admin → nhận mã tạm (tempToken) → sang C02 nhập mã TOTP
+  // Bước 2: nhận token → lưu → trang chủ theo vai trò (NV theo dõi → C04, Admin → C09)
   async function login(values) {
     setLoading(true)
     setErrorText(null)
     try {
       const data = await callApi('POST', '/auth/login', { ...values, channel: 'CMS' })
-      if (data.totpRequired) {
-        navigate('/totp', { state: { tempToken: data.tempToken, totpSetup: data.totpSetup } })
-      } else {
-        saveSession(data.token, data.me)
-        navigate('/')
-      }
+      saveSession(data.token, data.me)
+      navigate('/')
     } catch (e) {
       if (e.code === 'VALIDATION_ERROR') form.setFields(e.formErrors())
       else if (e.code === 'RATE_LIMITED') {

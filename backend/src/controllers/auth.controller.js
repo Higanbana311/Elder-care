@@ -12,18 +12,6 @@ async function login(req, res) {
   res.json({ data: result });
 }
 
-async function totpSetup(req, res) {
-  const user = await authService.checkTotpToken(req);
-  const result = await authService.totpSetup(user);
-  res.json({ data: result });
-}
-
-async function totpVerify(req, res) {
-  const user = await authService.checkTotpToken(req);
-  const result = await authService.totpVerify(user, req.body);
-  res.json({ data: result });
-}
-
 async function logout(req, res) {
   const { user } = await authService.checkLogin(req);
   await authService.logout(user, req.body);
@@ -57,8 +45,6 @@ async function setPushToken(req, res) {
 module.exports = {
   register,
   login,
-  totpSetup,
-  totpVerify,
   logout,
   getMe,
   updateProfile,

@@ -9,4 +9,4 @@ npm run dev      # http://localhost:5173 — /api tự chuyển sang backend c�
 npm run build    # ra thư mục dist/
 ```
 
-Luồng đăng nhập / TOTP / tài khoản: xem `docs/LUONG-DANG-KY-DANG-NHAP.md`.
+Luồng đăng nhập / tài khoản: xem `docs/LUONG-DANG-KY-DANG-NHAP.md`.

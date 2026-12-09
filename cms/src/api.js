@@ -36,7 +36,7 @@ export class ApiError extends Error {
 }
 
 // method: 'GET', 'POST', 'PUT'... Trả về phần "data" (null nếu 204).
-// token: mặc định lấy token đã lưu; trang TOTP truyền mã tạm (tempToken) vào đây.
+// token: mặc định lấy token đã lưu.
 export async function callApi(method, path, body, token = localStorage.getItem('token')) {
   const headers = { 'Content-Type': 'application/json' }
   if (token) headers.Authorization = 'Bearer ' + token

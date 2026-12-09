@@ -20,16 +20,6 @@ router.post(
   controller.login,
 );
 
-// #3, #4 TOTP của Admin — dùng mã tạm từ bước đăng nhập
-// Bấm Authorize, dán tempToken (không phải token) trước khi gọi 2 API này
-router.post('/totp/setup', /* #swagger.tags = ['Auth'] */ controller.totpSetup);
-router.post(
-  '/totp/verify',
-  // #swagger.tags = ['Auth']
-  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { code: '123456' } } } } */
-  controller.totpVerify,
-);
-
 // #5 Đăng xuất
 router.post('/logout', /* #swagger.tags = ['Auth'] */ controller.logout);
 

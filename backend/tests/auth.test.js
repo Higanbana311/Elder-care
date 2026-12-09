@@ -1,7 +1,6 @@
 // Test API tài khoản (FR-01..05). MongoDB tạm do tests/global-setup.js bật.
 const mongoose = require('mongoose');
 const argon2 = require('argon2');
-const { authenticator } = require('otplib');
 const app = require('../src/app');
 const { connectDb } = require('../src/config/db');
 const User = require('../src/models/User.model');
@@ -94,43 +93,11 @@ test('FR-02: tài khoản bị khóa → AUTH_LOCKED', async () => {
   expect(res.body.error.code).toBe('AUTH_LOCKED');
 });
 
-test('FR-03: Admin đăng nhập phải qua TOTP', async () => {
+test('FR-02: Admin đăng nhập CMS nhận token ngay', async () => {
   await createUser('0912000004', 'ADMIN');
   const login = await api('POST', '/auth/login', { body: { phone: '0912000004', password: 'Matkhau123', channel: 'CMS' } });
-  expect(login.body.data).toMatchObject({ totpRequired: true, totpSetup: true });
-  const tempToken = login.body.data.tempToken;
-
-  // Mã tạm không dùng được cho API thường
-  expect((await api('GET', '/me', { token: tempToken })).body.error.code).toBe('AUTH_TOKEN_INVALID');
-
-  const setup = await api('POST', '/auth/totp/setup', { token: tempToken });
-  expect(setup.body.data.qrDataUrl).toMatch(/^data:image\/png;base64,/);
-  const secret = setup.body.data.secret;
-
-  const wrong = await api('POST', '/auth/totp/verify', { token: tempToken, body: { code: '000000' } });
-  expect(wrong.body.error.code).toBe('AUTH_TOTP_INVALID');
-
-  const ok = await api('POST', '/auth/totp/verify', { token: tempToken, body: { code: authenticator.generate(secret) } });
-  expect(ok.status).toBe(200);
-  expect((await api('GET', '/me', { token: ok.body.data.token })).body.data.role).toBe('ADMIN');
-
-  // Đã bật TOTP thì không cho setup lại
-  expect((await api('POST', '/auth/totp/setup', { token: tempToken })).status).toBe(403);
-});
-
-test('CFG-10: TOTP sai tính dồn qua các lần đăng nhập lại → khóa tạm', async () => {
-  const admin = await createUser('0912000015', 'ADMIN');
-  admin.totpSecret = require('../src/utils/crypto').encrypt(authenticator.generateSecret());
-  admin.totpEnabled = true;
-  await admin.save();
-  const login = () => api('POST', '/auth/login', { body: { phone: '0912000015', password: 'Matkhau123', channel: 'CMS' } });
-  const wrongCode = async () => {
-    const tempToken = (await login()).body.data.tempToken;
-    return (await api('POST', '/auth/totp/verify', { token: tempToken, body: { code: '000000' } })).body.error.code;
-  };
-  for (let i = 0; i < 4; i++) expect(await wrongCode()).toBe('AUTH_TOTP_INVALID'); // mỗi lần đăng nhập lại, sai 1 mã
-  expect(await wrongCode()).toBe('AUTH_TEMP_LOCKED');
-  expect((await login()).body.error.code).toBe('AUTH_TEMP_LOCKED');
+  expect(login.status).toBe(200);
+  expect((await api('GET', '/me', { token: login.body.data.token })).body.data.role).toBe('ADMIN');
 });
 
 test('FR-04: đổi mật khẩu → token cũ hết hiệu lực, token mới dùng được', async () => {

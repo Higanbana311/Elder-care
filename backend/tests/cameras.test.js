@@ -33,7 +33,7 @@ async function loginAs(phone, role) {
   return res.body.data.token;
 }
 
-// Admin đăng nhập cần TOTP (đã test ở auth.test.js) → ở đây ký token CMS thẳng
+// Token Admin cho test: ký token CMS thẳng, không cần gọi /auth/login
 function adminToken(user) {
   return jwt.sign({ sub: user.id, role: 'ADMIN', tv: 0, ch: 'CMS' }, process.env.JWT_SECRET);
 }

@@ -18,10 +18,6 @@ const userSchema = new mongoose.Schema(
     failedLogins: { type: Number, default: 0 },
     lockedUntil: { type: Date },
 
-    // Chỉ ADMIN. totpSecret đã mã hóa bằng utils/crypto.js
-    totpSecret: { type: String },
-    totpEnabled: { type: Boolean, default: false },
-
     // Chỉ RESPONDER
     availability: { type: String, enum: AVAILABILITY },
 

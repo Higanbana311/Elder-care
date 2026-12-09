@@ -1,11 +1,9 @@
-// Nghiệp vụ tài khoản: FR-01 đăng ký, FR-02 đăng nhập / đăng xuất, FR-03 TOTP, FR-04 đổi mật khẩu, FR-05 hồ sơ.
+// Nghiệp vụ tài khoản: FR-01 đăng ký, FR-02 đăng nhập / đăng xuất, FR-04 đổi mật khẩu, FR-05 hồ sơ.
 // Trình tự theo LLD §4.6. Mỗi hàm tự kiểm dữ liệu gửi lên ở đầu hàm; sai thì throw AppError.
 const crypto = require('node:crypto');
 const argon2 = require('argon2');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
-const QRCode = require('qrcode');
-const { authenticator } = require('otplib');
 
 const env = require('../config/env');
 const C = require('../config/constants');
@@ -13,10 +11,7 @@ const User = require('../models/User.model');
 const Profile = require('../models/Profile.model');
 const { AppError } = require('../utils/errors');
 const { CHANNEL_ROLES } = require('../utils/enums');
-const { encrypt, decrypt } = require('../utils/crypto');
 const check = require('../utils/validators');
-
-authenticator.options = { window: 1 }; // cho lệch ±1 bước 30 giây (FR-03)
 
 // ---------- Hàm phụ ----------
 
@@ -53,7 +48,7 @@ function checkTempLock(user) {
   }
 }
 
-// Ghi nhận một lần nhập sai (mật khẩu hoặc TOTP). Đủ CFG-10 lần thì khóa tạm.
+// Ghi nhận một lần nhập sai (mật khẩu). Đủ CFG-10 lần thì khóa tạm.
 // errorCode là lỗi trả về khi chưa tới ngưỡng khóa.
 async function recordFailure(user, errorCode) {
   user.failedLogins += 1;
@@ -88,8 +83,6 @@ function readToken(req) {
 // channel là 'APP' hoặc 'CMS'. Kiểm vai trò thì service tự throw FORBIDDEN.
 async function checkLogin(req) {
   const payload = readToken(req);
-  if (payload.purpose) throw new AppError('AUTH_TOKEN_INVALID'); // mã tạm TOTP không dùng được ở đây
-
   const user = await User.findById(payload.sub);
   if (!user || user.tokenVersion !== payload.tv) throw new AppError('AUTH_TOKEN_INVALID');
   if (user.status === 'LOCKED') throw new AppError('AUTH_LOCKED');
@@ -108,17 +101,6 @@ function checkServiceToken(req) {
   if (!env.AI_SERVICE_TOKEN || given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
     throw new AppError('AUTH_TOKEN_INVALID');
   }
-}
-
-// Chỉ cho 2 API TOTP: nhận mã tạm (purpose 'totp') cấp sau bước mật khẩu của Admin (FR-03)
-async function checkTotpToken(req) {
-  const payload = readToken(req);
-  if (payload.purpose !== 'totp') throw new AppError('AUTH_TOKEN_INVALID');
-
-  const user = await User.findById(payload.sub);
-  if (!user || user.role !== 'ADMIN') throw new AppError('AUTH_TOKEN_INVALID');
-  if (user.status === 'LOCKED') throw new AppError('AUTH_LOCKED');
-  return user;
 }
 
 // ---------- API ----------
@@ -175,50 +157,11 @@ async function login({ phone, password, channel } = {}) {
     throw new AppError('FORBIDDEN', { message });
   }
 
-  // Admin: bộ đếm sai chỉ về 0 sau khi qua TOTP (#4) — nếu xóa ở đây, đăng nhập lại là xóa luôn số lần nhập sai TOTP (CFG-10)
-  if (user.role !== 'ADMIN') {
-    user.failedLogins = 0;
-    user.lockedUntil = null;
-    await user.save();
-  }
-
-  // Admin phải qua bước TOTP: trả mã tạm 5 phút thay vì token thật (FR-03)
-  if (user.role === 'ADMIN') {
-    const tempToken = jwt.sign({ sub: user.id, purpose: 'totp' }, env.JWT_SECRET, {
-      expiresIn: C.TOTP_TEMP_TOKEN_EXPIRES,
-    });
-    return { totpRequired: true, totpSetup: !user.totpEnabled, tempToken };
-  }
+  user.failedLogins = 0;
+  user.lockedUntil = null;
+  await user.save();
 
   return { token: signToken(user, channel), me: await buildMe(user) };
-}
-
-// #3 POST /auth/totp/setup — chỉ lần đầu (Admin chưa bật TOTP)
-async function totpSetup(user) {
-  if (user.totpEnabled) throw new AppError('FORBIDDEN');
-
-  const secret = authenticator.generateSecret();
-  user.totpSecret = encrypt(secret);
-  await user.save();
-
-  const otpauthUrl = authenticator.keyuri(user.phone, 'ElderCare', secret);
-  const qrDataUrl = await QRCode.toDataURL(otpauthUrl);
-  return { otpauthUrl, qrDataUrl, secret };
-}
-
-// #4 POST /auth/totp/verify
-async function totpVerify(user, { code } = {}) {
-  check.throwIfInvalid({ code: check.totpCode(code) });
-  if (!user.totpSecret) throw new AppError('FORBIDDEN'); // chưa gọi setup
-
-  checkTempLock(user);
-  const ok = authenticator.verify({ token: code, secret: decrypt(user.totpSecret) });
-  if (!ok) await recordFailure(user, 'AUTH_TOTP_INVALID');
-
-  user.totpEnabled = true;
-  user.failedLogins = 0;
-  await user.save();
-  return { token: signToken(user, 'CMS'), me: await buildMe(user) };
 }
 
 // #5 POST /auth/logout — thu hồi mọi phiên (QT-14)
@@ -278,12 +221,9 @@ async function setPushToken(user, { fcmToken } = {}) {
 
 module.exports = {
   checkLogin,
-  checkTotpToken,
   checkServiceToken,
   register,
   login,
-  totpSetup,
-  totpVerify,
   logout,
   getMe,
   updateProfile,

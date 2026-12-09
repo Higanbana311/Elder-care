@@ -40,7 +40,6 @@ Cần: **Node.js 24** và **Docker Desktop** (để chạy MongoDB).
    npm start        # chạy bình thường
    npm test         # chạy test: tự bật MongoDB tạm (replica set) trong bộ nhớ, lần đầu tải mongod ~780 MB vào cache
    npm run seed     # tạo tài khoản mẫu: Admin, NV theo dõi, NV hiện trường (xem scripts/seed.js)
-   npm run reset-totp -- 0900000001   # Admin mất điện thoại xác thực → xóa TOTP
    npm run swagger  # sinh lại tài liệu Swagger sau khi thêm / sửa route
    ```
 
@@ -57,8 +56,6 @@ Mở http://localhost:3000/api/docs (backend phải đang chạy).
 Máy NCT (`/device/*`): gọi `POST /api/v1/device/pair` với `code` lấy từ `POST /api/v1/elders/{id}/pair-code` (đăng nhập người thân),
 chép `data.deviceKey` → **Authorize** → ô **deviceKey (X-Device-Key)**.
 
-Admin đăng nhập kênh CMS nhận `tempToken` (không phải `token`): dán `tempToken` vào Authorize để gọi `/auth/totp/setup`, `/auth/totp/verify`.
-
 Thêm route mới: khai báo body mẫu bằng chú thích `#swagger.requestBody` ngay trong file routes (xem `routes/auth.routes.js`),
 rồi chạy `npm run swagger` để cập nhật `src/config/swagger.json`.
 
@@ -74,7 +71,7 @@ src/
   services/        # nghiệp vụ: kiểm token, kiểm dữ liệu, kiểm quyền, gọi model; sai thì throw AppError
   models/          # schema Mongoose, mỗi collection 1 file
   utils/           # errors.js (mã lỗi), validators.js (luật kiểm dữ liệu), enums.js, crypto.js (mã hóa AES)
-scripts/           # seed.js, reset-totp.js, swagger.js (sinh config/swagger.json)
+scripts/           # seed.js, swagger.js (sinh config/swagger.json)
 tests/             # test Jest
 ```
 
