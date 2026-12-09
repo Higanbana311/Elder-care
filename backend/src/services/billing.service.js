@@ -231,7 +231,8 @@ async function getPayment(user, paymentId) {
   const payment = await Payment.findById(paymentId);
   if (!payment) throw new AppError('NOT_FOUND');
   await canAccessElder(user, payment.elderId);
-  return toPayment(payment);
+  const sub = payment.status === 'PAID' ? await Subscription.findById(payment.subscriptionId) : null;
+  return { ...toPayment(payment), planEndDate: sub ? sub.endDate : null }; // F17: "… hiệu lực đến dd/MM/yyyy"
 }
 
 // ---------- IPN (cổng gọi, không đăng nhập) ----------

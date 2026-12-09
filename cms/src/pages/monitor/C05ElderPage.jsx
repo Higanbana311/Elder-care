@@ -4,56 +4,20 @@
 // Nhịp tim mới nhất hỏi lại mỗi CFG-04 (10 giây); cả trang tải lại khi có incident.* / elder.updated của NCT này.
 // Camera: danh sách + "Xem trực tiếp" (FR-41, CameraLive.jsx).
 import { App, Button, Card, Col, Descriptions, Empty, Form, Input, List, Modal, Row, Segmented, Space, Tag, Typography } from 'antd'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { callApi } from '../../api.js'
-import { RESULT_LABELS, SOURCE_LABELS, STATUS_LABELS, TIER_LABELS, formatTime } from '../../labels.js'
+import { RESULT_LABELS, SOURCE_LABELS, STATUS_LABELS, formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
+import ErrorBlock from '../../ErrorBlock.jsx'
+import PlanTag from '../../PlanTag.jsx'
 import CameraLive from './CameraLive.jsx'
+import HeartRateChart from './HeartRateChart.jsx'
 
 const MEDICAL_LABELS = { CHRONIC: 'Bệnh nền', HISTORY: 'Tiền sử bệnh', ALLERGY: 'Dị ứng', MEDICATION: 'Thuốc đang dùng', OTHER: 'Khác' }
 const BAND_STATE = { ONLINE: 'Hoạt động', OFFLINE: 'Mất kết nối', NEVER: 'Chưa kết nối' }
 const PRIMARY = '#0B6E79'
 const DANGER = '#B3261E'
-
-// Đường nhịp tim trung bình + dải ngưỡng bình thường (SVG, một chuỗi nên không cần chú thích). Rê chuột lên điểm → số liệu.
-function HeartRateChart({ points, low, high }) {
-  const W = 600
-  const H = 180
-  const left = 32
-  const right = 8
-  const minY = Math.min(40, ...points.map((p) => p.min))
-  const maxY = Math.max(150, ...points.map((p) => p.max))
-  const y = (v) => H - ((v - minY) / (maxY - minY)) * H
-  const x = (i) => left + (points.length === 1 ? (W - left - right) / 2 : (i * (W - left - right)) / (points.length - 1))
-  const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p.avg)}`).join(' ')
-  return (
-    <svg viewBox={`0 0 ${W} ${H + 4}`} width="100%" role="img" aria-label={`Biểu đồ nhịp tim, ${points.length} điểm`}>
-      <rect x={left} y={y(high)} width={W - left - right} height={y(low) - y(high)} fill={PRIMARY} opacity={0.08} />
-      {[low, high].map((v) => (
-        <g key={v}>
-          <line x1={left} x2={W - right} y1={y(v)} y2={y(v)} stroke="#D9D9D9" />
-          <text x={0} y={y(v) + 4} fontSize={11} fill="#5B6570">
-            {v}
-          </text>
-        </g>
-      ))}
-      <path d={path} fill="none" stroke={PRIMARY} strokeWidth={2} strokeLinejoin="round" />
-      {points.map((p, i) => {
-        const out = p.avg < low || p.avg > high
-        return (
-          <g key={p.time}>
-            {/* vùng rê chuột rộng hơn điểm vẽ */}
-            <circle cx={x(i)} cy={y(p.avg)} r={8} fill="transparent">
-              <title>{`${formatTime(p.time)} · TB ${p.avg} (thấp ${p.min}, cao ${p.max}) lần/phút`}</title>
-            </circle>
-            {out && <circle cx={x(i)} cy={y(p.avg)} r={4} fill={DANGER} pointerEvents="none" />}
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
 
 function HeartRateCard({ elderId }) {
   const [latest, setLatest] = useState(null)
@@ -113,6 +77,8 @@ export default function C05ElderPage() {
   const [incidents, setIncidents] = useState([])
   const [creating, setCreating] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(null) // lần tải đầu lỗi → khối lỗi toàn trang
+  const loaded = useRef(false)
   const [form] = Form.useForm()
   const { message } = App.useApp()
   const navigate = useNavigate()
@@ -127,8 +93,11 @@ export default function C05ElderPage() {
       setElder(e)
       setRecords(r)
       setIncidents(inc.items)
+      setError(null)
+      loaded.current = true
     } catch (err) {
-      message.error(err.message)
+      if (loaded.current) message.error(err.message) // đang xem rồi (tải lại theo socket) → chỉ báo
+      else setError(err)
     }
   }, [id, message])
 
@@ -163,6 +132,7 @@ export default function C05ElderPage() {
     setSaving(false)
   }
 
+  if (error && !elder) return <ErrorBlock error={error} onRetry={load} />
   if (!elder) return <Card loading />
   const advanced = elder.plan?.tier === 'ADVANCED'
   const open = elder.openIncident
@@ -172,7 +142,7 @@ export default function C05ElderPage() {
       <Space style={{ marginBottom: 16, width: '100%', justifyContent: 'space-between' }} wrap>
         <Typography.Title level={3} style={{ margin: 0 }}>
           {elder.fullName} · {elder.age} tuổi{' '}
-          {elder.plan ? <Tag color={advanced ? 'purple' : 'cyan'}>{TIER_LABELS[elder.plan.tier]}</Tag> : <Tag>Hết gói</Tag>}
+          <PlanTag plan={elder.plan} />
         </Typography.Title>
         {open ? (
           <Button type="primary" danger onClick={() => navigate(`/incidents/${open.id}`)}>
@@ -202,7 +172,7 @@ export default function C05ElderPage() {
                 )}
               </Descriptions.Item>
               <Descriptions.Item label="Gói">
-                {elder.plan ? `${TIER_LABELS[elder.plan.tier]} · đến ${new Date(elder.plan.endDate).toLocaleDateString('vi-VN')}` : 'Hết gói'}
+                <PlanTag plan={elder.plan} />
               </Descriptions.Item>
               <Descriptions.Item label="Máy NCT">
                 {elder.device ? (elder.device.state === 'ONLINE' ? 'Hoạt động' : <Typography.Text type="danger">Mất kết nối</Typography.Text>) : 'Chưa gắn'}

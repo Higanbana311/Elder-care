@@ -11,7 +11,7 @@ module.exports = {
   TOTP_TEMP_TOKEN_EXPIRES: '5m',
 
   // Phiên bản điều khoản người thân đồng ý khi đăng ký (FR-01)
-  TERMS_VERSION: '1.0',
+  TERMS_VERSION: '1.0', // khớp "Phiên bản" trong termsText của app (F02) — đổi nội dung thì tăng cả hai
 
   // Số push token tối đa giữ cho một tài khoản (LLD users.fcmTokens)
   MAX_FCM_TOKENS: 5,

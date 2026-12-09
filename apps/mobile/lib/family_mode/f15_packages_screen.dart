@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
+import '../shared/push.dart';
 import '../shared/theme.dart';
 import 'f16_subscribe_screen.dart';
 
@@ -25,7 +26,7 @@ class PackagesScreen extends StatefulWidget {
   State<PackagesScreen> createState() => _PackagesScreenState();
 }
 
-class _PackagesScreenState extends State<PackagesScreen> {
+class _PackagesScreenState extends State<PackagesScreen> with RefreshOnPush {
   List<dynamic>? packages;
   Map<String, dynamic>? subs; // { plan, nextStartDate, items }
   String? error;
@@ -36,6 +37,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
     load();
   }
 
+  @override
   Future<void> load() async {
     try {
       final results = await Future.wait([

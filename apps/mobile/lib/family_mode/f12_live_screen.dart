@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import '../shared/api_client.dart';
+import '../shared/secure_screen.dart';
 import '../shared/theme.dart';
 
 class LiveScreen extends StatefulWidget {
@@ -19,7 +20,7 @@ class LiveScreen extends StatefulWidget {
   State<LiveScreen> createState() => _LiveScreenState();
 }
 
-class _LiveScreenState extends State<LiveScreen> {
+class _LiveScreenState extends State<LiveScreen> with SecureScreen {
   VideoPlayerController? player;
   DateTime? expiresAt;
   int left = 0;

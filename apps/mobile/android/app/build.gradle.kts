@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "vn.eldercare.eldercare"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // permission_handler_android 14 cần ≥ 37; targetSdk vẫn theo Flutter
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

@@ -1,0 +1,16 @@
+/* Chip "Mới" nhấp nháy ở C06 (FSD SCR-C06). Người dùng bật "giảm chuyển động" thì đứng yên. */
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.blink {
+  animation: blink 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blink {
+    animation: none;
+  }
+}

@@ -27,6 +27,7 @@ class _AccountScreenState extends State<AccountScreen> {
   final nameController = TextEditingController();
   String? dob; // "YYYY-MM-DD" hoặc null
   String? nameError;
+  String? dobError;
   bool savingProfile = false;
 
   // Form đổi mật khẩu
@@ -87,6 +88,7 @@ class _AccountScreenState extends State<AccountScreen> {
     } on ApiError catch (e) {
       if (e.code == 'VALIDATION_ERROR') {
         nameError = e.fieldError('fullName');
+        dobError = e.fieldError('dob');
       } else if (mounted) {
         showToast(context, e.message);
       }
@@ -221,7 +223,7 @@ class _AccountScreenState extends State<AccountScreen> {
         InkWell(
           onTap: pickDob,
           child: InputDecorator(
-            decoration: const InputDecoration(labelText: 'Ngày sinh'),
+            decoration: InputDecoration(labelText: 'Ngày sinh', errorText: dobError),
             child: Text(dob == null ? 'Chọn ngày' : formatDate(dob)),
           ),
         ),

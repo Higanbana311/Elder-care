@@ -145,6 +145,9 @@ describe('FR-30 / FR-43 / FR-44 sự cố', () => {
     expect(forFamily.status).toBe(200);
     expect(forFamily.body.data.timeline).toBeUndefined();
     expect(forFamily.body.data.medicalRecords).toBeUndefined();
+    expect(forFamily.body.data.family).toBeUndefined();
+    const forMonitor = await api('GET', `/incidents/${incidentId}`, { token: monA });
+    expect(forMonitor.body.data.family).toEqual({ fullName: 'Người Thân', phone: '0912400001' }); // C07 gọi người thân
   });
 
   test('#51 bảng theo dõi của A: NCT có sự cố lên đầu, có NCT chưa phân công có gói, không có NCT không gói', async () => {
@@ -164,6 +167,8 @@ describe('FR-30 / FR-43 / FR-44 sự cố', () => {
 
   test('#57 thiếu đơn vị → VALIDATION_ERROR; đủ → CLOSED EXTERNAL; thao tác tiếp → INCIDENT_CLOSED', async () => {
     expect((await api('POST', `/incidents/${incidentId}/external-call`, { token: monA, body: {} })).body.error.details[0].field).toBe('unit');
+    const noName = await api('POST', `/incidents/${incidentId}/external-call`, { token: monA, body: { unit: 'OTHER' } });
+    expect(noName.body.error.details[0].field).toBe('unitName'); // "Khác" phải ghi tên đơn vị
     const res = await api('POST', `/incidents/${incidentId}/external-call`, { token: monA, body: { unit: 'AMBULANCE_115', vehicleInfo: '51B-123.45' } });
     expect(res.body.data).toMatchObject({ status: 'CLOSED', result: 'EXTERNAL', externalCall: { unit: 'AMBULANCE_115', vehicleInfo: '51B-123.45' } });
     const again = await api('POST', `/incidents/${incidentId}/close`, { token: monA, body: {} });
@@ -187,6 +192,8 @@ describe('FR-30 / FR-43 / FR-44 sự cố', () => {
     const id = created.body.data.incidentId;
     expect(id).not.toBe(incidentId); // sự cố cũ đã đóng → tạo mới
     const bUser = await User.findOne({ phone: '0912400003' });
+    const listed = await api('GET', '/admin/elders?assigned=true', { token: admin });
+    expect(listed.body.data.items.find((e) => e.id === elderX).hasOpenIncident).toBe(true); // C13 hỏi xác nhận
     expect((await api('PUT', '/admin/elders/assign', { token: admin, body: { elderIds: [elderX], monitorId: bUser.id } })).body.data).toEqual({ updated: 1 });
     const detail = await api('GET', `/incidents/${id}`, { token: monB });
     expect(detail.body.data.handledBy.fullName).toBe('Nhân viên Bình');

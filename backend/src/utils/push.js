@@ -14,6 +14,9 @@ function getMessaging() {
   return messaging;
 }
 
+// Kênh Android theo loại (FSD §2.5; kênh tạo ở app MainActivity.kt): sự cố mới / nhiệm vụ ưu tiên cao, nhiệm vụ có âm riêng
+const CHANNELS = { INCIDENT_NEW: 'urgent', MISSION_ASSIGNED: 'mission' };
+
 // tokens: push token FCM của các máy nhận. Trả danh sách token đã hỏng (máy gỡ app…) để nơi gọi xóa đi.
 async function send(tokens, { type, id, body }) {
   const fcm = getMessaging();
@@ -23,7 +26,7 @@ async function send(tokens, { type, id, body }) {
       tokens,
       notification: { title: 'ElderCare', body },
       data: { type, id: String(id) },
-      android: { priority: 'high' },
+      android: { priority: 'high', notification: { channelId: CHANNELS[type] || 'general' } },
     });
     return tokens.filter((t, i) => res.responses[i].error?.code === 'messaging/registration-token-not-registered');
   } catch (err) {

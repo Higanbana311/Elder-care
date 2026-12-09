@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../shared/api_client.dart';
+import '../shared/error_view.dart';
 import '../shared/theme.dart';
 
 const wearableStateLabels = {'ONLINE': 'Đã kết nối', 'OFFLINE': 'Mất kết nối', 'NEVER': 'Chưa kết nối'};
@@ -20,7 +21,7 @@ class WearableScreen extends StatefulWidget {
 
 class _WearableScreenState extends State<WearableScreen> {
   Map<String, dynamic>? elder;
-  String? error;
+  ApiError? error;
   bool busy = false;
 
   @override
@@ -39,7 +40,7 @@ class _WearableScreenState extends State<WearableScreen> {
         });
       }
     } on ApiError catch (e) {
-      if (mounted) setState(() => error = e.message);
+      if (mounted) setState(() => error = e);
     }
   }
 
@@ -87,6 +88,8 @@ class _WearableScreenState extends State<WearableScreen> {
             actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Đóng'))],
           ),
         );
+      } else if (e.code == 'PLAN_REQUIRED') {
+        await showPlanRequired(context, widget.elderId, e.message); // gói Advanced vừa hết hạn
       } else {
         showToast(context, e.message);
       }
@@ -130,10 +133,7 @@ class _WearableScreenState extends State<WearableScreen> {
           ? Center(
               child: error == null
                   ? const CircularProgressIndicator()
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [Text(error!), TextButton(onPressed: load, child: const Text('Thử lại'))],
-                    ),
+                  : ErrorView(error!, onRetry: load, elderId: widget.elderId),
             )
           : RefreshIndicator(
               onRefresh: load,

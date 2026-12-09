@@ -15,6 +15,15 @@ final appTheme = ThemeData(
   filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48))),
 );
 
+// Chế độ NCT (design.md §2.1, SRS: tương phản ≥ 7:1) — chỉ dùng: chữ đen / nền trắng, nút primaryStrong, SOS và lỗi emergency
+const primaryStrong = Color(0xFF08545C);
+const emergency = Color(0xFFA8201A);
+const textElder = Color(0xFF000000);
+final elderTheme = appTheme.copyWith(
+  scaffoldBackgroundColor: Colors.white,
+  colorScheme: appTheme.colorScheme.copyWith(primary: primaryStrong, error: emergency, surface: Colors.white, onSurface: textElder),
+);
+
 /// "2026-12-07" → "07/12/2026"
 String formatDate(String? iso) {
   if (iso == null || iso.length < 10) return '';
@@ -55,7 +64,7 @@ const sourceLabels = {
   'HEART_RATE': 'Nhịp tim bất thường',
   'SOS': 'Bấm SOS',
   'WEARABLE_FALL': 'Vòng tay phát hiện ngã',
-  'MANUAL': 'Trung tâm tạo',
+  'MANUAL': 'Nhân viên', // FSD F18: nguồn "Nhân viên" (NV theo dõi tạo)
 };
 const resultLabels = {
   'NO_ACTION': 'Không cần xử lý',
@@ -75,4 +84,16 @@ const roleLabels = {
 void showToast(BuildContext context, String message, {bool success = false}) {
   ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(message), backgroundColor: success ? const Color(0xFF1B7F3B) : null));
+}
+
+const genderLabels = {'MALE': 'Nam', 'FEMALE': 'Nữ', 'OTHER': 'Khác'};
+
+/// "vừa xong" · "5 phút trước" · "3 giờ trước" · "2 ngày trước" (FSD F06 "hoạt động … trước")
+String timeAgo(String? iso) {
+  if (iso == null) return 'chưa có';
+  final d = DateTime.now().difference(DateTime.parse(iso));
+  if (d.inMinutes < 1) return 'vừa xong';
+  if (d.inHours < 1) return '${d.inMinutes} phút trước';
+  if (d.inDays < 1) return '${d.inHours} giờ trước';
+  return '${d.inDays} ngày trước';
 }

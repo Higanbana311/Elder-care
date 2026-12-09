@@ -2,12 +2,13 @@
 // API: #73 GET /admin/elders?assigned=false|true&monitorId= · #74 PUT /admin/elders/assign · #59 GET /admin/users?role=MONITOR
 // Tab "Chưa phân công": NCT có gói còn hiệu lực, chưa giao ai hoặc người được giao đã bị khóa (QT-14).
 // Tab "Đã phân công": lọc theo nhân viên. Chọn nhiều dòng → "Giao cho…" → chọn NV theo dõi → lưu.
-// shortcut: chưa có hộp xác nhận "Sự cố đang mở sẽ chuyển sang {tên}" vì chưa có nhóm incidents — thêm khi làm FR-43, FR-44.
+// NCT được chọn có sự cố đang mở (hasOpenIncident) → hộp xác nhận "Sự cố đang mở của … sẽ chuyển sang {tên}" trước khi lưu.
 import { App, Button, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { callApi } from '../../api.js'
+import { formatDate } from '../../labels.js'
+import PlanTag from '../../PlanTag.jsx'
 
-const TIER_LABELS = { BASIC: 'Basic', ADVANCED: 'Advanced' }
 
 export default function C13AssignPage() {
   const [tab, setTab] = useState('false') // giá trị ?assigned=
@@ -17,11 +18,12 @@ export default function C13AssignPage() {
   const [unassignedTotal, setUnassignedTotal] = useState(0)
   const [loading, setLoading] = useState(false)
   const [selected, setSelected] = useState([]) // id NCT đã chọn
+  const [selectedRows, setSelectedRows] = useState([]) // dòng đã chọn (kể cả ở trang khác) — để biết sự cố đang mở
   const [monitors, setMonitors] = useState([]) // NV theo dõi đang hoạt động
   const [assignOpen, setAssignOpen] = useState(false)
   const [target, setTarget] = useState(null) // NV nhận
   const [saving, setSaving] = useState(false)
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
 
   // Tải bảng NCT theo tab + trang (#73); luôn cập nhật số đếm của tab "Chưa phân công"
   const load = useCallback(async () => {
@@ -59,7 +61,26 @@ export default function C13AssignPage() {
   function changeTab(key) {
     setTab(key)
     setPage(1)
-    setSelected([])
+    select([], [])
+  }
+
+  function select(keys, rows) {
+    setSelected(keys)
+    setSelectedRows(rows)
+  }
+
+  // Bấm "Lưu": có NCT đang có sự cố mở → hỏi xác nhận trước (FSD SCR-C13), không thì giao luôn
+  function confirmAssign() {
+    const withIncident = selectedRows.filter((r) => r?.hasOpenIncident)
+    if (withIncident.length === 0) return assign()
+    const name = monitors.find((m) => m.id === target)?.fullName
+    modal.confirm({
+      title: 'Chuyển sự cố đang mở',
+      content: `Sự cố đang mở của ${withIncident.map((r) => r.fullName).join(', ')} sẽ chuyển sang ${name}.`,
+      okText: 'Giao',
+      cancelText: 'Hủy',
+      onOk: assign,
+    })
   }
 
   // LUỒNG GIAO (C13):
@@ -73,7 +94,7 @@ export default function C13AssignPage() {
       message.success(`Đã giao ${data.updated} người cao tuổi`)
       setAssignOpen(false)
       setTarget(null)
-      setSelected([])
+      select([], [])
       load()
       loadMonitors()
     } catch (e) {
@@ -88,8 +109,12 @@ export default function C13AssignPage() {
     {
       title: 'Gói',
       dataIndex: 'plan',
-      render: (plan) =>
-        plan ? `${TIER_LABELS[plan.tier]} · đến ${new Date(plan.endDate).toLocaleDateString('vi-VN')}` : <Tag>Chưa có gói</Tag>,
+      render: (plan) => <PlanTag plan={plan} />,
+    },
+    {
+      title: 'Ngày kích hoạt',
+      dataIndex: 'activatedAt',
+      render: formatDate,
     },
     tab === 'false'
       ? {
@@ -133,7 +158,7 @@ export default function C13AssignPage() {
         loading={loading}
         columns={columns}
         dataSource={result.items}
-        rowSelection={{ selectedRowKeys: selected, onChange: setSelected, preserveSelectedRowKeys: true }}
+        rowSelection={{ selectedRowKeys: selected, onChange: select, preserveSelectedRowKeys: true }}
         pagination={{ current: page, pageSize: 20, total: result.total, onChange: setPage, showSizeChanger: false }}
         locale={{ emptyText: tab === 'false' ? 'Không có người cao tuổi cần phân công' : 'Không có dữ liệu' }}
       />
@@ -158,7 +183,7 @@ export default function C13AssignPage() {
         okText="Lưu"
         cancelText="Hủy"
         okButtonProps={{ disabled: !target, loading: saving }}
-        onOk={assign}
+        onOk={confirmAssign}
         onCancel={() => setAssignOpen(false)}
       >
         <Select

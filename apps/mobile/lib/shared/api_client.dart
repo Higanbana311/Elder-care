@@ -37,6 +37,9 @@ class ApiError implements Exception {
   String toString() => message;
 }
 
+// Phiên bị thu hồi / hết hạn khi đang dùng (FSD §2.2: AUTH_TOKEN_INVALID → toast, xóa phiên, về F01). main.dart gán hàm này.
+void Function(String message)? onSessionExpired;
+
 // method: 'GET', 'POST', 'PUT'... Trả về phần "data" (null nếu không có).
 Future<dynamic> callApi(String method, String path, [Object? body]) async {
   final headers = <String, String>{};
@@ -60,6 +63,7 @@ Future<dynamic> callApi(String method, String path, [Object? body]) async {
     final body = e.response?.data;
     if (body is Map && body['error'] is Map) {
       final err = body['error'];
+      if (err['code'] == 'AUTH_TOKEN_INVALID') onSessionExpired?.call(err['message']);
       throw ApiError(err['code'], err['message'], err['details']);
     }
     // Không có phản hồi từ server → mất mạng hoặc server tắt

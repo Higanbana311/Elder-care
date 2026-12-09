@@ -36,9 +36,10 @@ async function namesOf(userIds) {
 
 // IncidentSummary (api-spec §1.5) cho nhiều sự cố, mỗi loại dữ liệu phụ chỉ 1 truy vấn
 async function toSummaries(incidents) {
-  const [elders, names] = await Promise.all([
+  const [elders, names, missions] = await Promise.all([
     Elder.find({ _id: { $in: incidents.map((i) => i.elderId) } }),
     namesOf(incidents.map((i) => i.handledBy)),
+    missionsService.latestOf(incidents.map((i) => i._id)),
   ]);
   const elderName = new Map(elders.map((e) => [e.id, e.fullName]));
   return incidents.map((i) => {
@@ -57,6 +58,7 @@ async function toSummaries(incidents) {
       createdAt: i.createdAt,
       startedAt: i.startedAt || null,
       closedAt: i.closedAt || null,
+      mission: missions.get(i.id) || null,
     };
   });
 }
@@ -70,13 +72,34 @@ async function toIncident(user, incident, elder) {
     elder: { id: elder.id, fullName: elder.fullName, age: check.ageFromDob(elder.dob), address: elder.address, phone: elder.phone || null },
     location: incident.location || null,
     heartRateSeries: incident.heartRateSeries,
+    heartRateLimits: { low: C.HR_LOW, high: C.HR_HIGH }, // CFG-02 — C07 vẽ dải bình thường quanh chuỗi
     externalCall: incident.externalCall || null,
     media: files.map((m) => ({ id: m.id, type: m.type, status: m.status, url: m.status === 'READY' ? media.signedUrl(m) : null })),
     missions: await missionsService.listOfIncident(incident._id),
   };
-  if (user.role === 'FAMILY') return out;
+  if (user.role === 'FAMILY') {
+    // Người thân không thấy ghi chú nội bộ (FR-45): nhiệm vụ chỉ còn tên NV hiện trường + mốc giờ, xe ngoài bỏ ghi chú
+    const call = incident.externalCall;
+    out.externalCall = call && { unit: call.unit, unitName: call.unitName || null, vehicleInfo: call.vehicleInfo || null };
+    out.missions = out.missions.map((m) => ({
+      id: m.id,
+      status: m.status,
+      responder: { id: m.responder.id, fullName: m.responder.fullName },
+      assignedAt: m.assignedAt,
+      handlingAt: m.handlingAt,
+      completedAt: m.completedAt,
+      cancelledAt: m.cancelledAt,
+      cancelledBy: m.cancelledBy,
+    }));
+    return out;
+  }
 
-  const actors = await namesOf(incident.timeline.map((t) => t.actorId));
+  const [actors, family, familyProfile] = await Promise.all([
+    namesOf(incident.timeline.map((t) => t.actorId)),
+    User.findById(elder.familyId),
+    Profile.findOne({ userId: elder.familyId }),
+  ]);
+  out.family = { fullName: familyProfile ? familyProfile.fullName : null, phone: family ? family.phone : null }; // C07: gọi người thân
   out.note = incident.note || null;
   out.timeline = incident.timeline.map((t) => ({
     at: t.at,
@@ -204,7 +227,13 @@ async function saveEvidence(incident, files, capturedAt) {
 // Sự cố đang mở của nhiều NCT → Map elderId → { id, status, source, createdAt } (ElderSummary.openIncident)
 async function openOf(elderIds) {
   const open = await Incident.find({ elderId: { $in: elderIds }, status: { $in: OPEN } });
-  return new Map(open.map((i) => [i.elderId.toString(), { id: i.id, status: i.status, source: i.source, createdAt: i.createdAt }]));
+  const missions = await missionsService.latestOf(open.map((i) => i._id)); // F06: dòng nhiệm vụ cứu hộ trên thẻ sự cố
+  return new Map(
+    open.map((i) => [
+      i.elderId.toString(),
+      { id: i.id, status: i.status, source: i.source, createdAt: i.createdAt, mission: missions.get(i.id) || null },
+    ]),
+  );
 }
 
 // QT-06: Admin đổi phân công → sự cố đang mở của các NCT đó chuyển sang người mới (LLD §4.9)
@@ -324,13 +353,20 @@ async function start(user, incidentId) {
 }
 
 // #57 POST /incidents/:id/external-call { unit, vehicleInfo?, note? } — gọi xe bên ngoài → CLOSED EXTERNAL
-async function recordExternal(user, incidentId, { unit, vehicleInfo, note } = {}) {
+async function recordExternal(user, incidentId, { unit, unitName, vehicleInfo, note } = {}) {
+  const nameOk = typeof unitName === 'string' && unitName.trim().length >= 1 && unitName.trim().length <= 100;
   check.throwIfInvalid({
     unit: unit ? check.oneOf(unit, EXTERNAL_UNITS) : 'Vui lòng chọn đơn vị',
+    unitName: unit === 'OTHER' && !nameOk ? 'Nhập tên đơn vị (tối đa 100 ký tự)' : null, // FSD C07: "ô chữ khi Khác"
     vehicleInfo: vehicleInfo && (typeof vehicleInfo !== 'string' || vehicleInfo.trim().length > 100) ? 'Tối đa 100 ký tự' : null,
     note: check.text(note),
   });
-  const externalCall = { unit, vehicleInfo: vehicleInfo ? vehicleInfo.trim() : undefined, note: note ? note.trim() : undefined };
+  const externalCall = {
+    unit,
+    unitName: unit === 'OTHER' ? unitName.trim() : undefined,
+    vehicleInfo: vehicleInfo ? vehicleInfo.trim() : undefined,
+    note: note ? note.trim() : undefined,
+  };
   const set = { status: 'CLOSED', result: 'EXTERNAL', closedAt: new Date(), externalCall };
   return transition(user, incidentId, ['IN_PROGRESS'], set, { action: 'EXTERNAL_CALL', detail: unit }, 'Hãy bấm "Xử lý" trước', true);
 }

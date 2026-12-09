@@ -20,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final passwordController = TextEditingController();
   bool hidePassword = true;
   bool loading = false;
+  bool limited = false; // RATE_LIMITED → khóa nút 30 giây (FSD §2.2)
   String? errorText; // dòng đỏ dưới nút Đăng nhập
   String? phoneError;
   String? passwordError;
@@ -59,6 +60,12 @@ class _LoginScreenState extends State<LoginScreen> {
       } else if (e.code == 'VALIDATION_ERROR') {
         phoneError = e.fieldError('phone');
         passwordError = e.fieldError('password');
+      } else if (e.code == 'RATE_LIMITED') {
+        showToast(context, e.message);
+        limited = true;
+        Future.delayed(const Duration(seconds: 30), () {
+          if (mounted) setState(() => limited = false);
+        });
       } else {
         errorText = e.message; // AUTH_INVALID, AUTH_TEMP_LOCKED, AUTH_LOCKED, mất mạng...
       }
@@ -112,7 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 24),
           FilledButton(
-            onPressed: loading ? null : login,
+            onPressed: loading || limited ? null : login,
             child: loading
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Text('Đăng nhập'),
@@ -128,6 +135,7 @@ class _LoginScreenState extends State<LoginScreen> {
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())),
             child: const Text('Chưa có tài khoản? Đăng ký'),
           ),
+          TextButton(onPressed: () => Navigator.maybePop(context), child: const Text('Quay lại')), // → E01 (FSD SCR-F01)
         ],
       ),
     );

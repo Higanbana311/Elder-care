@@ -314,7 +314,7 @@ Controller gọi hàm kiểm ở dòng đầu; service kiểm dữ liệu ở đ
 | `authService.checkServiceToken(req)` | `X-Service-Token` = `AI_SERVICE_TOKEN` (so `crypto.timingSafeEqual`) | `AUTH_TOKEN_INVALID` |
 | `check.throwIfInvalid({...})` (`utils/validators.js`) | Đầu mỗi hàm service: `check.phone()`, `check.newPassword()`… trả câu lỗi SRS §3.2 → gom thành `details: [{field, message}]` | `VALIDATION_ERROR` |
 | `upload` (`utils/media.js`) | `multer.memoryStorage()` gắn trên route có tệp; service kiểm V-FILE: hồ sơ y tế 5 MB; detections ảnh ≤ 2 MB + clip ≤ 20 MB | `VALIDATION_ERROR` |
-| Rate limit (`app.js`) | `express-rate-limit`: đăng ký 5 / IP / giờ; API chung 300 / phút / IP | `RATE_LIMITED` |
+| Rate limit (`app.js`) | `express-rate-limit`: đăng ký 5 / IP / giờ; gắn máy 10 / phút / IP; đăng nhập + xác thực TOTP 10 / phút / IP (NFR-15); API chung 300 / phút / IP | `RATE_LIMITED` |
 
 **Quyền theo dữ liệu** (`utils/access.js`, gọi ở đầu mỗi service có `:id`):
 

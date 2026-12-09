@@ -7,6 +7,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
+import '../shared/error_view.dart';
+import '../shared/secure_screen.dart';
 import '../shared/theme.dart';
 
 const _ranges = {'1h': '1 giờ', '24h': '24 giờ', '7d': '7 ngày'};
@@ -20,11 +22,11 @@ class HeartRateScreen extends StatefulWidget {
   State<HeartRateScreen> createState() => _HeartRateScreenState();
 }
 
-class _HeartRateScreenState extends State<HeartRateScreen> {
+class _HeartRateScreenState extends State<HeartRateScreen> with SecureScreen {
   Map<String, dynamic>? latest;
   Map<String, dynamic>? chart;
   String range = '1h';
-  String? error;
+  ApiError? error;
   Timer? timer;
 
   @override
@@ -46,7 +48,7 @@ class _HeartRateScreenState extends State<HeartRateScreen> {
       final data = await callApi('GET', '/elders/${widget.elderId}/heart-rate/latest');
       if (mounted) setState(() => latest = data);
     } on ApiError catch (e) {
-      if (mounted) setState(() => error = e.message);
+      if (mounted) setState(() => error = e);
     }
   }
 
@@ -55,7 +57,7 @@ class _HeartRateScreenState extends State<HeartRateScreen> {
       final data = await callApi('GET', '/elders/${widget.elderId}/heart-rate?range=$range');
       if (mounted) setState(() => chart = data);
     } on ApiError catch (e) {
-      if (mounted) setState(() => error = e.message);
+      if (mounted) setState(() => error = e);
     }
   }
 
@@ -66,7 +68,13 @@ class _HeartRateScreenState extends State<HeartRateScreen> {
     if (l == null || c == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Nhịp tim')),
-        body: Center(child: error == null ? const CircularProgressIndicator() : Text(error!)),
+        body: error == null
+            ? const Center(child: CircularProgressIndicator())
+            : ErrorView(error!, onRetry: () {
+                setState(() => error = null);
+                loadLatest();
+                loadChart();
+              }, elderId: widget.elderId),
       );
     }
     final connected = l['wearable']?['state'] == 'ONLINE';

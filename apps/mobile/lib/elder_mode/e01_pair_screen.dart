@@ -2,9 +2,8 @@
 // LUỒNG:
 // Bước 1: camera quét QR trên điện thoại người thân (F07)
 // Bước 2: đúng dạng "eldercare://pair?code=…" → POST /device/pair (#42); QR khác dạng → bỏ qua, quét tiếp
-// Bước 3: lưu khóa thiết bị vào bộ nhớ an toàn → mở E03
+// Bước 3: lưu khóa thiết bị vào bộ nhớ an toàn → mở E02 (xin quyền) → E03
 // Lỗi:   PAIR_CODE_INVALID → câu lỗi to + đọc bằng giọng nói, tiếp tục quét
-// TODO(FR-31, FR-32): sau khi gắn phải qua E02 (xin quyền vị trí, thông báo, Bluetooth, chạy nền) rồi mới tới E03.
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -13,7 +12,7 @@ import '../shared/api_client.dart';
 import '../shared/f01_login_screen.dart';
 import '../shared/session.dart';
 import '../shared/theme.dart';
-import 'e03_elder_home.dart';
+import 'e02_permissions_screen.dart';
 
 class PairScreen extends StatefulWidget {
   const PairScreen({super.key});
@@ -39,9 +38,9 @@ class _PairScreenState extends State<PairScreen> {
       final data = await callApi('POST', '/device/pair', {'code': code});
       await session.saveDeviceKey(data['deviceKey']);
       if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const ElderHome()), (r) => false);
+      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const PermissionsScreen()), (r) => false);
     } on ApiError catch (e) {
-      lastCode = code;
+      if (e.code != 'NETWORK') lastCode = code; // mất mạng: có mạng lại thì quét lại được chính mã này
       if (mounted) setState(() => error = e.message);
       tts.setLanguage('vi-VN');
       tts.speak(e.message);
@@ -50,7 +49,9 @@ class _PairScreenState extends State<PairScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Theme(data: elderTheme, child: Builder(builder: buildScreen));
+
+  Widget buildScreen(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -89,13 +90,13 @@ class _PairScreenState extends State<PairScreen> {
                 Text(
                   error!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 22, color: danger),
+                  style: const TextStyle(fontSize: 24, color: emergency),
                 )
               else
                 const Text(
                   'Người thân mở ứng dụng ElderCare → Người cao tuổi → Gắn máy',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 18),
+                  style: TextStyle(fontSize: 24),
                 ),
               const SizedBox(height: 16),
               TextButton(

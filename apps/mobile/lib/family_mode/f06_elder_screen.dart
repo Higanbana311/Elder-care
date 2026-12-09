@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
+import '../shared/push.dart';
+import '../shared/error_view.dart';
 import '../shared/theme.dart';
 import 'f05_elder_form_screen.dart';
 import 'f07_pair_code_screen.dart';
@@ -24,9 +26,9 @@ class ElderScreen extends StatefulWidget {
   State<ElderScreen> createState() => _ElderScreenState();
 }
 
-class _ElderScreenState extends State<ElderScreen> {
+class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
   Map<String, dynamic>? elder;
-  String? error;
+  ApiError? error;
 
   @override
   void initState() {
@@ -34,6 +36,7 @@ class _ElderScreenState extends State<ElderScreen> {
     load();
   }
 
+  @override
   Future<void> load() async {
     try {
       final data = await callApi('GET', '/elders/${widget.elderId}');
@@ -44,7 +47,7 @@ class _ElderScreenState extends State<ElderScreen> {
         });
       }
     } on ApiError catch (e) {
-      if (mounted) setState(() => error = e.message);
+      if (mounted) setState(() => error = e);
     }
   }
 
@@ -52,6 +55,22 @@ class _ElderScreenState extends State<ElderScreen> {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
     load();
   }
+
+  // Dòng nhiệm vụ cứu hộ trên thẻ sự cố (FSD SCR-F06) — cùng câu với dòng thời gian F19
+  String missionLine(Map<String, dynamic>? m) {
+    if (m == null) return '';
+    final name = m['responderName'] ?? 'nhân viên hiện trường';
+    return switch (m['status']) {
+      'ASSIGNED' => '\nĐã điều $name',
+      'HANDLING' => '\n$name đang xử lý tại chỗ',
+      'COMPLETED' => '\n$name đã hoàn tất',
+      _ => '\nĐã hủy nhiệm vụ của $name',
+    };
+  }
+
+  // Mục cần Advanced khi chưa có gói (FSD §2.3): bottom sheet, nút "Xem gói dịch vụ" → F15
+  void lockedTap(Map<String, dynamic> e) =>
+      showAdvancedRequired(context, () => open(PackagesScreen(elderId: widget.elderId, elderName: e['fullName'])));
 
   // Gỡ máy NCT: hỏi xác nhận → DELETE /elders/:id/device → máy NCT cũ tự về màn gắn máy (E01)
   Future<void> unpair() async {
@@ -86,17 +105,7 @@ class _ElderScreenState extends State<ElderScreen> {
     if (e == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: Center(
-          child: error == null
-              ? const CircularProgressIndicator()
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(error!),
-                    TextButton(onPressed: load, child: const Text('Thử lại')),
-                  ],
-                ),
-        ),
+        body: Center(child: error == null ? const CircularProgressIndicator() : ErrorView(error!, onRetry: load)),
       );
     }
 
@@ -135,10 +144,14 @@ class _ElderScreenState extends State<ElderScreen> {
                 color: const Color(0xFFFDECEA),
                 child: ListTile(
                   leading: const Icon(Icons.warning_amber, color: danger),
-                  title: const Text('Sự cố đang mở', style: TextStyle(color: danger, fontWeight: FontWeight.bold)),
+                  title: const Text(
+                    'Sự cố đang mở',
+                    style: TextStyle(color: danger, fontWeight: FontWeight.bold),
+                  ),
                   subtitle: Text(
                     '${sourceLabels[incident['source']] ?? incident['source']} · ${formatDateTime(incident['createdAt'])}\n'
-                    '${incident['status'] == 'NEW' ? 'Đang chờ trung tâm' : 'Trung tâm đang xử lý'}',
+                    '${incident['status'] == 'NEW' ? 'Đang chờ trung tâm' : 'Trung tâm đang xử lý'}'
+                    '${missionLine(incident['mission'])}',
                   ),
                   isThreeLine: true,
                   trailing: const Icon(Icons.chevron_right),
@@ -160,9 +173,7 @@ class _ElderScreenState extends State<ElderScreen> {
                     else ...[
                       Text('Đã gắn lúc ${formatDateTime(device['pairedAt'])}'),
                       Text(
-                        device['state'] == 'ONLINE'
-                            ? 'Đang hoạt động'
-                            : 'Mất kết nối · lần cuối ${formatDateTime(device['lastSeenAt'])}',
+                        '${device['state'] == 'ONLINE' ? '' : 'Mất kết nối · '}hoạt động ${timeAgo(device['lastSeenAt'])}',
                         style: TextStyle(color: device['state'] == 'ONLINE' ? null : danger),
                       ),
                     ],
@@ -198,40 +209,44 @@ class _ElderScreenState extends State<ElderScreen> {
                 title: const Text('Camera'),
                 // Số camera + số mất kết nối (FSD SCR-F06 mục 4)
                 subtitle: Text(
-                  cameras.isEmpty ? 'Chưa có camera' : '${cameras.length} camera${offline > 0 ? ' · $offline mất kết nối' : ''}',
+                  cameras.isEmpty
+                      ? 'Chưa có camera'
+                      : '${cameras.length} camera${offline > 0 ? ' · $offline mất kết nối' : ''}',
                   style: TextStyle(color: offline > 0 ? danger : textMuted),
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => open(CamerasScreen(elderId: widget.elderId)),
               ),
             ),
-            // Vòng tay, Nhịp tim: không có Advanced → khóa, chạm mở Gói dịch vụ (FSD §2.3)
+            // Vòng tay, Nhịp tim: không có Advanced → mờ + khóa, chạm mở bottom sheet "Cần gói Advanced…" (FSD §2.3)
             Card(
-              child: ListTile(
-                leading: const Icon(Icons.watch_outlined),
-                title: const Text('Vòng tay'),
-                subtitle: Text(
-                  !advanced
-                      ? 'Cần gói Advanced'
-                      : band == null
-                      ? 'Chưa ghép'
-                      : '${wearableStateLabels[band['state']]}${band['battery'] != null ? ' · pin ${band['battery']}%' : ''}',
-                  style: TextStyle(color: advanced && band != null && band['state'] != 'ONLINE' ? danger : textMuted),
-                ),
-                trailing: Icon(advanced ? Icons.chevron_right : Icons.lock_outline),
-                onTap: () => open(
-                  advanced ? WearableScreen(elderId: widget.elderId) : PackagesScreen(elderId: widget.elderId, elderName: e['fullName']),
+              child: Opacity(
+                opacity: advanced ? 1 : 0.5,
+                child: ListTile(
+                  leading: const Icon(Icons.watch_outlined),
+                  title: const Text('Vòng tay'),
+                  subtitle: Text(
+                    !advanced
+                        ? 'Cần gói Advanced'
+                        : band == null
+                        ? 'Chưa ghép'
+                        : '${wearableStateLabels[band['state']]}${band['battery'] != null ? ' · pin ${band['battery']}%' : ''}',
+                    style: TextStyle(color: advanced && band != null && band['state'] != 'ONLINE' ? danger : textMuted),
+                  ),
+                  trailing: Icon(advanced ? Icons.chevron_right : Icons.lock_outline),
+                  onTap: () => advanced ? open(WearableScreen(elderId: widget.elderId)) : lockedTap(e),
                 ),
               ),
             ),
             Card(
-              child: ListTile(
-                leading: const Icon(Icons.favorite_border),
-                title: const Text('Nhịp tim'),
-                subtitle: advanced ? null : const Text('Cần gói Advanced', style: TextStyle(color: textMuted)),
-                trailing: Icon(advanced ? Icons.chevron_right : Icons.lock_outline),
-                onTap: () => open(
-                  advanced ? HeartRateScreen(elderId: widget.elderId) : PackagesScreen(elderId: widget.elderId, elderName: e['fullName']),
+              child: Opacity(
+                opacity: advanced ? 1 : 0.5,
+                child: ListTile(
+                  leading: const Icon(Icons.favorite_border),
+                  title: const Text('Nhịp tim'),
+                  subtitle: advanced ? null : const Text('Cần gói Advanced', style: TextStyle(color: textMuted)),
+                  trailing: Icon(advanced ? Icons.chevron_right : Icons.lock_outline),
+                  onTap: () => advanced ? open(HeartRateScreen(elderId: widget.elderId)) : lockedTap(e),
                 ),
               ),
             ),

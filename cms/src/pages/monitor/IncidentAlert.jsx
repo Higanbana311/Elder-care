@@ -48,6 +48,8 @@ export default function IncidentAlert() {
       const inc = await callApi('GET', `/incidents/${incidentId}`).catch(() => null)
       if (!inc) return
       beep()
+      // Đang mở đúng C07 của sự cố này (phát hiện mới gộp vào) → kêu 1 tiếng, không lặp, không hiện thông báo nổi (FSD SCR-C06)
+      if (window.location.pathname === `/incidents/${incidentId}`) return
       if (inc.status === 'NEW') ringing.current.add(incidentId)
       const title = `Sự cố: ${inc.elderName}`
       const description = `${SOURCE_LABELS[inc.source]} · ${formatTime(inc.createdAt)}`

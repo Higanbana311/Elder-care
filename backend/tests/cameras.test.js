@@ -169,6 +169,8 @@ describe('FR-64 phân công NCT', () => {
     const mine = await api('GET', `/admin/elders?assigned=true&monitorId=${monA.id}`, { token: admin });
     expect(mine.body.data.items.map((e) => e.fullName)).toEqual(['Chưa Gói', 'Có Gói']);
     expect(mine.body.data.items[1].assignedTo).toEqual({ id: monA.id, fullName: 'Nhân viên An', status: 'ACTIVE' });
+    expect(mine.body.data.items[1].activatedAt).not.toBeNull(); // C13 cột ngày kích hoạt
+    expect(mine.body.data.items[0].activatedAt).toBeNull(); // chưa có gói
 
     const users = await api('GET', '/admin/users?role=MONITOR&status=ACTIVE&q=an', { token: admin });
     expect(users.body.data.items).toEqual([expect.objectContaining({ id: monA.id, fullName: 'Nhân viên An', assignedCount: 2 })]);
