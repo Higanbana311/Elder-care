@@ -21,10 +21,10 @@ import 'e04_help_screen.dart';
 import 'sos.dart';
 
 const _bandLabels = {
-  'measuring': ('Vòng tay đang đo', primary),
-  'notWorn': ('Vòng tay chưa đeo', Color(0xFFB26A00)),
-  'lowBattery': ('Vòng tay sắp hết pin — hãy sạc', Color(0xFFB26A00)),
-  'off': ('Mất kết nối vòng tay', danger),
+  'measuring': ('Vòng tay đang đo', primaryStrong),
+  'notWorn': ('Vòng tay chưa đeo', textElder), // cam cũ chỉ đạt 4:1 — chế độ NCT cần ≥ 7:1
+  'lowBattery': ('Vòng tay sắp hết pin — hãy sạc', textElder),
+  'off': ('Mất kết nối vòng tay', emergency),
 };
 
 const sosHoldSeconds = 3; // CFG-12
@@ -40,6 +40,9 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
   Map<String, dynamic>? info;
   bool missingPermissions = false;
   String? error;
+  bool offline = false; // mất mạng → dải nhỏ "Đang chờ mạng", tự thử lại (FSD §2.1 chế độ NCT)
+  Timer? retry;
+  Timer? clock; // giờ trên màn chạy đúng phút, không chờ lần tải sau
   late final hold = AnimationController(
     vsync: this,
     duration: const Duration(seconds: sosHoldSeconds),
@@ -57,11 +60,13 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
     });
     load();
     poll = Timer.periodic(const Duration(seconds: 60), (_) => load());
+    clock = Timer.periodic(const Duration(seconds: 15), (_) => setState(() {}));
     registerPushToken();
     checkPermissions();
     sub = pushEvents.stream.listen((data) {
       load();
-      if (data['type'] == 'INCIDENT_DISPATCHED' && mounted) {
+      // E04 đang mở thì nó tự đổi sang "Người hỗ trợ đang đến" — không mở chồng màn thứ hai
+      if (data['type'] == 'INCIDENT_DISPATCHED' && mounted && !HelpScreen.isOpen) {
         Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen()));
       }
     });
@@ -73,6 +78,8 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
     hold.dispose();
     vibrate?.cancel();
     poll?.cancel();
+    retry?.cancel();
+    clock?.cancel();
     sub?.cancel();
     super.dispose();
   }
@@ -99,6 +106,7 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
         setState(() {
           info = data;
           error = null;
+          offline = false;
         });
       }
     } on ApiError catch (e) {
@@ -109,6 +117,10 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
         if (mounted) {
           Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const PairScreen()), (r) => false);
         }
+      } else if (e.code == 'NETWORK') {
+        retry?.cancel();
+        retry = Timer(const Duration(seconds: 10), load);
+        if (mounted) setState(() => offline = true);
       } else if (mounted) {
         setState(() => error = e.message);
       }
@@ -137,7 +149,9 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Theme(data: elderTheme, child: Builder(builder: buildScreen));
+
+  Widget buildScreen(BuildContext context) {
     final now = DateTime.now();
     final time = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     final size = MediaQuery.sizeOf(context).width * 0.75; // nút SOS ≥ 1/2 màn
@@ -147,12 +161,23 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
           padding: const EdgeInsets.all(24),
           child: Column(
             children: [
-              // 1. Tên NCT, giờ, ngày
-              Text(
-                info?['elder']['fullName'] ?? '',
-                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
+              if (offline)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  color: const Color(0xFFFFE08A),
+                  child: const Text('Đang chờ mạng', textAlign: TextAlign.center, style: TextStyle(fontSize: 24)),
+                ),
+              // 1. Tên NCT, giờ, ngày — chưa tải xong thì vòng xoay lớn
+              if (info == null && error == null && !offline)
+                const SizedBox(width: 48, height: 48, child: CircularProgressIndicator(strokeWidth: 5))
+              else
+                Text(
+                  info?['elder']['fullName'] ?? '',
+                  style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
               Text('$time · ${formatDate(now.toIso8601String())}', style: const TextStyle(fontSize: 24)),
               const Spacer(),
 
@@ -173,7 +198,7 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
                         Container(
                           width: size,
                           height: size,
-                          decoration: const BoxDecoration(color: danger, shape: BoxShape.circle),
+                          decoration: const BoxDecoration(color: emergency, shape: BoxShape.circle),
                         ),
                         AnimatedBuilder(
                           animation: hold,
@@ -208,7 +233,7 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
                   if (label == null) return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(label.$1, style: TextStyle(fontSize: 22, color: label.$2, fontWeight: FontWeight.bold)),
+                    child: Text(label.$1, style: TextStyle(fontSize: 24, color: label.$2, fontWeight: FontWeight.bold)),
                   );
                 },
               ),
@@ -217,7 +242,7 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
               if (info != null && info!['plan'] == null)
                 const Text(
                   'Chưa có gói dịch vụ — SOS sẽ báo người thân',
-                  style: TextStyle(fontSize: 20, color: textMuted),
+                  style: TextStyle(fontSize: 24, color: textElder),
                   textAlign: TextAlign.center,
                 ),
               // 5. Banner thiếu quyền → E02
@@ -237,7 +262,7 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
                           children: [
                             Icon(Icons.warning_amber_rounded, size: 32),
                             SizedBox(width: 12),
-                            Expanded(child: Text('Điện thoại chưa đủ quyền', style: TextStyle(fontSize: 22))),
+                            Expanded(child: Text('Điện thoại chưa đủ quyền', style: TextStyle(fontSize: 24))),
                             Icon(Icons.chevron_right, size: 32),
                           ],
                         ),
@@ -248,12 +273,12 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
               if (error != null) ...[
                 Text(
                   error!,
-                  style: const TextStyle(fontSize: 22, color: danger),
+                  style: const TextStyle(fontSize: 24, color: emergency),
                   textAlign: TextAlign.center,
                 ),
                 TextButton(
                   onPressed: load,
-                  child: const Text('Thử lại', style: TextStyle(fontSize: 22)),
+                  child: const Text('Thử lại', style: TextStyle(fontSize: 24)),
                 ),
               ],
             ],

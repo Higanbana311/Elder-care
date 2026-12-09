@@ -6,7 +6,6 @@ import '../shared/api_client.dart';
 import '../shared/theme.dart';
 import 'f06_elder_screen.dart';
 
-const genderLabels = {'MALE': 'Nam', 'FEMALE': 'Nữ', 'OTHER': 'Khác'};
 
 class ElderFormScreen extends StatefulWidget {
   const ElderFormScreen({super.key, this.elder});

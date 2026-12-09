@@ -61,7 +61,7 @@ async function toDetail(mission) {
   ]);
   return {
     ...base,
-    elder: { fullName: elder.fullName, age: check.ageFromDob(elder.dob), address: elder.address, phone: elder.phone || null },
+    elder: { fullName: elder.fullName, age: check.ageFromDob(elder.dob), gender: elder.gender || null, address: elder.address, phone: elder.phone || null },
     location: incident.location || null,
     incidentSource: incident.source,
     medicalNotes: notes.map((r) => ({ type: r.type, medicalHistory: decrypt(r.medicalHistory) })),
@@ -85,6 +85,16 @@ function timelineEntry(actorId, action, detail) {
 // Nhiệm vụ của một sự cố, cũ trước (Incident.missions ở C07)
 async function listOfIncident(incidentId) {
   return toMissions(await RescueMission.find({ incidentId }).sort({ assignedAt: 1 }));
+}
+
+// Nhiệm vụ mới nhất của mỗi sự cố → Map incidentId → { responderName, status } (cột "Nhiệm vụ" ở C06, IncidentSummary)
+async function latestOf(incidentIds) {
+  const missions = await RescueMission.find({ incidentId: { $in: incidentIds } }).sort({ assignedAt: 1 });
+  const profiles = await Profile.find({ userId: { $in: missions.map((m) => m.responderId) } });
+  const name = new Map(profiles.map((p) => [p.userId.toString(), p.fullName]));
+  const latest = new Map();
+  for (const m of missions) latest.set(m.incidentId.toString(), { responderName: name.get(m.responderId.toString()) || null, status: m.status });
+  return latest;
 }
 
 // Nhiệm vụ đang chạy của sự cố (hoặc null) — chặn đóng sự cố khi còn người đang đi (QT-09)
@@ -264,4 +274,4 @@ async function cancel(user, missionId, { reason } = {}) {
   return (await toMissions([updated]))[0];
 }
 
-module.exports = { listOfIncident, runningOf, setAvailability, listForResponder, get, updateStatus, listAvailable, dispatch, cancel };
+module.exports = { listOfIncident, latestOf, runningOf, setAvailability, listForResponder, get, updateStatus, listAvailable, dispatch, cancel };

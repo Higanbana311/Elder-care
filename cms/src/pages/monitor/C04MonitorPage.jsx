@@ -5,7 +5,9 @@ import { App, Button, Input, Table, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { callApi } from '../../api.js'
-import { SOURCE_LABELS, STATUS_LABELS, TIER_LABELS, formatTime } from '../../labels.js'
+import { errorWithRetry } from '../../ErrorBlock.jsx'
+import { SOURCE_LABELS, STATUS_LABELS, formatTime } from '../../labels.js'
+import PlanTag from '../../PlanTag.jsx'
 import { useSocketEvent } from '../../socket.js'
 
 const REFRESH_MS = 10000 // CFG-04
@@ -19,7 +21,7 @@ export default function C04MonitorPage() {
   const load = useCallback(() => {
     callApi('GET', '/monitor/elders')
       .then(setElders)
-      .catch((e) => message.error(e.message))
+      .catch((e) => errorWithRetry(message, e, load))
   }, [message])
 
   useEffect(() => {
@@ -45,7 +47,7 @@ export default function C04MonitorPage() {
     {
       title: 'Gói',
       dataIndex: 'plan',
-      render: (p) => (p ? `${TIER_LABELS[p.tier]} · còn ${p.daysLeft} ngày` : <Tag>Hết gói</Tag>),
+      render: (p) => <PlanTag plan={p} />,
     },
     {
       title: 'Nhịp tim',

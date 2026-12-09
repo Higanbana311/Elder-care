@@ -12,7 +12,8 @@ export default function C01LoginPage() {
   const [loading, setLoading] = useState(false)
   const [errorText, setErrorText] = useState(null) // dòng đỏ dưới nút
   const navigate = useNavigate()
-  const { modal } = App.useApp()
+  const { modal, message } = App.useApp()
+  const [limited, setLimited] = useState(false) // RATE_LIMITED → khóa nút 30 giây (FSD §2.2)
 
   // LUỒNG ĐĂNG NHẬP (CMS):
   // Bước 1: gửi SĐT + mật khẩu                   → backend/src/routes/auth.routes.js  POST /login
@@ -31,7 +32,11 @@ export default function C01LoginPage() {
       }
     } catch (e) {
       if (e.code === 'VALIDATION_ERROR') form.setFields(e.formErrors())
-      else setErrorText(e.message) // AUTH_INVALID, AUTH_TEMP_LOCKED, AUTH_LOCKED, FORBIDDEN, mất mạng
+      else if (e.code === 'RATE_LIMITED') {
+        message.error(e.message)
+        setLimited(true)
+        setTimeout(() => setLimited(false), 30000)
+      } else setErrorText(e.message) // AUTH_INVALID, AUTH_TEMP_LOCKED, AUTH_LOCKED, FORBIDDEN, mất mạng
     }
     setLoading(false)
   }
@@ -62,7 +67,7 @@ export default function C01LoginPage() {
           <Form.Item name="password" label="Mật khẩu" rules={[{ required: true, message: 'Nhập mật khẩu' }]}>
             <Input.Password />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={loading}>
+          <Button type="primary" htmlType="submit" block loading={loading} disabled={limited}>
             Đăng nhập
           </Button>
           {errorText && <Typography.Text type="danger">{errorText}</Typography.Text>}

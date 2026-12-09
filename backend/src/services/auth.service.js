@@ -175,9 +175,12 @@ async function login({ phone, password, channel } = {}) {
     throw new AppError('FORBIDDEN', { message });
   }
 
-  user.failedLogins = 0;
-  user.lockedUntil = null;
-  await user.save();
+  // Admin: bộ đếm sai chỉ về 0 sau khi qua TOTP (#4) — nếu xóa ở đây, đăng nhập lại là xóa luôn số lần nhập sai TOTP (CFG-10)
+  if (user.role !== 'ADMIN') {
+    user.failedLogins = 0;
+    user.lockedUntil = null;
+    await user.save();
+  }
 
   // Admin phải qua bước TOTP: trả mã tạm 5 phút thay vì token thật (FR-03)
   if (user.role === 'ADMIN') {

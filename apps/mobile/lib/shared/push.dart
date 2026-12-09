@@ -14,6 +14,7 @@ import '../family_mode/f06_elder_screen.dart';
 import '../family_mode/f19_incident_screen.dart';
 import '../responder_mode/r02_mission_screen.dart';
 import 'api_client.dart';
+import 'error_view.dart';
 import 'session.dart';
 
 const _apiKey = String.fromEnvironment('FIREBASE_API_KEY');
@@ -27,6 +28,25 @@ final navigatorKey = GlobalKey<NavigatorState>();
 
 // Màn đang mở nghe luồng này để làm mới khi có push lúc app đang mở (onMessage)
 final pushEvents = StreamController<Map<String, dynamic>>.broadcast();
+
+// Màn đang mở tự tải lại khi có push (FSD §2.5 "App đang mở … làm mới màn đang xem"). Dùng: with RefreshOnPush, màn có load().
+mixin RefreshOnPush<T extends StatefulWidget> on State<T> {
+  StreamSubscription? _pushSub;
+
+  Future<void> load();
+
+  @override
+  void initState() {
+    super.initState();
+    _pushSub = pushEvents.stream.listen((_) => load());
+  }
+
+  @override
+  void dispose() {
+    _pushSub?.cancel();
+    super.dispose();
+  }
+}
 
 // Gọi 1 lần trong main()
 Future<void> initPush() async {
@@ -79,16 +99,19 @@ void openFromPush(Map<String, dynamic> data) {
 
   if (session.deviceKey != null) {
     // Máy NCT: điều người → E04; sự cố đóng → E04 tự về E03 khi hỏi lại server
-    if (type == 'INCIDENT_DISPATCHED') nav.push(MaterialPageRoute(builder: (_) => const HelpScreen()));
+    if (type == 'INCIDENT_DISPATCHED' && !HelpScreen.isOpen) nav.push(MaterialPageRoute(builder: (_) => const HelpScreen()));
     return;
   }
   switch (type) {
     case 'MISSION_ASSIGNED':
       nav.push(MaterialPageRoute(builder: (_) => MissionScreen(missionId: id)));
-    case 'SOS_NO_PLAN' || 'SUBSCRIPTION_ACTIVE' || 'DEVICE_OFFLINE' || 'WEARABLE_LOW_BATTERY':
+    case 'SOS_NO_PLAN' || 'DEVICE_OFFLINE' || 'WEARABLE_LOW_BATTERY':
       nav.push(MaterialPageRoute(builder: (_) => ElderScreen(elderId: id)));
+    case 'SUBSCRIPTION_ACTIVE':
+      openPackages(nav, id); // id = elderId → F15
     case 'INCIDENT_NEW' || 'INCIDENT_DISPATCHED' || 'INCIDENT_CLOSED':
       nav.push(MaterialPageRoute(builder: (_) => IncidentScreen(incidentId: id)));
-    // MISSION_CANCELLED: R01 là màn chính, tự hỏi lại — không cần mở gì
+    case 'MISSION_CANCELLED':
+      nav.popUntil((route) => route.isFirst); // về R01 (màn chính của NV hiện trường), R01 tự tải lại
   }
 }

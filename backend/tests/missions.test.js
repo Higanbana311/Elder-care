@@ -91,6 +91,11 @@ describe('một vòng cứu hộ đầy đủ', () => {
     const inc = await api('GET', `/incidents/${incidentId}`, { token: monA });
     expect(inc.body.data.missions.map((m) => m.status)).toEqual(['ASSIGNED']);
     expect(inc.body.data.timeline.map((t) => t.action)).toEqual(['CREATED', 'DISPATCHED']);
+    const open = await api('GET', '/incidents?status=open', { token: monA }); // cột "Nhiệm vụ" ở C06
+    expect(open.body.data.items.find((i) => i.id === incidentId).mission).toEqual({ responderName: 'Hiện trường Một', status: 'ASSIGNED' });
+    const elderId = (await Incident.findById(incidentId)).elderId;
+    const card = (await api('GET', `/elders/${elderId}`, { token: fam })).body.data.openIncident; // F06 thẻ sự cố
+    expect(card.mission).toEqual({ responderName: 'Hiện trường Một', status: 'ASSIGNED' });
   });
 
   test('QT-07: điều thêm người khi đã có nhiệm vụ chạy → INCIDENT_HAS_ACTIVE_MISSION, người kia vẫn Rảnh; đóng sự cố bị chặn', async () => {
@@ -200,7 +205,12 @@ describe('FR-46 người thân phản hồi sự cố (#81)', () => {
     const res = await api('POST', `/incidents/${incidentId}/family-response`, { token: fam, body: { response: 'SELF_HANDLE' } });
     expect(res.body.data).toMatchObject({ status: 'CLOSED', result: 'FAMILY_HANDLED', familyResponse: 'SELF_HANDLE' });
     expect(res.body.data.timeline).toBeUndefined(); // người thân không thấy lịch sử nội bộ
-    expect(res.body.data.missions[0]).toMatchObject({ id: mission.id, status: 'CANCELLED', cancelledBy: 'FAMILY', cancelReason: 'Người thân tự xử lý' });
+    expect(res.body.data.missions[0]).toMatchObject({ id: mission.id, status: 'CANCELLED', cancelledBy: 'FAMILY', responder: { fullName: 'Hiện trường Ba' } });
+    // FR-45: người thân không nhận ghi chú / lý do hủy / người điều phối / SĐT nhân viên
+    for (const key of ['note', 'cancelReason', 'assignedBy']) expect(res.body.data.missions[0][key]).toBeUndefined();
+    expect(res.body.data.missions[0].responder.phone).toBeUndefined();
+    const forMonitor = (await api('GET', `/incidents/${incidentId}`, { token: monA })).body.data;
+    expect(forMonitor.missions[0]).toMatchObject({ cancelReason: 'Người thân tự xử lý', assignedBy: { fullName: 'Nhân viên An' } });
     expect((await User.findById(res3._id)).availability).toBe('AVAILABLE');
     expect((await api('POST', `/incidents/${incidentId}/family-response`, { token: fam, body: { response: 'NEED_HELP' } })).body.error.code).toBe('INCIDENT_CLOSED');
     // FR-45: lịch sử của người thân lọc theo kết quả

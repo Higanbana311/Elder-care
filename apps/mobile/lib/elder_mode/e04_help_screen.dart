@@ -9,6 +9,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 import '../shared/api_client.dart';
 import '../shared/push.dart';
+import '../shared/theme.dart';
 import 'sos.dart';
 
 const _messages = {
@@ -34,6 +35,7 @@ class _HelpScreenState extends State<HelpScreen> {
   final tts = FlutterTts();
   String state = 'sending';
   bool hadIncident = false; // đã thấy sự cố mở → khi nó biến mất là sự cố đã đóng
+  bool fromPush = false; // mở từ push, không có SOS đang gửi
   Timer? timer;
   StreamSubscription? sub;
 
@@ -44,6 +46,7 @@ class _HelpScreenState extends State<HelpScreen> {
     tts.setLanguage('vi-VN');
     sosState.addListener(onSos);
     final v = sosState.value;
+    fromPush = v == null;
     if (v == null || v == 'sent' || v == 'fallSent') watch(); // mở từ push: chỉ theo dõi
     if (v == null) {
       state = 'sent';
@@ -84,9 +87,11 @@ class _HelpScreenState extends State<HelpScreen> {
       final open = (await callApi('GET', '/device/me'))['openIncident'];
       if (!mounted) return;
       if (open == null) {
-        if (hadIncident) {
+        // fromPush: push lạc / trễ mà máy không có sự cố mở → đóng ngay, không để "Đã gửi" khi chưa gửi gì
+        if (hadIncident || fromPush) {
           // push + nhịp 10 giây có thể cùng tới: chỉ pop 1 lần, pop 2 lần làm mất luôn E03 (màn đen)
           hadIncident = false;
+          fromPush = false;
           Navigator.pop(context);
         }
         return;
@@ -99,7 +104,9 @@ class _HelpScreenState extends State<HelpScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Theme(data: elderTheme, child: Builder(builder: buildScreen));
+
+  Widget buildScreen(BuildContext context) {
     return PopScope(
       canPop: state != 'sending', // nút Back của máy cũng bị khóa khi đang gửi
       child: Scaffold(
@@ -119,7 +126,7 @@ class _HelpScreenState extends State<HelpScreen> {
                 ),
                 const Spacer(),
                 FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64), textStyle: const TextStyle(fontSize: 22)),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(96), textStyle: const TextStyle(fontSize: 26)),
                   // Đang gửi thì khóa: rời màn sẽ dừng việc thử lại. Đã gửi rồi thì về E03 được, sự cố vẫn mở.
                   onPressed: state == 'sending' ? null : () => Navigator.pop(context),
                   child: const Text('Về màn hình chính'),

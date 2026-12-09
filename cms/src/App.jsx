@@ -1,7 +1,8 @@
 // Bản đồ trang của CMS (FSD §3) và khung trang có menu trái (FSD §3.2).
-import { Layout, Menu } from 'antd'
+import { Badge, Layout, Menu } from 'antd'
+import { useCallback, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
-import { getMe } from './api.js'
+import { callApi, getMe } from './api.js'
 import C09UsersPage from './pages/admin/C09UsersPage.jsx'
 import C10StaffPage from './pages/admin/C10StaffPage.jsx'
 import C11PackagesPage from './pages/admin/C11PackagesPage.jsx'
@@ -72,10 +73,31 @@ const MENU = {
   ],
 }
 
+// Số đếm đỏ trên menu (FSD §3.2): NV theo dõi — sự cố đang mở (C06) · Admin — NCT chưa phân công (C13)
+const COUNTED = {
+  MONITOR: { key: '/alerts', path: '/incidents?status=open&size=1' },
+  ADMIN: { key: '/admin/assign', path: '/admin/elders?assigned=false&size=1' },
+}
+
+// Đếm lại khi đổi trang (vừa nhận / giao xong) và mỗi 30 giây (như C06)
+function useMenuCount(role, pathname) {
+  const [count, setCount] = useState(0)
+  const load = useCallback(() => {
+    if (COUNTED[role]) callApi('GET', COUNTED[role].path).then((d) => setCount(d.total)).catch(() => {})
+  }, [role])
+  useEffect(load, [load, pathname])
+  useEffect(() => {
+    const timer = setInterval(load, 30000)
+    return () => clearInterval(timer)
+  }, [load])
+  return count
+}
+
 function MainLayout() {
   const me = getMe()
   const location = useLocation()
   const navigate = useNavigate()
+  const count = useMenuCount(me?.role, location.pathname)
 
   // Chưa đăng nhập → C01
   if (!me) return <Navigate to="/login" replace />
@@ -91,7 +113,11 @@ function MainLayout() {
         <Menu
           mode="inline"
           selectedKeys={[location.pathname]}
-          items={MENU[me.role]}
+          items={MENU[me.role].map((item) =>
+            item.key === COUNTED[me.role]?.key
+              ? { ...item, label: <span>{item.label} <Badge count={count} size="small" /></span> }
+              : item,
+          )}
           onClick={(item) => navigate(item.key)}
         />
       </Layout.Sider>

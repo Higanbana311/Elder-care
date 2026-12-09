@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../shared/api_client.dart';
+import '../shared/error_view.dart';
+import '../shared/secure_screen.dart';
 import '../shared/push.dart';
 import '../shared/theme.dart';
 
@@ -21,9 +23,9 @@ class IncidentScreen extends StatefulWidget {
   State<IncidentScreen> createState() => _IncidentScreenState();
 }
 
-class _IncidentScreenState extends State<IncidentScreen> {
+class _IncidentScreenState extends State<IncidentScreen> with SecureScreen {
   Map<String, dynamic>? inc;
-  String? error;
+  ApiError? error;
   bool sending = false;
   Timer? timer;
   StreamSubscription? sub;
@@ -55,7 +57,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
         });
       }
     } on ApiError catch (e) {
-      if (mounted) setState(() => error = e.message);
+      if (mounted) setState(() => error = e);
     }
   }
 
@@ -93,7 +95,10 @@ class _IncidentScreenState extends State<IncidentScreen> {
     }
 
     add(i['createdAt'], 'Phát hiện: ${sourceLabels[i['source']] ?? i['source']}');
-    add(i['familyRespondedAt'], i['familyResponse'] == 'NEED_HELP' ? 'Bạn trả lời: Cần trung tâm hỗ trợ' : 'Bạn trả lời: Tự xử lý được');
+    add(
+      i['familyRespondedAt'],
+      i['familyResponse'] == 'NEED_HELP' ? 'Bạn trả lời: Cần trung tâm hỗ trợ' : 'Bạn trả lời: Tự xử lý được',
+    );
     add(i['startedAt'], 'Nhân viên bắt đầu xử lý');
     for (final m in i['missions'] as List) {
       final name = m['responder']['fullName'] ?? 'nhân viên hiện trường';
@@ -117,23 +122,58 @@ class _IncidentScreenState extends State<IncidentScreen> {
     return resultLabels[i['result']] ?? 'Đã đóng';
   }
 
+  // Thẻ trên cùng, ghim — không cuộn theo danh sách (FSD SCR-F19): còn mở → phản hồi (FR-46); đã đóng → kết quả
+  Widget topCard(Map<String, dynamic> i, bool open) {
+    return open
+        ? Card(
+            color: const Color(0xFFFDECEA),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    i['familyResponse'] == 'NEED_HELP'
+                        ? 'Trung tâm đang hỗ trợ'
+                        : 'Bạn có tự xử lý được sự cố này không?',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  const SizedBox(height: 12),
+                  if (i['familyResponse'] == null) ...[
+                    FilledButton(
+                      onPressed: sending ? null : () => respond('NEED_HELP'),
+                      child: const Text('Cần trung tâm hỗ trợ'),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: sending ? null : () => respond('SELF_HANDLE'),
+                      child: const Text('Tôi tự xử lý được'),
+                    ),
+                  ] else
+                    TextButton(
+                      onPressed: sending ? null : () => respond('SELF_HANDLE'),
+                      child: const Text('Tôi tự xử lý được'),
+                    ),
+                ],
+              ),
+            ),
+          )
+        : Card(
+            child: ListTile(
+              leading: const Icon(Icons.check_circle_outline, color: primary),
+              title: Text(resultText(i)),
+              subtitle: Text('Đóng lúc ${formatDateTime(i['closedAt'])}'),
+            ),
+          );
+  }
+
   @override
   Widget build(BuildContext context) {
     final i = inc;
     if (i == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Sự cố')),
-        body: Center(
-          child: error == null
-              ? const CircularProgressIndicator()
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(error!),
-                    TextButton(onPressed: load, child: const Text('Thử lại')),
-                  ],
-                ),
-        ),
+        body: Center(child: error == null ? const CircularProgressIndicator() : ErrorView(error!, onRetry: load)),
       );
     }
 
@@ -143,99 +183,67 @@ class _IncidentScreenState extends State<IncidentScreen> {
     final series = i['heartRateSeries'] as List;
     return Scaffold(
       appBar: AppBar(title: Text('Sự cố — ${i['elder']['fullName']}')),
-      body: RefreshIndicator(
-        onRefresh: load,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            // Thẻ phản hồi — chỉ khi sự cố còn mở (FR-46)
-            if (open)
-              Card(
-                color: const Color(0xFFFDECEA),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        i['familyResponse'] == 'NEED_HELP' ? 'Trung tâm đang hỗ trợ' : 'Bạn có tự xử lý được sự cố này không?',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                      ),
-                      const SizedBox(height: 12),
-                      if (i['familyResponse'] == null) ...[
-                        FilledButton(
-                          onPressed: sending ? null : () => respond('NEED_HELP'),
-                          child: const Text('Cần trung tâm hỗ trợ'),
-                        ),
-                        const SizedBox(height: 8),
-                        OutlinedButton(
-                          onPressed: sending ? null : () => respond('SELF_HANDLE'),
-                          child: const Text('Tôi tự xử lý được'),
-                        ),
-                      ] else
-                        TextButton(
-                          onPressed: sending ? null : () => respond('SELF_HANDLE'),
-                          child: const Text('Tôi tự xử lý được'),
-                        ),
-                    ],
+      body: Column(
+        children: [
+          Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: topCard(i, open)),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: load,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  const SizedBox(height: 8),
+
+                  Text(
+                    (i['sources'] as List).map((s) => sourceLabels[s] ?? s).join(', '),
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                ),
-              )
-            else
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.check_circle_outline, color: primary),
-                  title: Text(resultText(i)),
-                  subtitle: Text('Đóng lúc ${formatDateTime(i['closedAt'])}'),
-                ),
-              ),
-            const SizedBox(height: 8),
+                  Text(formatDateTime(i['createdAt']), style: const TextStyle(color: textMuted)),
+                  if (series.isNotEmpty) Text('Nhịp tim lúc phát hiện: ${series.last['bpm']} nhịp/phút'),
+                  const SizedBox(height: 8),
 
-            Text(
-              (i['sources'] as List).map((s) => sourceLabels[s] ?? s).join(', '),
-              style: Theme.of(context).textTheme.titleMedium,
+                  // Ảnh / clip từ camera
+                  for (final m in media)
+                    if (m['type'] == 'IMAGE')
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(m['url'])),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: () => launchUrl(Uri.parse(m['url']), mode: LaunchMode.externalApplication),
+                        icon: const Icon(Icons.play_circle_outline),
+                        label: const Text('Xem clip'),
+                      ),
+
+                  if (location != null)
+                    OutlinedButton.icon(
+                      onPressed: () => launchUrl(
+                        Uri.parse(
+                          'https://www.google.com/maps/search/?api=1&query=${location['lat']},${location['lng']}',
+                        ),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                      icon: const Icon(Icons.place_outlined),
+                      label: const Text('Xem vị trí trên bản đồ'),
+                    ),
+                  const SizedBox(height: 16),
+
+                  const Text('Diễn biến', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  for (final (at, text) in timeline(i))
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.circle, size: 10, color: primary),
+                      title: Text(text),
+                      subtitle: Text(formatDateTime(at)),
+                    ),
+                ],
+              ),
             ),
-            Text(formatDateTime(i['createdAt']), style: const TextStyle(color: textMuted)),
-            if (series.isNotEmpty) Text('Nhịp tim lúc phát hiện: ${series.last['bpm']} nhịp/phút'),
-            const SizedBox(height: 8),
-
-            // Ảnh / clip từ camera
-            for (final m in media)
-              if (m['type'] == 'IMAGE')
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(m['url'])),
-                )
-              else
-                OutlinedButton.icon(
-                  onPressed: () => launchUrl(Uri.parse(m['url']), mode: LaunchMode.externalApplication),
-                  icon: const Icon(Icons.play_circle_outline),
-                  label: const Text('Xem clip'),
-                ),
-
-            if (location != null)
-              OutlinedButton.icon(
-                onPressed: () => launchUrl(
-                  Uri.parse('https://www.google.com/maps/search/?api=1&query=${location['lat']},${location['lng']}'),
-                  mode: LaunchMode.externalApplication,
-                ),
-                icon: const Icon(Icons.place_outlined),
-                label: const Text('Xem vị trí trên bản đồ'),
-              ),
-            const SizedBox(height: 16),
-
-            const Text('Diễn biến', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            for (final (at, text) in timeline(i))
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.circle, size: 10, color: primary),
-                title: Text(text),
-                subtitle: Text(formatDateTime(at)),
-              ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

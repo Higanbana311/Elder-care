@@ -3,14 +3,16 @@
 //      · #57 external-call · #58 close. Tải lại khi có incident.updated của sự cố này.
 // Nút theo trạng thái (FSD SCR-C07): NEW → Xử lý, Đóng · IN_PROGRESS không có nhiệm vụ chạy → Điều NV hiện trường,
 // Gọi xe bên ngoài, Đóng · IN_PROGRESS có nhiệm vụ chạy → Hủy nhiệm vụ · CLOSED → chỉ xem.
-// shortcut: chưa có camera trực tiếp (FR-41), biểu đồ nhịp tim (FR-31) — thêm khi làm các nhóm đó.
-import { Alert, App, Button, Card, Col, Descriptions, Empty, Form, Image, Input, List, Modal, Radio, Row, Select, Space, Spin, Tag, Timeline, Typography } from 'antd'
+// Bằng chứng: ảnh / clip, vị trí, biểu đồ nhịp tim lúc phát hiện (heartRateSeries — nguồn nhịp tim); camera trực tiếp (FR-41).
+import { Alert, App, Button, Card, Col, Collapse, Descriptions, Empty, Form, Image, Input, Modal, Radio, Row, Select, Space, Spin, Tag, Timeline, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { callApi } from '../../api.js'
 import { FAMILY_LABELS, MISSION_LABELS, RESULT_LABELS, SOURCE_LABELS, STATUS_LABELS, UNIT_LABELS, formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
+import ErrorBlock from '../../ErrorBlock.jsx'
 import CameraLive from './CameraLive.jsx'
+import HeartRateChart from './HeartRateChart.jsx'
 
 const MEDICAL_LABELS = { CHRONIC: 'Bệnh nền', HISTORY: 'Tiền sử bệnh', ALLERGY: 'Dị ứng', MEDICATION: 'Thuốc đang dùng', OTHER: 'Khác' }
 const ACTION_LABELS = {
@@ -45,7 +47,8 @@ export default function C07IncidentPage() {
   const load = useCallback(() => {
     callApi('GET', `/incidents/${id}`)
       .then(setInc)
-      .catch((e) => setError(e.message))
+      .then(() => setError(null))
+      .catch(setError)
   }, [id])
 
   useEffect(load, [load])
@@ -89,7 +92,7 @@ export default function C07IncidentPage() {
     return act(`/incidents/${id}/${dialog === 'external' ? 'external-call' : 'close'}`, values)
   }
 
-  if (error) return <Alert type="error" message={error} />
+  if (error && !inc) return <ErrorBlock error={error} onRetry={load} />
   if (!inc) return <Spin />
 
   const open = inc.status !== 'CLOSED'
@@ -122,20 +125,35 @@ export default function C07IncidentPage() {
               <Descriptions.Item label="Tuổi">{inc.elder.age}</Descriptions.Item>
               <Descriptions.Item label="Địa chỉ">{inc.elder.address}</Descriptions.Item>
               <Descriptions.Item label="SĐT">{inc.elder.phone ? <a href={`tel:${inc.elder.phone}`}>{inc.elder.phone}</a> : '—'}</Descriptions.Item>
+              <Descriptions.Item label="Người thân">
+                {inc.family.fullName}
+                {inc.family.phone && (
+                  <>
+                    {' · '}
+                    <a href={`tel:${inc.family.phone}`} style={{ fontSize: 18, fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                      {inc.family.phone}
+                    </a>
+                  </>
+                )}
+              </Descriptions.Item>
             </Descriptions>
           </Card>
           <Card title="Hồ sơ y tế">
             {inc.medicalRecords.length === 0 ? (
               <Empty description="Chưa có hồ sơ y tế" image={Empty.PRESENTED_IMAGE_SIMPLE} />
             ) : (
-              <List
+              // Thu gọn theo loại (FSD SCR-C07); dị ứng + bệnh nền mở sẵn vì cần nhất khi xử lý
+              <Collapse
                 size="small"
-                dataSource={inc.medicalRecords}
-                renderItem={(r) => (
-                  <List.Item>
-                    <Typography.Text strong>{MEDICAL_LABELS[r.type]}:</Typography.Text>&nbsp;{r.medicalHistory}
-                  </List.Item>
-                )}
+                defaultActiveKey={['ALLERGY', 'CHRONIC']}
+                items={Object.keys(MEDICAL_LABELS)
+                  .map((type) => [type, inc.medicalRecords.filter((r) => r.type === type)])
+                  .filter(([, list]) => list.length > 0)
+                  .map(([type, list]) => ({
+                    key: type,
+                    label: `${MEDICAL_LABELS[type]} (${list.length})`,
+                    children: list.map((r) => <p key={r.id}>{r.medicalHistory}</p>),
+                  }))}
               />
             )}
           </Card>
@@ -150,7 +168,7 @@ export default function C07IncidentPage() {
             <p>
               {inc.sources.map((s) => SOURCE_LABELS[s]).join(', ')} · {formatTime(inc.createdAt)}
             </p>
-            {inc.media.length === 0 && !inc.location && <Typography.Text type="secondary">Không có ảnh / vị trí</Typography.Text>}
+            {inc.media.length === 0 && !inc.location && !inc.heartRateSeries?.length && <Typography.Text type="secondary">Không có ảnh / vị trí</Typography.Text>}
             {[...images, ...videos].map((m) =>
               m.status !== 'READY' ? (
                 <p key={m.id}>
@@ -170,6 +188,19 @@ export default function C07IncidentPage() {
                 </a>{' '}
                 (±{inc.location.accuracyM} m)
               </p>
+            )}
+            {inc.heartRateSeries?.length > 0 && (
+              <>
+                <p style={{ marginBottom: 4 }}>
+                  Nhịp tim lúc phát hiện: {Math.min(...inc.heartRateSeries.map((r) => r.bpm))}–
+                  {Math.max(...inc.heartRateSeries.map((r) => r.bpm))} lần/phút
+                </p>
+                <HeartRateChart
+                  points={inc.heartRateSeries.map((r) => ({ time: r.time, avg: r.bpm, min: r.bpm, max: r.bpm }))}
+                  low={inc.heartRateLimits.low}
+                  high={inc.heartRateLimits.high}
+                />
+              </>
             )}
           </Card>
         </Col>
@@ -202,7 +233,7 @@ export default function C07IncidentPage() {
               {inc.result && <Descriptions.Item label="Kết quả">{RESULT_LABELS[inc.result]}</Descriptions.Item>}
               {inc.externalCall && (
                 <Descriptions.Item label="Xe bên ngoài">
-                  {UNIT_LABELS[inc.externalCall.unit]} {inc.externalCall.vehicleInfo ?? ''}
+                  {inc.externalCall.unitName ?? UNIT_LABELS[inc.externalCall.unit]} {inc.externalCall.vehicleInfo ?? ''}
                 </Descriptions.Item>
               )}
             </Descriptions>
@@ -291,6 +322,16 @@ export default function C07IncidentPage() {
               <Form.Item name="unit" label="Đơn vị" rules={[{ required: true, message: 'Vui lòng chọn đơn vị' }]}>
                 <Select options={Object.entries(UNIT_LABELS).map(([value, label]) => ({ value, label }))} />
               </Form.Item>
+              {/* "Khác" → ô ghi tên đơn vị (FSD SCR-C07) */}
+              <Form.Item noStyle dependencies={['unit']}>
+                {({ getFieldValue }) =>
+                  getFieldValue('unit') === 'OTHER' && (
+                    <Form.Item name="unitName" label="Tên đơn vị" rules={[{ required: true, whitespace: true, message: 'Nhập tên đơn vị' }]}>
+                      <Input maxLength={100} />
+                    </Form.Item>
+                  )
+                }
+              </Form.Item>
               <Form.Item name="vehicleInfo" label="Thông tin xe / biển số">
                 <Input maxLength={100} />
               </Form.Item>
@@ -298,7 +339,7 @@ export default function C07IncidentPage() {
           )}
           {(dialog === 'close' || dialog === 'external') && (
             <Form.Item name="note" label="Ghi chú">
-              <Input.TextArea rows={3} maxLength={1000} placeholder={dialog === 'external' ? 'Đơn vị "Khác": ghi tên đơn vị ở đây' : 'Lý do đóng (không bắt buộc)'} />
+              <Input.TextArea rows={3} maxLength={1000} placeholder={dialog === 'external' ? 'Ghi chú nội bộ (không bắt buộc)' : 'Lý do đóng (không bắt buộc)'} />
             </Form.Item>
           )}
         </Form>

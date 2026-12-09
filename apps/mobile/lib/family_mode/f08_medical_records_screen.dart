@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
+import '../shared/secure_screen.dart';
 import '../shared/theme.dart';
 import 'f09_medical_record_form_screen.dart';
 
@@ -24,7 +25,7 @@ class MedicalRecordsScreen extends StatefulWidget {
   State<MedicalRecordsScreen> createState() => _MedicalRecordsScreenState();
 }
 
-class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> {
+class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> with SecureScreen {
   List<dynamic>? records; // đã xếp ngày ghi nhận mới trước (backend)
   String? error;
 

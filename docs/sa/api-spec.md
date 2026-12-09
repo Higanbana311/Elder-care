@@ -56,18 +56,18 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 |-----------|--------|
 | *Me* | `id, phone, role, status, mustChangePassword, fullName, dob, availability?` |
 | *Plan* | `{ tier: "BASIC"\|"ADVANCED", endDate, daysLeft }` \| `null` (LLD §3) |
-| *ElderSummary* | `id, fullName, age, gender, plan: Plan, devicePaired: bool, openIncident: {id, status, source, createdAt}\|null, assigned: bool` |
+| *ElderSummary* | `id, fullName, age, gender, plan: Plan, devicePaired: bool, openIncident: {id, status, source, createdAt, mission: {responderName, status}\|null}\|null, assigned: bool` (`mission`: nhiệm vụ mới nhất — dòng nhiệm vụ trên thẻ sự cố F06) |
 | *Elder* | *ElderSummary* + `dob, address, phone, note, device: {pairedAt, lastSeenAt, state: "ONLINE"\|"OFFLINE"}\|null, wearable: Wearable\|null, cameras: [{id, name, state}]` |
 | *MedicalRecord* | `id, elderId, type, medicalHistory, recordDate, file: {url, format, bytes, originalName}\|null, createdAt` (`url` ký CFG-15) |
 | *Camera* | `id, elderId, name, roomLocation, enabled, state: "ONLINE"\|"OFFLINE"\|"DISABLED", lastSeenAt` (không có `rtspUrl`) |
 | *Wearable* | `id, code, model, status, battery, worn, lastSeenAt, state: "ONLINE"\|"OFFLINE"\|"NEVER"` |
 | *Package* | `id, name, tier, durationDays, price, description, active` |
 | *Subscription* | `id, elderId, packageId, packageName, tier, durationDays, amount, status, startDate, endDate, createdAt, payment: {provider, status}` (`payment.status` như *Payment*, gồm `EXPIRED`) |
-| *Payment* | `id, subscriptionId, provider, orderId, amount, status: "PENDING"\|"PAID"\|"FAILED"\|"EXPIRED", paidAt` |
-| *IncidentSummary* | `id, elderId, elderName, source, sources: [source], status, result, familyResponse, handledBy: {id, fullName}\|null, familyRespondedAt, createdAt, startedAt, closedAt` |
-| *Incident* | *IncidentSummary* + `elder: {id, fullName, age, address, phone}`, `location`, `heartRateSeries`, `externalCall`, `media: [{id, type, status, url\|null}]`, `missions: [Mission]`, `timeline: [{at, actor: {fullName}\|null, action, detail}]`, `note`, `medicalRecords: [MedicalRecord]` (chỉ `MON`) — người thân **không** nhận `note`, `timeline`, `medicalRecords` |
+| *Payment* | `id, subscriptionId, provider, orderId, amount, status: "PENDING"\|"PAID"\|"FAILED"\|"EXPIRED", paidAt` (+ `planEndDate` ở #34 khi `PAID` — F17 "hiệu lực đến") |
+| *IncidentSummary* | `id, elderId, elderName, source, sources: [source], status, result, familyResponse, handledBy: {id, fullName}\|null, familyRespondedAt, createdAt, startedAt, closedAt, mission: {responderName, status}\|null` (nhiệm vụ mới nhất — cột "Nhiệm vụ" C06) |
+| *Incident* | *IncidentSummary* + `elder: {id, fullName, age, address, phone}`, `location`, `heartRateSeries`, `heartRateLimits: {low, high}` (CFG-02), `externalCall`, `media: [{id, type, status, url\|null}]`, `missions: [Mission]`, `timeline: [{at, actor: {fullName}\|null, action, detail}]`, `note`, `family: {fullName, phone}` + `medicalRecords: [MedicalRecord]` (chỉ `MON` — C07 gọi người thân) — người thân **không** nhận `note`, `timeline`, `medicalRecords`; với người thân `missions[]` chỉ có `id, status, responder: {id, fullName}`, các mốc giờ, `cancelledBy` và `externalCall` chỉ có `unit, unitName, vehicleInfo` (FR-45: không lộ ghi chú nội bộ, người điều phối, SĐT nhân viên) |
 | *Mission* | `id, incidentId, status, responder: {id, fullName, phone}, assignedBy: {fullName, phone}, assignedAt, handlingAt, completedAt, cancelledAt, cancelledBy, cancelReason, note` |
-| *MissionDetail* | *Mission* + `elder: {fullName, age, address, phone}`, `location`, `incidentSource`, `medicalNotes: [{type, medicalHistory}]` (chỉ `ALLERGY`, `CHRONIC`) |
+| *MissionDetail* | *Mission* + `elder: {fullName, age, gender, address, phone}`, `location`, `incidentSource`, `medicalNotes: [{type, medicalHistory}]` (chỉ `ALLERGY`, `CHRONIC`) |
 | *Notification* | `id, type, refId, title, content, readAt, createdAt` |
 | *AdminUser* | `id, phone, role, status, lockReason, fullName, dob, createdAt, assignedCount? (MON), availability? (RES), elders?: [{id, fullName, plan}] (FAMILY, chỉ ở #65)` |
 
@@ -207,7 +207,7 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 - **#2 `POST /auth/login`** `{ phone, password, channel: "APP"|"CMS" }` →
   - thường: `{ token, me: Me }`;
   - `ADMIN` (CMS): `{ totpRequired: true, totpSetup: bool, tempToken }`.
-  Lỗi: `AUTH_INVALID` · `AUTH_TEMP_LOCKED` (`details: {retryAfterMinutes}`) · `AUTH_LOCKED` · `FORBIDDEN` (sai kênh; message
+  Lỗi: `AUTH_INVALID` · `AUTH_TEMP_LOCKED` (`details: {retryAfterMinutes}`) · `AUTH_LOCKED` · `RATE_LIMITED` (10 / IP / phút, cả #4) · `FORBIDDEN` (sai kênh; message
   "Tài khoản này dùng trên Web CMS" / "… trên ứng dụng di động").
 - **#3 `POST /auth/totp/setup`** header `Authorization: Bearer <tempToken>` → `{ otpauthUrl, qrDataUrl, secret }`. Chỉ khi
   `totpSetup = true`; ngược lại `FORBIDDEN`.
@@ -299,7 +299,7 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 - **#54 `GET /responders/available`** → `[{ id, fullName, phone }]`.
 - **#55 `POST /incidents/:id/missions`** `{ responderId }` → `201 Mission`. Lỗi: `RESPONDER_NOT_AVAILABLE` · `INCIDENT_HAS_ACTIVE_MISSION` · `INCIDENT_CLOSED`.
 - **#56 `POST /missions/:id/cancel`** `{ reason (1–500) }` → *Mission*. Lỗi: `MISSION_INVALID_TRANSITION` (đã xong / đã hủy).
-- **#57 `POST /incidents/:id/external-call`** `{ unit: "AMBULANCE_115"|"HOSPITAL"|"OTHER", vehicleInfo? (≤ 100), note? }` →
+- **#57 `POST /incidents/:id/external-call`** `{ unit: "AMBULANCE_115"|"HOSPITAL"|"OTHER", unitName (bắt buộc khi OTHER, ≤ 100), vehicleInfo? (≤ 100), note? }` →
   *Incident* (`CLOSED`, `EXTERNAL`). Lỗi: `INCIDENT_HAS_ACTIVE_MISSION` · `INCIDENT_CLOSED`.
 - **#58 `POST /incidents/:id/close`** `{ note? }` → *Incident* (`CLOSED`, `NO_ACTION`). Lỗi: như #57.
 
@@ -320,8 +320,8 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 - **#71 `PUT /admin/wearables/:id`** `{ action: "MARK_BROKEN"|"RECALL"|"RESTOCK" }` → *Wearable* (`RECALL` gỡ khỏi NCT → `IN_STOCK`;
   `RESTOCK`: `BROKEN` → `IN_STOCK`).
 - **#72 `GET /admin/cameras?q=&state=`** [P] → `[{ id, name, roomLocation, state, lastSeenAt, elder: {id, fullName} }]` — không có luồng xem.
-- **#73 `GET /admin/elders?assigned=false|true&monitorId=`** [P] → `[{ id, fullName, age, plan, assignedTo: {id, fullName, status}|null, needsReassign: bool }]`
-  (`assigned=false` = LLD §3 "Người cần phân công lại").
+- **#73 `GET /admin/elders?assigned=false|true&monitorId=`** [P] → `[{ id, fullName, age, plan, assignedTo: {id, fullName, status}|null, needsReassign: bool, hasOpenIncident: bool, activatedAt: date\|null }]`
+  (`assigned=false` = LLD §3 "Người cần phân công lại"; `hasOpenIncident` để C13 hỏi xác nhận trước khi chuyển sự cố đang mở).
 - **#74 `PUT /admin/elders/assign`** `{ elderIds: [id] (1–100), monitorId }` → `{ updated: n }`. Lỗi: `VALIDATION_ERROR`
   (người nhận không phải `MONITOR` `ACTIVE`).
 - **#75 `GET /admin/stats?from=&to=`** (mặc định 30 ngày) → `{ families, elders, activePlans: {BASIC, ADVANCED}, revenue: {total,
@@ -353,6 +353,8 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 CMS không gửi sự kiện lên server. Mất kết nối → tự nối lại; C06 tải lại mỗi 30 s (dự phòng).
 
 ## 5. Push FCM
+
+Kênh Android (`android.notification.channelId`, kênh tạo trong app `MainActivity.kt`): `INCIDENT_NEW` → `urgent` (ưu tiên cao) · `MISSION_ASSIGNED` → `mission` (ưu tiên cao, âm riêng) · còn lại → `general`.
 
 Một hàm gửi (`utils/push.js`, D-50). Mọi tin:
 

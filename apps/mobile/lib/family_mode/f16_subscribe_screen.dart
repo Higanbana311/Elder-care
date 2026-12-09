@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../shared/api_client.dart';
+import '../shared/terms.dart';
 import '../shared/theme.dart';
 import 'f15_packages_screen.dart';
 import 'f17_payment_result_screen.dart';
@@ -109,6 +110,10 @@ class _SubscribeScreenState extends State<SubscribeScreen> {
             onChanged: (v) => setState(() => acceptTerms = v!),
             controlAffinity: ListTileControlAffinity.leading,
             title: const Text('Đồng ý Điều khoản dịch vụ'),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(onPressed: () => showTerms(context), child: const Text('Xem điều khoản')),
           ),
           CheckboxListTile(
             value: acceptCamera,

@@ -7,6 +7,7 @@ import { callApi } from '../../api.js'
 import { formatTime } from '../../labels.js'
 
 const WEARABLE_STATUS = { IN_STOCK: ['Trong kho', 'blue'], ASSIGNED: ['Đang dùng', 'green'], BROKEN: ['Hỏng', 'red'] }
+const BAND_STATE = { ONLINE: ['Đang kết nối', 'green'], OFFLINE: ['Mất kết nối', 'red'], NEVER: ['Chưa kết nối', 'default'] }
 const CAMERA_STATE = { ONLINE: ['Hoạt động', 'green'], OFFLINE: ['Mất kết nối', 'red'], DISABLED: ['Tắt giám sát', 'default'] }
 const tag = (map) => (v) => <Tag color={map[v][1]}>{map[v][0]}</Tag>
 const options = (map) => Object.entries(map).map(([value, [label]]) => ({ value, label }))
@@ -81,6 +82,18 @@ function WearablesTab() {
     { title: 'Model', dataIndex: 'model' },
     { title: 'Trạng thái', dataIndex: 'status', render: tag(WEARABLE_STATUS) },
     { title: 'Người cao tuổi', dataIndex: 'elder', render: (e) => e?.fullName ?? '—' },
+    {
+      title: 'Kết nối', // FR-33: trạng thái vòng + đang đeo
+      render: (_, w) =>
+        w.status !== 'ASSIGNED' ? (
+          '—'
+        ) : (
+          <>
+            {tag(BAND_STATE)(w.state)}
+            {w.state === 'ONLINE' && w.worn !== null && (w.worn ? 'Đang đeo' : 'Chưa đeo')}
+          </>
+        ),
+    },
     { title: 'Pin', dataIndex: 'battery', render: (b) => (b === null ? '—' : `${b}%`) },
     { title: 'Lần cuối có dữ liệu', dataIndex: 'lastSeenAt', render: (t) => (t ? formatTime(t) : 'Chưa có') },
     {

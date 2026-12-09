@@ -40,7 +40,7 @@ class _PairScreenState extends State<PairScreen> {
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const PermissionsScreen()), (r) => false);
     } on ApiError catch (e) {
-      lastCode = code;
+      if (e.code != 'NETWORK') lastCode = code; // mất mạng: có mạng lại thì quét lại được chính mã này
       if (mounted) setState(() => error = e.message);
       tts.setLanguage('vi-VN');
       tts.speak(e.message);
@@ -49,7 +49,9 @@ class _PairScreenState extends State<PairScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Theme(data: elderTheme, child: Builder(builder: buildScreen));
+
+  Widget buildScreen(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -88,13 +90,13 @@ class _PairScreenState extends State<PairScreen> {
                 Text(
                   error!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 22, color: danger),
+                  style: const TextStyle(fontSize: 24, color: emergency),
                 )
               else
                 const Text(
                   'Người thân mở ứng dụng ElderCare → Người cao tuổi → Gắn máy',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 18),
+                  style: TextStyle(fontSize: 24),
                 ),
               const SizedBox(height: 16),
               TextButton(

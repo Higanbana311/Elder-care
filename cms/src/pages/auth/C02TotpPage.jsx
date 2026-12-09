@@ -15,6 +15,7 @@ export default function C02TotpPage() {
   const [code, setCode] = useState('')
   const [errorText, setErrorText] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [limited, setLimited] = useState(false)
 
   // Lần đầu: lấy mã QR để quét bằng Google Authenticator / Microsoft Authenticator
   useEffect(() => {
@@ -38,6 +39,10 @@ export default function C02TotpPage() {
     } catch (e) {
       setErrorText(e.message)
       setCode('')
+      if (e.code === 'RATE_LIMITED') {
+        setLimited(true) // khóa ô nhập 30 giây (FSD §2.2)
+        setTimeout(() => setLimited(false), 30000)
+      }
     }
     setLoading(false)
   }
@@ -72,7 +77,7 @@ export default function C02TotpPage() {
         <Input.OTP
           length={6}
           value={code}
-          disabled={loading}
+          disabled={loading || limited}
           onChange={(value) => {
             setCode(value)
             if (value.length === 6) verify(value) // đủ 6 số thì tự gửi

@@ -7,7 +7,18 @@ export const UNIT_LABELS = { AMBULANCE_115: 'Cấp cứu 115', HOSPITAL: 'Bệnh
 export const MISSION_LABELS = { ASSIGNED: 'Đã giao', HANDLING: 'Đang xử lý', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy' }
 export const TIER_LABELS = { BASIC: 'Basic', ADVANCED: 'Advanced' }
 
-// "08/12 10:05"
+const two = (n) => String(n).padStart(2, '0')
+
+// "08/12/2026 10:05" — giờ trên máy (FSD §2.3: dd/MM/yyyy HH:mm)
 export function formatTime(iso) {
-  return iso ? new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'
+  if (!iso) return '—'
+  const d = new Date(iso)
+  return `${formatDate(iso)} ${two(d.getHours())}:${two(d.getMinutes())}`
+}
+
+// "08/12/2026"
+export function formatDate(iso) {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()}`
 }

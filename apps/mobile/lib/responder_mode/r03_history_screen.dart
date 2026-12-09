@@ -37,11 +37,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  // "35 phút" từ lúc giao tới lúc hoàn tất
-  String duration(Map m) {
-    if (m['completedAt'] == null) return '';
-    final minutes = DateTime.parse(m['completedAt']).difference(DateTime.parse(m['assignedAt'])).inMinutes;
-    return ' · $minutes phút';
+  // FR-53: mốc giao / bắt đầu / hoàn tất + "35 phút" từ lúc giao tới lúc hoàn tất
+  String times(Map m) {
+    String hm(String iso) => formatDateTime(iso).substring(11); // "HH:mm"
+    var text = 'Giao ${formatDateTime(m['assignedAt'])}';
+    if (m['handlingAt'] != null) text += ' · bắt đầu ${hm(m['handlingAt'])}';
+    if (m['completedAt'] != null) {
+      final minutes = DateTime.parse(m['completedAt']).difference(DateTime.parse(m['assignedAt'])).inMinutes;
+      text += ' · xong ${hm(m['completedAt'])} ($minutes phút)';
+    }
+    return text;
   }
 
   @override
@@ -81,7 +86,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               title: Text(m['elder']['fullName']),
                               subtitle: Text(
                                 '${m['elder']['address']}\n'
-                                '${formatDateTime(m['assignedAt'])}${duration(m)}'
+                                '${times(m)}'
                                 '${m['cancelReason'] != null ? '\nLý do hủy: ${m['cancelReason']}' : ''}',
                               ),
                               isThreeLine: true,

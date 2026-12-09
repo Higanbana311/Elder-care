@@ -20,7 +20,7 @@ const incidentSchema = new mongoose.Schema(
     handledBy: { type: ObjectId, ref: 'User' }, // NV theo dõi xử lý (QT-06); trống = chưa phân công
     location: { type: { _id: false, lat: Number, lng: Number, accuracyM: Number, at: Date }, default: null }, // SOS / ngã vòng tay
     heartRateSeries: { type: [{ _id: false, bpm: Number, time: Date }], default: [] },
-    externalCall: { type: { _id: false, unit: { type: String, enum: EXTERNAL_UNITS }, vehicleInfo: String, note: String }, default: null },
+    externalCall: { type: { _id: false, unit: { type: String, enum: EXTERNAL_UNITS }, unitName: String, vehicleInfo: String, note: String }, default: null },
     note: { type: String }, // ghi chú nội bộ, người thân không thấy
     // Lịch sử thao tác: CREATED, MERGED, STARTED, REASSIGNED, EXTERNAL_CALL, CLOSED…
     timeline: {

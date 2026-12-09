@@ -145,6 +145,7 @@ test('FR-22: IPN hợp lệ gửi 2 lần → chỉ kích hoạt 1 lần; NCT c�
   expect((await vnpayIpn(order1.orderId, 99000)).body.RspCode).toBe('02');
   const pay = await api('GET', '/api/v1/payments/' + order1.paymentId, { token: family });
   expect(pay.body.data.status).toBe('PAID');
+  expect(new Date(pay.body.data.planEndDate) - Date.now()).toBeGreaterThan(29 * 86400e3); // F17 "hiệu lực đến"
   const elder = await api('GET', '/api/v1/elders/' + elderId, { token: family });
   expect(elder.body.data.plan).toMatchObject({ tier: 'BASIC', daysLeft: 30 });
   expect(await Subscription.countDocuments({ status: 'ACTIVE' })).toBe(1);

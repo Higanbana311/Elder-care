@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../shared/api_client.dart';
+import '../shared/secure_screen.dart';
 import '../shared/theme.dart';
 import 'f08_medical_records_screen.dart';
 
@@ -23,7 +24,7 @@ class MedicalRecordFormScreen extends StatefulWidget {
   State<MedicalRecordFormScreen> createState() => _MedicalRecordFormScreenState();
 }
 
-class _MedicalRecordFormScreenState extends State<MedicalRecordFormScreen> {
+class _MedicalRecordFormScreenState extends State<MedicalRecordFormScreen> with SecureScreen {
   late final contentController = TextEditingController(text: widget.record?['medicalHistory']);
   late String? type = widget.record?['type'];
   late String? recordDate = widget.record?['recordDate']; // "YYYY-MM-DD"; trống = hôm nay (backend)

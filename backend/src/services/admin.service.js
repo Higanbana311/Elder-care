@@ -252,8 +252,17 @@ async function listElders(user, query = {}) {
     Elder.countDocuments(filter),
   ]);
   const monitorIds = elders.filter((e) => e.assignedTo).map((e) => e.assignedTo);
-  const [monitors, names] = await Promise.all([User.find({ _id: { $in: monitorIds } }), namesOf(monitorIds)]);
+  const elderIds = elders.map((e) => e._id);
+  const now = new Date();
+  const [monitors, names, openIds, currentSubs] = await Promise.all([
+    User.find({ _id: { $in: monitorIds } }),
+    namesOf(monitorIds),
+    Incident.find({ elderId: { $in: elderIds }, status: { $in: ['NEW', 'IN_PROGRESS'] } }).distinct('elderId'),
+    Subscription.find({ elderId: { $in: elderIds }, status: 'ACTIVE', startDate: { $lte: now }, endDate: { $gt: now } }),
+  ]);
+  const activatedAt = new Map(currentSubs.map((s) => [s.elderId.toString(), s.startDate])); // C13 cột "Ngày kích hoạt"
   const statusOf = new Map(monitors.map((m) => [m.id, m.status]));
+  const withOpenIncident = new Set(openIds.map(String)); // C13 hỏi xác nhận trước khi chuyển sự cố đang mở
 
   const items = await Promise.all(
     elders.map(async (e) => {
@@ -267,6 +276,8 @@ async function listElders(user, query = {}) {
         plan,
         assignedTo,
         needsReassign: !!plan && (!assignedTo || assignedTo.status === 'LOCKED'),
+        hasOpenIncident: withOpenIncident.has(e.id),
+        activatedAt: activatedAt.get(e.id) || null,
       };
     }),
   );

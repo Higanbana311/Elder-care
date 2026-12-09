@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
+import '../shared/push.dart';
 import '../shared/f03_account_screen.dart';
 import '../shared/f20_notifications_screen.dart';
 import '../shared/theme.dart';
@@ -50,7 +51,7 @@ class ElderListTab extends StatefulWidget {
   State<ElderListTab> createState() => _ElderListTabState();
 }
 
-class _ElderListTabState extends State<ElderListTab> {
+class _ElderListTabState extends State<ElderListTab> with RefreshOnPush {
   List<dynamic>? elders; // null = đang tải
   String? error;
 
@@ -60,6 +61,7 @@ class _ElderListTabState extends State<ElderListTab> {
     load();
   }
 
+  @override
   Future<void> load() async {
     try {
       final data = await callApi('GET', '/elders');

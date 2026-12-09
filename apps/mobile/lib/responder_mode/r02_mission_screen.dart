@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../shared/api_client.dart';
+import '../shared/error_view.dart';
 import '../shared/push.dart';
 import '../shared/theme.dart';
 import 'r01_responder_home.dart';
@@ -24,7 +25,7 @@ class MissionScreen extends StatefulWidget {
 
 class _MissionScreenState extends State<MissionScreen> {
   Map<String, dynamic>? mission;
-  String? error;
+  ApiError? error;
   bool busy = false;
   bool cancelShown = false;
   Timer? timer;
@@ -55,7 +56,7 @@ class _MissionScreenState extends State<MissionScreen> {
       });
       if (data['status'] == 'CANCELLED') showCancelled(data['cancelReason']);
     } on ApiError catch (e) {
-      if (mounted) setState(() => error = e.message);
+      if (mounted) setState(() => error = e);
     }
   }
 
@@ -153,13 +154,7 @@ class _MissionScreenState extends State<MissionScreen> {
         body: Center(
           child: error == null
               ? const CircularProgressIndicator()
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(error!),
-                    TextButton(onPressed: load, child: const Text('Thử lại')),
-                  ],
-                ),
+              : ErrorView(error!, onRetry: load),
         ),
       );
     }
@@ -173,7 +168,10 @@ class _MissionScreenState extends State<MissionScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           // 1. NCT, nguồn sự cố, thời điểm giao
-          Text('${elder['fullName']} · ${elder['age']} tuổi', style: Theme.of(context).textTheme.headlineSmall),
+          Text(
+            '${elder['fullName']} · ${elder['age']} tuổi${elder['gender'] != null ? ' · ${genderLabels[elder['gender']]}' : ''}',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
           const SizedBox(height: 4),
           Text('${sourceLabels[m['incidentSource']] ?? m['incidentSource']} · giao lúc ${formatDateTime(m['assignedAt'])}'),
           const SizedBox(height: 16),

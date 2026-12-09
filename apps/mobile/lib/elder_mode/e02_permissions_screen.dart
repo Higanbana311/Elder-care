@@ -77,7 +77,12 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Theme(
+    data: elderTheme,
+    child: Builder(builder: buildScreen),
+  );
+
+  Widget buildScreen(BuildContext context) {
     final g = granted;
     final canFinish = g != null && [for (var i = 0; i < _items.length; i++) !_items[i].$4 || g[i]].every((ok) => ok);
     return Scaffold(
@@ -93,43 +98,62 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 24),
-              if (g != null)
-                for (var i = 0; i < _items.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+              // Danh sách cuộn được: chữ 24sp + nút 96dp không vừa màn nhỏ; nút Xong luôn ở dưới
+              Expanded(
+                child: ListView(
+                  children: [
+                    if (g != null)
+                      for (var i = 0; i < _items.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 20),
+                          child: Row(
                             children: [
-                              Text(_items[i].$1, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
-                              Text(_items[i].$2, style: const TextStyle(fontSize: 18, color: textMuted)),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _items[i].$1,
+                                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                                    ),
+                                    Text(_items[i].$2, style: const TextStyle(fontSize: 24, color: textElder)),
+                                  ],
+                                ),
+                              ),
+                              if (g[i])
+                                const Icon(
+                                  Icons.check_circle,
+                                  color: primaryStrong,
+                                  size: 48,
+                                  semanticLabel: 'Đã cho phép',
+                                )
+                              else
+                                FilledButton(
+                                  onPressed: () => allow(i),
+                                  // theme đặt rộng tối thiểu = vô hạn → trong Row phải ghi đè, không thì cả danh sách không vẽ được
+                                  style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
+                                  child: Text(
+                                    askedOnce.contains(i) ? 'Mở cài đặt' : 'Cho phép',
+                                    style: const TextStyle(fontSize: 24),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
-                        if (g[i])
-                          const Icon(Icons.check_circle, color: primary, size: 48, semanticLabel: 'Đã cho phép')
-                        else
-                          FilledButton(
-                            onPressed: () => allow(i),
-                            // theme đặt rộng tối thiểu = vô hạn → trong Row phải ghi đè, không thì cả danh sách không vẽ được
-                            style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
-                            child: Text(askedOnce.contains(i) ? 'Mở cài đặt' : 'Cho phép', style: const TextStyle(fontSize: 20)),
-                          ),
-                      ],
-                    ),
-                  ),
-              const Spacer(),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
-                height: 64,
+                height: 96, // SRS: nút chính chế độ NCT ≥ 96dp
                 child: FilledButton(
                   onPressed: canFinish
-                      ? () => Navigator.of(context)
-                            .pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const ElderHome()), (r) => false)
+                      ? () =>
+                            Navigator.of(context)
+                                .pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const ElderHome()), (r) => false)
                       : null,
-                  child: const Text('Xong', style: TextStyle(fontSize: 24)),
+                  child: const Text('Xong', style: TextStyle(fontSize: 28)),
                 ),
               ),
             ],
