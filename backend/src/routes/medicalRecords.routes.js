@@ -10,7 +10,7 @@ router.put(
   '/:id',
   uploadOne('file'),
   // #swagger.tags = ['Medical records']
-  /* #swagger.requestBody = { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['type', 'medicalHistory'], properties: { type: { type: 'string', enum: ['CHRONIC', 'HISTORY', 'ALLERGY', 'MEDICATION', 'OTHER'], example: 'ALLERGY' }, medicalHistory: { type: 'string', example: 'Dị ứng penicillin' }, recordDate: { type: 'string', example: '2026-12-01' }, removeFile: { type: 'string', example: 'false' }, file: { type: 'string', format: 'binary' } } } } } } */
+  /* #swagger.requestBody = { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['type', 'medicalHistory'], properties: { type: { type: 'string', enum: ['CHRONIC', 'HISTORY', 'ALLERGY', 'MEDICATION', 'CHECKUP', 'OTHER'], example: 'ALLERGY' }, medicalHistory: { type: 'string', example: 'Dị ứng penicillin' }, recordDate: { type: 'string', example: '2026-12-01' }, removeFile: { type: 'string', example: 'false' }, file: { type: 'string', format: 'binary' } } } } } } */
   controller.update,
 );
 

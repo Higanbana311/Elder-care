@@ -13,6 +13,7 @@ const medicalTypeLabels = {
   'HISTORY': 'Tiền sử bệnh',
   'ALLERGY': 'Dị ứng',
   'MEDICATION': 'Thuốc đang dùng',
+  'CHECKUP': 'Kết quả khám sức khỏe',
   'OTHER': 'Khác',
 };
 

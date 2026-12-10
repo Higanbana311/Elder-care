@@ -90,6 +90,32 @@ void showToast(BuildContext context, String message, {bool success = false}) {
 
 const genderLabels = {'MALE': 'Nam', 'FEMALE': 'Nữ', 'OTHER': 'Khác'};
 
+const bloodTypes = ['A', 'B', 'AB', 'O'];
+
+/// Danh sách bệnh tick sẵn của NCT (theo Giấy khám sức khỏe Mẫu số 03) — trùng CONDITIONS ở backend
+const conditionLabels = {
+  'HYPERTENSION': 'Tăng huyết áp',
+  'HEART': 'Bệnh tim mạch',
+  'PACEMAKER': 'Máy tạo nhịp, stent, mổ tim',
+  'DIABETES': 'Đái tháo đường',
+  'STROKE': 'Tai biến, liệt',
+  'FAINTING': 'Ngất, chóng mặt, mất ý thức',
+  'LUNG': 'Hen, bệnh phổi, khó thở',
+  'KIDNEY': 'Bệnh thận, lọc máu',
+  'NEURO_MENTAL': 'Thần kinh, tâm thần, sa sút trí tuệ',
+  'SPINE': 'Bệnh cột sống',
+  'SENSORY': 'Giảm thị lực, thính lực, thăng bằng',
+};
+
+/// "Nhóm máu O · Tăng huyết áp, Đái tháo đường"; chưa khai gì → ''
+String healthLine(Map elder) {
+  final List conditions = elder['conditions'] ?? [];
+  return [
+    if (elder['bloodType'] != null) 'Nhóm máu ${elder['bloodType']}',
+    if (conditions.isNotEmpty) conditions.map((c) => conditionLabels[c] ?? c).join(', '),
+  ].join(' · ');
+}
+
 /// "vừa xong" · "5 phút trước" · "3 giờ trước" · "2 ngày trước" (FSD F06 "hoạt động … trước")
 String timeAgo(String? iso) {
   if (iso == null) return 'chưa có';

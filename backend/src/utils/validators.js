@@ -105,6 +105,13 @@ function oneOf(v, list) {
   return list.includes(v) ? null : 'Giá trị không hợp lệ';
 }
 
+// Mảng các giá trị trong list, không trùng (không gửi = bỏ trống)
+function listOf(v, list) {
+  if (v === undefined || v === null) return null;
+  const ok = Array.isArray(v) && v.every((x) => list.includes(x)) && new Set(v).size === v.length;
+  return ok ? null : 'Giá trị không hợp lệ';
+}
+
 // Push token FCM
 function fcmToken(v) {
   return typeof v === 'string' && v.length >= 1 && v.length <= 4096 ? null : 'fcmToken không hợp lệ';
@@ -158,6 +165,7 @@ module.exports = {
   roomLocation,
   rtspUrl,
   oneOf,
+  listOf,
   fcmToken,
   money,
   escapeRegex,
