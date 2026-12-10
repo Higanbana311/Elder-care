@@ -50,7 +50,7 @@ beforeAll(async () => {
   res1User = await createUser('0912500004', 'RESPONDER', 'Hiện trường Một', { availability: 'BUSY' });
   const r2 = await createUser('0912500005', 'RESPONDER', 'Hiện trường Hai', { availability: 'AVAILABLE' });
   [fam, monA, monB, res1, res2] = [tokenOf(family, 'APP'), tokenOf(a, 'CMS'), tokenOf(b, 'CMS'), tokenOf(res1User, 'APP'), tokenOf(r2, 'APP')];
-  elderId = (await api('POST', '/elders', { token: fam, body: { fullName: 'Bà Mai', dob: '1945-01-01', address: '7 Pasteur' } })).body.data.id;
+  elderId = (await api('POST', '/elders', { token: fam, body: { fullName: 'Bà Mai', dob: '1945-01-01', address: '7 Pasteur', bloodType: 'B', conditions: ['STROKE'] } })).body.data.id;
   await Elder.updateOne({ _id: elderId }, { assignedTo: a._id });
   const now = Date.now();
   await Subscription.create({
@@ -114,7 +114,7 @@ describe('một vòng cứu hộ đầy đủ', () => {
   test('FR-51: R01 thấy nhiệm vụ đang chạy kèm địa chỉ, ghi chú y tế; người khác không xem được', async () => {
     const active = await api('GET', '/responder/missions?status=active', { token: res1 });
     expect(active.body.data).toHaveLength(1);
-    expect(active.body.data[0]).toMatchObject({ id: missionId, elder: { fullName: 'Bà Mai', address: '7 Pasteur' }, incidentSource: 'MANUAL' });
+    expect(active.body.data[0]).toMatchObject({ id: missionId, elder: { fullName: 'Bà Mai', address: '7 Pasteur', bloodType: 'B', conditions: ['STROKE'] }, incidentSource: 'MANUAL' });
     expect((await api('GET', `/missions/${missionId}`, { token: res2 })).status).toBe(403);
     expect((await api('GET', `/missions/${missionId}`, { token: monA })).status).toBe(200);
   });

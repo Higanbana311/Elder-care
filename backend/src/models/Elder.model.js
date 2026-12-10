@@ -1,6 +1,7 @@
 // Collection elders — hồ sơ NCT + máy NCT đã gắn (LLD §1.4)
 const mongoose = require('mongoose');
-const { GENDERS, ELDER_STATUS } = require('../utils/enums');
+const { GENDERS, ELDER_STATUS, BLOOD_TYPES } = require('../utils/enums');
+const { decrypt } = require('../utils/crypto');
 
 const elderSchema = new mongoose.Schema(
   {
@@ -10,6 +11,8 @@ const elderSchema = new mongoose.Schema(
     address: { type: String, required: true }, // dùng cho cứu hộ
     phone: { type: String },
     note: { type: String }, // ghi chú người thân để lại cho trung tâm
+    bloodType: { type: String, enum: BLOOD_TYPES }, // trống = chưa rõ
+    conditions: { type: String }, // danh sách bệnh (CONDITIONS) nối bằng dấu phẩy, đã mã hóa AES (NFR-13) — đọc bằng conditionList()
 
     familyId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }, // người thân quản lý
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // NV theo dõi được giao (FR-64)
@@ -35,6 +38,11 @@ const elderSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+// Danh sách bệnh đã giải mã, vd ['HYPERTENSION', 'DIABETES']; chưa khai thì []
+elderSchema.methods.conditionList = function () {
+  return this.conditions ? decrypt(this.conditions).split(',') : [];
+};
 
 elderSchema.index({ familyId: 1, status: 1 });
 elderSchema.index({ assignedTo: 1, status: 1 });

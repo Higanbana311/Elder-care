@@ -51,7 +51,7 @@ async function toMissions(missions) {
   }));
 }
 
-// MissionDetail: + NCT, vị trí, nguồn sự cố, ghi chú y tế quan trọng (dị ứng, bệnh nền) cho R02
+// MissionDetail: + NCT (kèm nhóm máu, danh sách bệnh), vị trí, nguồn sự cố, ghi chú y tế quan trọng (dị ứng, bệnh nền) cho R02
 async function toDetail(mission) {
   const [[base], elder, incident, notes] = await Promise.all([
     toMissions([mission]),
@@ -61,7 +61,15 @@ async function toDetail(mission) {
   ]);
   return {
     ...base,
-    elder: { fullName: elder.fullName, age: check.ageFromDob(elder.dob), gender: elder.gender || null, address: elder.address, phone: elder.phone || null },
+    elder: {
+      fullName: elder.fullName,
+      age: check.ageFromDob(elder.dob),
+      gender: elder.gender || null,
+      address: elder.address,
+      phone: elder.phone || null,
+      bloodType: elder.bloodType || null,
+      conditions: elder.conditionList(),
+    },
     location: incident.location || null,
     incidentSource: incident.source,
     medicalNotes: notes.map((r) => ({ type: r.type, medicalHistory: decrypt(r.medicalHistory) })),

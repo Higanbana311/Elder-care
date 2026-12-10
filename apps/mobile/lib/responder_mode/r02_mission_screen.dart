@@ -213,9 +213,10 @@ class _MissionScreenState extends State<MissionScreen> {
           ),
           const SizedBox(height: 16),
 
-          // 4. Ghi chú y tế quan trọng (tối đa 3 dòng)
-          if (notes.isNotEmpty) ...[
+          // 4. Nhóm máu, danh sách bệnh + ghi chú y tế quan trọng (tối đa 3 dòng)
+          if (notes.isNotEmpty || healthLine(elder).isNotEmpty) ...[
             Text('Lưu ý y tế', style: Theme.of(context).textTheme.titleMedium),
+            if (healthLine(elder).isNotEmpty) Text(healthLine(elder), style: const TextStyle(fontWeight: FontWeight.bold)),
             for (final n in notes.take(3))
               Text('• ${medicalLabels[n['type']]}: ${n['medicalHistory']}', maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 16),

@@ -23,6 +23,8 @@ class _ElderFormScreenState extends State<ElderFormScreen> {
   late final noteController = TextEditingController(text: widget.elder?['note']);
   late String? dob = widget.elder?['dob']; // "YYYY-MM-DD"
   late String? gender = widget.elder?['gender'];
+  late String? bloodType = widget.elder?['bloodType'];
+  late final Set<String> conditions = {...?(widget.elder?['conditions'] as List?)?.cast<String>()};
   bool loading = false;
   Map<String, String?> errors = {}; // lỗi dưới từng ô, theo tên trường của API
 
@@ -54,6 +56,8 @@ class _ElderFormScreenState extends State<ElderFormScreen> {
       'address': addressController.text.trim(),
       'phone': phoneController.text.trim(),
       'note': noteController.text.trim(),
+      'bloodType': bloodType,
+      'conditions': conditions.toList(),
     };
     try {
       if (isEdit) {
@@ -69,7 +73,7 @@ class _ElderFormScreenState extends State<ElderFormScreen> {
       if (!mounted) return;
       if (e.code == 'VALIDATION_ERROR') {
         errors = {
-          for (final f in ['fullName', 'dob', 'gender', 'address', 'phone', 'note']) f: e.fieldError(f),
+          for (final f in ['fullName', 'dob', 'gender', 'address', 'phone', 'note', 'bloodType', 'conditions']) f: e.fieldError(f),
         };
       } else {
         showToast(context, e.message);
@@ -159,6 +163,31 @@ class _ElderFormScreenState extends State<ElderFormScreen> {
             maxLines: 3,
             maxLength: 1000,
             decoration: InputDecoration(labelText: 'Ghi chú cho trung tâm', errorText: errors['note']),
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            initialValue: bloodType,
+            decoration: InputDecoration(labelText: 'Nhóm máu', errorText: errors['bloodType']),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Chưa rõ')),
+              for (final b in bloodTypes) DropdownMenuItem(value: b, child: Text(b)),
+            ],
+            onChanged: (v) => setState(() => bloodType = v),
+          ),
+          const SizedBox(height: 16),
+          InputDecorator(
+            decoration: InputDecoration(labelText: 'Bệnh đang mắc hoặc đã mắc', errorText: errors['conditions']),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                for (final c in conditionLabels.entries)
+                  FilterChip(
+                    label: Text(c.value),
+                    selected: conditions.contains(c.key),
+                    onSelected: (on) => setState(() => on ? conditions.add(c.key) : conditions.remove(c.key)),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           FilledButton(
