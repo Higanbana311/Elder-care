@@ -5,9 +5,9 @@ const Elder = require('../models/Elder.model');
 const User = require('../models/User.model');
 const Profile = require('../models/Profile.model');
 const { AppError } = require('../utils/errors');
-const { GENDERS } = require('../utils/enums');
+const { GENDERS, BLOOD_TYPES, CONDITIONS } = require('../utils/enums');
 const { canAccessElder } = require('../utils/access');
-const { sha256, randomToken } = require('../utils/crypto');
+const { sha256, randomToken, encrypt } = require('../utils/crypto');
 const check = require('../utils/validators');
 const medicalRecordsService = require('./medicalRecords.service');
 const billingService = require('./billing.service');
@@ -52,6 +52,8 @@ function toElder(elder, plan, cameras = [], openIncident = null, wearable = null
     address: elder.address,
     phone: elder.phone || null,
     note: elder.note || null,
+    bloodType: elder.bloodType || null,
+    conditions: elder.conditionList(),
     device: d ? { pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt, state: deviceState(d.lastSeenAt) } : null,
     wearable,
     cameras,
@@ -59,7 +61,7 @@ function toElder(elder, plan, cameras = [], openIncident = null, wearable = null
 }
 
 // Kiểm và làm sạch dữ liệu form F05 (dùng cho cả thêm và sửa). Ô không bắt buộc gửi "" coi như bỏ trống.
-function readElderInput({ fullName, dob, gender, address, phone, note } = {}) {
+function readElderInput({ fullName, dob, gender, address, phone, note, bloodType, conditions } = {}) {
   phone = phone ? check.normalizePhone(phone) : null;
   check.throwIfInvalid({
     fullName: check.fullName(fullName),
@@ -68,6 +70,8 @@ function readElderInput({ fullName, dob, gender, address, phone, note } = {}) {
     address: check.address(address),
     phone: phone ? check.phone(phone) : null,
     note: check.text(note),
+    bloodType: check.oneOf(bloodType || null, BLOOD_TYPES),
+    conditions: check.listOf(conditions, CONDITIONS),
   });
   return {
     fullName: fullName.trim(),
@@ -76,6 +80,8 @@ function readElderInput({ fullName, dob, gender, address, phone, note } = {}) {
     address: address.trim(),
     phone,
     note: note && note.trim() ? note.trim() : null,
+    bloodType: bloodType || null,
+    conditions: conditions && conditions.length ? encrypt(conditions.join(',')) : null,
   };
 }
 

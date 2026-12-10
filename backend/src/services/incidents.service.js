@@ -69,7 +69,15 @@ async function toIncident(user, incident, elder) {
   const files = await Media.find({ incidentId: incident._id }).sort({ capturedAt: 1, type: 1 });
   const out = {
     ...summary,
-    elder: { id: elder.id, fullName: elder.fullName, age: check.ageFromDob(elder.dob), address: elder.address, phone: elder.phone || null },
+    elder: {
+      id: elder.id,
+      fullName: elder.fullName,
+      age: check.ageFromDob(elder.dob),
+      address: elder.address,
+      phone: elder.phone || null,
+      bloodType: elder.bloodType || null,
+      conditions: elder.conditionList(),
+    },
     location: incident.location || null,
     heartRateSeries: incident.heartRateSeries,
     heartRateLimits: { low: C.HR_LOW, high: C.HR_HIGH }, // CFG-02 — C07 vẽ dải bình thường quanh chuỗi

@@ -244,7 +244,12 @@
                 "gender": "FEMALE",
                 "address": "12 Lê Lợi, Quận 1, TP.HCM",
                 "phone": "0912000009",
-                "note": "Hay quên, đi lại chậm"
+                "note": "Hay quên, đi lại chậm",
+                "bloodType": "O",
+                "conditions": [
+                  "HYPERTENSION",
+                  "DIABETES"
+                ]
               }
             }
           }
@@ -303,7 +308,12 @@
                 "gender": "FEMALE",
                 "address": "12 Lê Lợi, Quận 1, TP.HCM",
                 "phone": "0912000009",
-                "note": "Hay quên, đi lại chậm"
+                "note": "Hay quên, đi lại chậm",
+                "bloodType": "O",
+                "conditions": [
+                  "HYPERTENSION",
+                  "DIABETES"
+                ]
               }
             }
           }
@@ -460,6 +470,7 @@
                       "HISTORY",
                       "ALLERGY",
                       "MEDICATION",
+                      "CHECKUP",
                       "OTHER"
                     ],
                     "example": "ALLERGY"
@@ -876,6 +887,7 @@
                       "HISTORY",
                       "ALLERGY",
                       "MEDICATION",
+                      "CHECKUP",
                       "OTHER"
                     ],
                     "example": "ALLERGY"

@@ -216,7 +216,8 @@ vòng tay được ghép / gỡ (không cần push riêng).
   "Có sự cố đang xử lý" nếu có sự cố mở; nút nổi **"+"** → F05. Chạm thẻ → F06. Empty: §F02.
 
 ### SCR-F05 — Thêm / sửa NCT *(FR-10)*
-- **Element:** Họ tên*, Ngày sinh*, Giới tính, Địa chỉ*, SĐT NCT, Ghi chú. Nút **Lưu**. Chế độ sửa thêm nút đỏ **"Xóa hồ sơ"**.
+- **Element:** Họ tên*, Ngày sinh*, Giới tính, Địa chỉ*, SĐT NCT, Ghi chú, Nhóm máu (Chưa rõ / A / B / AB / O), Bệnh đang
+  mắc hoặc đã mắc (các chip tick nhiều — danh sách ở FR-10). Nút **Lưu**. Chế độ sửa thêm nút đỏ **"Xóa hồ sơ"**.
 - **API:** `POST /elders` (#11) / `PUT /elders/:id` (#13) → F06. Xóa: hộp xác nhận (câu FR-10) → `DELETE /elders/:id` (#14) → F04.
 - **Ngoại lệ:** `ELDER_HAS_ACTIVE_SUBSCRIPTION` → dialog.
 
@@ -225,7 +226,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 
   | # | Element | Hành vi |
   |---|---------|---------|
-  | 1 | Tên, tuổi, địa chỉ, nhãn gói | Nút "Sửa" → F05 |
+  | 1 | Tên, tuổi, địa chỉ, dòng "Nhóm máu … · bệnh …" (nếu đã khai), nhãn gói | Nút "Sửa" → F05 |
   | 2 | Thẻ **Sự cố đang mở** (nếu có): nguồn, thời gian, trạng thái, nhiệm vụ cứu hộ | → F19 |
   | 3 | Thẻ **Máy NCT**: "Đã gắn lúc … · hoạt động … trước" / "Chưa gắn" | Nút **"Gắn máy người cao tuổi"** → F07; "Gỡ máy" (xác nhận → `DELETE /elders/:id/device` #17) |
   | 4 | Lưới mục: **Hồ sơ y tế** (F08) · **Camera** (F10, số camera + số mất kết nối) · **Vòng tay** (F13, khóa nếu không Advanced) · **Nhịp tim** (F14, khóa nếu không Advanced) · **Gói dịch vụ** (F15) · **Lịch sử sự cố** (F18) | |
@@ -237,7 +238,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 
 ### SCR-F08 — Hồ sơ y tế *(FR-11)*
 - **API:** `GET /elders/:id/medical-records` (#18). **Element:** nhóm theo loại (Bệnh nền · Tiền sử bệnh · Dị ứng · Thuốc đang
-  dùng · Khác), mỗi mục: nội dung (2 dòng), ngày ghi nhận, biểu tượng tệp; nút "+" → F09. Chạm mục → F09 chế độ sửa.
+  dùng · Kết quả khám sức khỏe · Khác), mỗi mục: nội dung (2 dòng), ngày ghi nhận, biểu tượng tệp; nút "+" → F09. Chạm mục → F09 chế độ sửa.
   Empty: "Chưa có hồ sơ y tế. Thông tin này giúp trung tâm xử lý sự cố chính xác hơn." + nút "Thêm".
 
 ### SCR-F09 — Thêm / sửa hồ sơ y tế *(FR-11)*
@@ -331,7 +332,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
   | 1 | Tên, tuổi, giới tính NCT; nguồn sự cố; thời điểm giao | — |
   | 2 | **Địa chỉ** + nút **"Chỉ đường"** | Mở Google Maps tới tọa độ GPS (nếu có) hoặc địa chỉ |
   | 3 | Nút gọi: NCT · nhân viên theo dõi | Trình gọi điện |
-  | 4 | Ghi chú y tế quan trọng (dị ứng, bệnh nền — tối đa 3 dòng) | — |
+  | 4 | **Lưu ý y tế**: dòng "Nhóm máu … · bệnh …" (in đậm) + ghi chú dị ứng, bệnh nền (tối đa 3 dòng) | — |
   | 5 | **Nút bước** lớn: "Bắt đầu xử lý" → "Hoàn tất" (swimlane: Receive → Handle → Complete assignment) | `PUT /missions/:id/status` (#50); "Hoàn tất" mở ô ghi chú tùy chọn + xác nhận |
   | 6 | Dòng thời gian trạng thái | — |
 - **Nhiệm vụ bị hủy** (NV theo dõi hủy hoặc người thân tự xử lý): push `MISSION_CANCELLED` hoặc `MISSION_INVALID_TRANSITION` → dialog "Nhiệm vụ đã bị hủy: {lý do}" → R01.
@@ -363,7 +364,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 ### SCR-C05 — Chi tiết NCT *(FR-40, FR-41, FR-42, FR-11, FR-44)* — MONITOR
 - **API:** `GET /elders/:id` (#12), `GET /elders/:id/medical-records` (#18), `GET /elders/:id/cameras` (#22), nhịp tim (#29, #30),
   `GET /incidents?elderId=` (#38).
-- **Bố cục:** cột trái: thông tin NCT (địa chỉ, SĐT — nút gọi), người thân (tên, SĐT — nút gọi), gói, **hồ sơ y tế**; cột phải:
+- **Bố cục:** cột trái: thông tin NCT (địa chỉ, SĐT — nút gọi, nhóm máu, danh sách bệnh), người thân (tên, SĐT — nút gọi), gói, **hồ sơ y tế**; cột phải:
   **lưới camera** (mỗi camera nút "Xem trực tiếp" → phát trong khung, `POST /cameras/:id/live` #26), **nhịp tim** (số mới nhất +
   "SpO2 {n} % · tham khảo" + biểu đồ 1 giờ / 24 giờ), sự cố gần đây.
 - **Nút "Tạo sự cố"** (BP: *Real emergency? → Create incident*): ẩn khi NCT đang có sự cố mở; mở hộp nhập ghi chú* →
@@ -382,7 +383,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 
   | Cột | Nội dung |
   |-----|----------|
-  | Trái — Thông tin | NCT: tên, tuổi, **địa chỉ**, SĐT (gọi); người thân (gọi); **hồ sơ y tế** (thu gọn theo loại) |
+  | Trái — Thông tin | NCT: tên, tuổi, **địa chỉ**, SĐT (gọi), nhóm máu, danh sách bệnh; người thân (gọi); **hồ sơ y tế** (thu gọn theo loại) |
   | Giữa — Bằng chứng | Nguồn + thời gian; ảnh / clip (camera); bản đồ vị trí (SOS, ngã vòng tay); biểu đồ nhịp tim quanh thời điểm (nhịp tim); **camera trực tiếp** (chọn camera → phát) |
   | Phải — Hành động | Trạng thái sự cố; **phản hồi người thân** (Chưa trả lời / Cần trung tâm hỗ trợ — cập nhật realtime); nhiệm vụ hiện tại (tên, SĐT, trạng thái, mốc giờ); các nút theo bảng FR-44; dòng thời gian thao tác |
 
