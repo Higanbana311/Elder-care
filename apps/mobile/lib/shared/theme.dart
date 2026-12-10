@@ -24,10 +24,12 @@ final elderTheme = appTheme.copyWith(
   colorScheme: appTheme.colorScheme.copyWith(primary: primaryStrong, error: emergency, surface: Colors.white, onSurface: textElder),
 );
 
-/// "2026-12-07" → "07/12/2026"
+/// "2026-12-07" → "07/12/2026"; giờ UTC đổi sang ngày trên máy như CMS ("2027-01-03T20:00:00Z" → "04/01/2027")
 String formatDate(String? iso) {
-  if (iso == null || iso.length < 10) return '';
-  return '${iso.substring(8, 10)}/${iso.substring(5, 7)}/${iso.substring(0, 4)}';
+  final d = iso == null ? null : DateTime.tryParse(iso)?.toLocal();
+  if (d == null) return '';
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)}/${two(d.month)}/${d.year}';
 }
 
 /// "2026-12-07T03:15:00.000Z" → "07/12/2026 10:15" (giờ trên máy)
