@@ -8,13 +8,12 @@ import { Alert, App, Button, Card, Col, Collapse, Descriptions, Empty, Form, Ima
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { callApi } from '../../api.js'
-import { FAMILY_LABELS, MISSION_LABELS, RESULT_LABELS, SOURCE_LABELS, STATUS_LABELS, UNIT_LABELS, formatTime } from '../../labels.js'
+import { CONDITION_LABELS, FAMILY_LABELS, MEDICAL_LABELS, MISSION_LABELS, RESULT_LABELS, SOURCE_LABELS, STATUS_LABELS, UNIT_LABELS, formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
 import ErrorBlock from '../../ErrorBlock.jsx'
 import CameraLive from './CameraLive.jsx'
 import HeartRateChart from './HeartRateChart.jsx'
 
-const MEDICAL_LABELS = { CHRONIC: 'Bệnh nền', HISTORY: 'Tiền sử bệnh', ALLERGY: 'Dị ứng', MEDICATION: 'Thuốc đang dùng', OTHER: 'Khác' }
 const ACTION_LABELS = {
   CREATED: 'Tạo sự cố',
   MERGED: 'Phát hiện thêm',
@@ -125,6 +124,10 @@ export default function C07IncidentPage() {
               <Descriptions.Item label="Tuổi">{inc.elder.age}</Descriptions.Item>
               <Descriptions.Item label="Địa chỉ">{inc.elder.address}</Descriptions.Item>
               <Descriptions.Item label="SĐT">{inc.elder.phone ? <a href={`tel:${inc.elder.phone}`}>{inc.elder.phone}</a> : '—'}</Descriptions.Item>
+              <Descriptions.Item label="Nhóm máu">{inc.elder.bloodType ?? 'Chưa rõ'}</Descriptions.Item>
+              <Descriptions.Item label="Bệnh">
+                {inc.elder.conditions.length === 0 ? '—' : inc.elder.conditions.map((c) => <Tag key={c} color="red">{CONDITION_LABELS[c]}</Tag>)}
+              </Descriptions.Item>
               <Descriptions.Item label="Người thân">
                 {inc.family.fullName}
                 {inc.family.phone && (

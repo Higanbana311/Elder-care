@@ -57,7 +57,7 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 | *Me* | `id, phone, role, status, mustChangePassword, fullName, dob, availability?` |
 | *Plan* | `{ tier: "BASIC"\|"ADVANCED", endDate, daysLeft }` \| `null` (LLD §3) |
 | *ElderSummary* | `id, fullName, age, gender, plan: Plan, devicePaired: bool, openIncident: {id, status, source, createdAt, mission: {responderName, status}\|null}\|null, assigned: bool` (`mission`: nhiệm vụ mới nhất — dòng nhiệm vụ trên thẻ sự cố F06) |
-| *Elder* | *ElderSummary* + `dob, address, phone, note, device: {pairedAt, lastSeenAt, state: "ONLINE"\|"OFFLINE"}\|null, wearable: Wearable\|null, cameras: [{id, name, state}]` |
+| *Elder* | *ElderSummary* + `dob, address, phone, note, bloodType\|null, conditions: string[], device: {pairedAt, lastSeenAt, state: "ONLINE"\|"OFFLINE"}\|null, wearable: Wearable\|null, cameras: [{id, name, state}]` |
 | *MedicalRecord* | `id, elderId, type, medicalHistory, recordDate, file: {url, format, bytes, originalName}\|null, createdAt` (`url` ký CFG-15) |
 | *Camera* | `id, elderId, name, roomLocation, enabled, state: "ONLINE"\|"OFFLINE"\|"DISABLED", lastSeenAt` (không có `rtspUrl`) |
 | *Wearable* | `id, code, model, status, battery, worn, lastSeenAt, state: "ONLINE"\|"OFFLINE"\|"NEVER"` |
@@ -65,9 +65,9 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 | *Subscription* | `id, elderId, packageId, packageName, tier, durationDays, amount, status, startDate, endDate, createdAt, payment: {provider, status}` (`payment.status` như *Payment*, gồm `EXPIRED`) |
 | *Payment* | `id, subscriptionId, provider, orderId, amount, status: "PENDING"\|"PAID"\|"FAILED"\|"EXPIRED", paidAt` (+ `planEndDate` ở #34 khi `PAID` — F17 "hiệu lực đến") |
 | *IncidentSummary* | `id, elderId, elderName, source, sources: [source], status, result, familyResponse, handledBy: {id, fullName}\|null, familyRespondedAt, createdAt, startedAt, closedAt, mission: {responderName, status}\|null` (nhiệm vụ mới nhất — cột "Nhiệm vụ" C06) |
-| *Incident* | *IncidentSummary* + `elder: {id, fullName, age, address, phone}`, `location`, `heartRateSeries`, `heartRateLimits: {low, high}` (CFG-02), `externalCall`, `media: [{id, type, status, url\|null}]`, `missions: [Mission]`, `timeline: [{at, actor: {fullName}\|null, action, detail}]`, `note`, `family: {fullName, phone}` + `medicalRecords: [MedicalRecord]` (chỉ `MON` — C07 gọi người thân) — người thân **không** nhận `note`, `timeline`, `medicalRecords`; với người thân `missions[]` chỉ có `id, status, responder: {id, fullName}`, các mốc giờ, `cancelledBy` và `externalCall` chỉ có `unit, unitName, vehicleInfo` (FR-45: không lộ ghi chú nội bộ, người điều phối, SĐT nhân viên) |
+| *Incident* | *IncidentSummary* + `elder: {id, fullName, age, address, phone, bloodType, conditions}`, `location`, `heartRateSeries`, `heartRateLimits: {low, high}` (CFG-02), `externalCall`, `media: [{id, type, status, url\|null}]`, `missions: [Mission]`, `timeline: [{at, actor: {fullName}\|null, action, detail}]`, `note`, `family: {fullName, phone}` + `medicalRecords: [MedicalRecord]` (chỉ `MON` — C07 gọi người thân) — người thân **không** nhận `note`, `timeline`, `medicalRecords`; với người thân `missions[]` chỉ có `id, status, responder: {id, fullName}`, các mốc giờ, `cancelledBy` và `externalCall` chỉ có `unit, unitName, vehicleInfo` (FR-45: không lộ ghi chú nội bộ, người điều phối, SĐT nhân viên) |
 | *Mission* | `id, incidentId, status, responder: {id, fullName, phone}, assignedBy: {fullName, phone}, assignedAt, handlingAt, completedAt, cancelledAt, cancelledBy, cancelReason, note` |
-| *MissionDetail* | *Mission* + `elder: {fullName, age, gender, address, phone}`, `location`, `incidentSource`, `medicalNotes: [{type, medicalHistory}]` (chỉ `ALLERGY`, `CHRONIC`) |
+| *MissionDetail* | *Mission* + `elder: {fullName, age, gender, address, phone, bloodType, conditions}`, `location`, `incidentSource`, `medicalNotes: [{type, medicalHistory}]` (chỉ `ALLERGY`, `CHRONIC`) |
 | *Notification* | `id, type, refId, title, content, readAt, createdAt` |
 | *AdminUser* | `id, phone, role, status, lockReason, fullName, dob, createdAt, assignedCount? (MON), availability? (RES), elders?: [{id, fullName, plan}] (FAMILY, chỉ ở #65)` |
 
@@ -221,7 +221,7 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 
 ### 3.2 Hồ sơ NCT
 - **#10 `GET /elders`** → *ElderSummary[]* (có sự cố mở trước, rồi theo tên).
-- **#11 `POST /elders`** `{ fullName, dob, gender?, address (≤ 300), phone?, note? }` → `201 Elder`.
+- **#11 `POST /elders`** `{ fullName, dob, gender?, address (≤ 300), phone?, note?, bloodType? ("A"|"B"|"AB"|"O"), conditions? (mảng, không trùng — LLD §1.4) }` → `201 Elder`.
 - **#12 `GET /elders/:id`** → *Elder* (`MON` thấy cả `note` — ghi chú người thân để lại cho trung tâm).
 - **#13 `PUT /elders/:id`** — các trường của #11 → *Elder*.
 - **#14 `DELETE /elders/:id`** → 204 (QT-12). Lỗi: `ELDER_HAS_ACTIVE_SUBSCRIPTION`.

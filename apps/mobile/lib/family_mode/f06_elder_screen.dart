@@ -134,6 +134,7 @@ class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
             Text('${e['fullName']} · ${e['age']} tuổi', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 4),
             Text(e['address']),
+            if (healthLine(e).isNotEmpty) Text(healthLine(e), style: const TextStyle(color: textMuted)),
             const SizedBox(height: 8),
             Align(alignment: Alignment.centerLeft, child: planChip(e['plan'])),
             const SizedBox(height: 16),

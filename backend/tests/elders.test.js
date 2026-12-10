@@ -89,6 +89,19 @@ test('FR-10: sửa NCT', async () => {
   expect(res.body.data.phone).toBe('0912000009');
 });
 
+test('FR-10: nhóm máu + danh sách bệnh — lưu mã hóa, sai giá trị báo lỗi, gửi rỗng thì xóa', async () => {
+  const bad = await api('PUT', '/elders/' + elderId, { token: familyA, body: { ...hoa, bloodType: 'C', conditions: ['HEART', 'HEART'] } });
+  expect(bad.body.error.details.map((d) => d.field).sort()).toEqual(['bloodType', 'conditions']);
+
+  const res = await api('PUT', '/elders/' + elderId, { token: familyA, body: { ...hoa, bloodType: 'O', conditions: ['HYPERTENSION', 'PACEMAKER'] } });
+  expect(res.body.data).toMatchObject({ bloodType: 'O', conditions: ['HYPERTENSION', 'PACEMAKER'] });
+  const raw = await Elder.findById(elderId);
+  expect(raw.conditions).toMatch(/^v1:/); // NFR-13: DB không giữ chữ rõ
+
+  const cleared = await api('PUT', '/elders/' + elderId, { token: familyA, body: { ...hoa, bloodType: '', conditions: [] } });
+  expect(cleared.body.data).toMatchObject({ bloodType: null, conditions: [] });
+});
+
 test('FR-12: tạo mã → máy NCT quét → có khóa thiết bị, F07 thấy đã gắn, mã không dùng lại được', async () => {
   const codeRes = await api('POST', `/elders/${elderId}/pair-code`, { token: familyA });
   expect(codeRes.status).toBe(201);

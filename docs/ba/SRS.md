@@ -347,7 +347,10 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 - **Tác nhân / Hậu:** Người thân / `elders` `ACTIVE`, `familyId` = người tạo. **Màn hình:** F04 (danh sách), F05 (thêm/sửa), F06 (trang NCT).
 - **Danh sách (F04):** thẻ mỗi NCT: tên, tuổi, **gói hiện tại + hạn** (hoặc "Chưa có gói"), máy NCT đã gắn chưa, sự cố đang mở.
 - **Thêm / sửa (F05):** họ tên (V-NAME, bắt buộc), ngày sinh (V-DOB, bắt buộc), giới tính, **địa chỉ** (bắt buộc, ≤ 300 ký
-  tự — dùng cho cứu hộ), SĐT NCT (V-PHONE, không bắt buộc), ghi chú (V-TEXT). Lưu → F06.
+  tự — dùng cho cứu hộ), SĐT NCT (V-PHONE, không bắt buộc), ghi chú (V-TEXT), **nhóm máu** (A / B / AB / O, không bắt buộc),
+  **danh sách bệnh** (tick nhiều, không bắt buộc — lấy từ phần "Tiền sử bản thân" của Giấy khám sức khỏe Mẫu số 03, chỉ giữ
+  bệnh cứu hộ cần biết: Tăng huyết áp · Bệnh tim mạch · Máy tạo nhịp, stent, mổ tim · Đái tháo đường · Tai biến, liệt · Ngất, chóng mặt, mất ý thức · Hen, bệnh phổi, khó thở · Bệnh thận, lọc máu · Thần kinh, tâm thần, sa sút trí tuệ · Bệnh cột sống · Giảm thị lực, thính lực, thăng bằng). Bệnh khác ghi ở hồ sơ y tế (FR-11). Lưu → F06.
+  Nhóm máu và danh sách bệnh hiện ở F06, C05, C07 và R02 (nhân viên hiện trường).
 - **Xóa:** theo QT-12; vi phạm → `ELDER_HAS_ACTIVE_SUBSCRIPTION`. Hỏi xác nhận "Xóa hồ sơ {tên}? Máy NCT sẽ bị gỡ, camera và
   hồ sơ y tế bị xóa."
 - **Quy tắc:** QT-02, QT-12.
@@ -357,7 +360,7 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 #### FR-11 — Quản lý hồ sơ y tế
 - **Tác nhân:** Người thân (thêm / sửa / xóa); nhân viên theo dõi được giao (xem — FR-42). **Màn hình:** F08, F09; CMS C05, C07.
 - **Bản ghi** (`medical_records`, nhiều bản ghi / NCT — ERD `Elderly 1 — Has — N Medical_record`): **loại** (Bệnh nền /
-  Tiền sử bệnh / Dị ứng / Thuốc đang dùng / Khác), **nội dung** (`medicalHistory`, V-TEXT, bắt buộc), **ngày ghi nhận**
+  Tiền sử bệnh / Dị ứng / Thuốc đang dùng / Kết quả khám sức khỏe / Khác), **nội dung** (`medicalHistory`, V-TEXT, bắt buộc), **ngày ghi nhận**
   (V-DOB-style, không tương lai), **tệp đính kèm** (V-FILE, tùy chọn, lưu Cloudinary — QT-16).
 - **F08:** danh sách nhóm theo loại, mới nhất trước; F09 thêm/sửa; xóa có xác nhận (xóa luôn tệp trên Cloudinary).
 - **AC:** Given người thân thêm bản ghi "Dị ứng: penicillin" — Then nhân viên theo dõi được giao thấy ở C05 và C07 của
@@ -657,7 +660,7 @@ Quy mô tham chiếu (demo — D-07): 20 NCT, 20 người thân, 3 nhân viên t
 | NFR-10 | Sẵn sàng | Backend, AI, máy chủ xem trực tiếp tự khởi động lại khi lỗi; dịch vụ nền máy NCT tự chạy lại sau khởi động máy | BR-11, BR-12 |
 | NFR-11 | Bảo mật truyền tải | HTTPS (TLS ≥ 1.2) và WSS cho mọi kết nối ngoài; API không xác thực chỉ có: đăng ký, đăng nhập, gắn máy bằng mã QR, IPN (xác thực bằng chữ ký) | Ràng buộc |
 | NFR-12 | Xác thực | Mật khẩu băm argon2id; JWT có hạn CFG-13, thu hồi bằng `tokenVersion`; máy NCT bằng khóa thiết bị (lưu băm); Admin bắt buộc TOTP | BR-02 |
-| NFR-13 | Bảo mật lưu trữ | Mã hóa khi lưu: địa chỉ RTSP camera, nội dung hồ sơ y tế, TOTP secret; media Cloudinary chế độ authenticated + URL có chữ ký (QT-16) | Ràng buộc |
+| NFR-13 | Bảo mật lưu trữ | Mã hóa khi lưu: địa chỉ RTSP camera, nội dung hồ sơ y tế, danh sách bệnh của NCT, TOTP secret; media Cloudinary chế độ authenticated + URL có chữ ký (QT-16) | Ràng buộc |
 | NFR-14 | Phân quyền | Mọi API kiểm tra vai trò **và** quan hệ dữ liệu ở server (QT-02); sai → `FORBIDDEN` | BR-15, BR-22 |
 | NFR-15 | Lập trình an toàn | Checklist `ST.TIM.ITC.16`; không bí mật trong mã nguồn / APK; không log PII / dữ liệu sức khỏe; giới hạn tần suất đăng nhập, đăng ký, gắn máy | Ràng buộc |
 | NFR-16 | Quyền riêng tư | Nhịp tim tự xóa sau CFG-08; nhân viên chỉ xem NCT được giao; Admin không xem dữ liệu sức khỏe; dữ liệu không dùng huấn luyện mô hình | BR-15 |

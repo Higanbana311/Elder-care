@@ -109,6 +109,8 @@ Chỉ mục: `{phone:1}` unique · `{role:1, status:1, availability:1}` (danh s�
 | address | string | Y | ≤ 300 — dùng cho cứu hộ |
 | phone | string | N | V-PHONE |
 | note | string | N | V-TEXT |
+| bloodType | enum | N | `A` · `B` · `AB` · `O` |
+| conditions 🔒 | string | N | Danh sách bệnh (`HYPERTENSION` · `HEART` · `PACEMAKER` · `DIABETES` · `STROKE` · `FAINTING` · `LUNG` · `KIDNEY` · `NEURO_MENTAL` · `SPINE` · `SENSORY`) nối bằng dấu phẩy rồi mã hóa; API trả mảng |
 | familyId | ObjectId | Y | → `users` (`FAMILY`) — "Manages" |
 | assignedTo | ObjectId | N | → `users` (`MONITOR`) — "Assign_to" (FR-64) |
 | pairCodeHash | string | N | SHA-256 mã QR (FR-12) |
@@ -124,7 +126,7 @@ Chỉ mục: `{familyId:1, status:1}` · `{assignedTo:1, status:1}` · `{pairCod
 | Trường | Kiểu | Bắt buộc | Ghi chú |
 |--------|------|:---:|---------|
 | elderId | ObjectId | Y | → `elders` |
-| type | enum | Y | `CHRONIC` (bệnh nền) · `HISTORY` (tiền sử) · `ALLERGY` · `MEDICATION` · `OTHER` |
+| type | enum | Y | `CHRONIC` (bệnh nền) · `HISTORY` (tiền sử) · `ALLERGY` · `MEDICATION` · `CHECKUP` (kết quả khám sức khỏe) · `OTHER` |
 | medicalHistory 🔒 | string | Y | Tên theo ERD; V-TEXT |
 | recordDate | Date | Y | Không ở tương lai |
 | file | object | N | `{ publicId, resourceType: "image"\|"raw", format, bytes, originalName }` — Cloudinary `authenticated` |
