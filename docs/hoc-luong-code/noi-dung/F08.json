@@ -1,0 +1,233 @@
+{
+  "thuTu": 5,
+  "nhom": "Người thân",
+  "id": "F08",
+  "name": "F08 · Hồ sơ y tế",
+  "mock": {
+    "title": "Hồ sơ y tế",
+    "rows": [
+      "Bệnh nền",
+      "Tăng huyết áp, đang điều trị. · 09/11/2026",
+      "Thuốc đang dùng",
+      "Amlodipin 5 mg, 1 viên sáng. · 09/11/2026",
+      "[+ Thêm]"
+    ],
+    "note": "Màn này chặn chụp màn hình để bảo vệ dữ liệu y tế, nên đây là bản vẽ lại theo đúng chữ trên màn hình thật."
+  },
+  "gioiThieu": {
+    "lamGi": "Danh sách hồ sơ y tế của một người già, chia theo nhóm: Bệnh nền, Tiền sử bệnh, Dị ứng, Thuốc đang dùng, Kết quả khám sức khỏe, Khác. Mỗi mục có nội dung (tối đa 2 dòng), ngày ghi nhận, biểu tượng 📎 nếu có tệp đính kèm. Màn này <b>chặn chụp màn hình</b> vì có dữ liệu sức khỏe.",
+    "moTu": "Từ F06 (chi tiết người già): chạm mục “Hồ sơ y tế”.",
+    "file": "apps/mobile/lib/family_mode/f08_medical_records_screen.dart",
+    "api": [
+      "GET /elders/:id/medical-records — lấy hồ sơ y tế của người già :id"
+    ]
+  },
+  "actions": [
+    {
+      "label": "Mở màn hình (tự tải hồ sơ)",
+      "end": "Hồ sơ hiện theo nhóm và màn hình bị khóa chụp. Giống F04 ở đường đi, nhưng có 3 điểm mới: bếp <b>kiểm quyền theo người già</b> (canAccessElder), nội dung trong kho <b>đã mã hóa</b> nên phải giải mã trước khi trả, và việc <b>chia nhóm do app làm</b>, máy chủ chỉ sắp theo ngày.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> with SecureScreen {",
+          "title": "Màn F08 gắn thêm “khóa chụp màn hình”",
+          "say": "Chữ <b>with SecureScreen</b> gắn thêm cho màn này một khả năng có sẵn: lúc màn mở thì chặn chụp / quay màn hình, lúc màn đóng thì bỏ chặn. Viết một lần trong secure_screen.dart, dùng lại ở mọi màn nhạy cảm (F08, F09, …).",
+          "vi": "Tạo phần “trạng thái” của màn F08, kế thừa State và gắn thêm <span class=term data-tip='Mixin = một gói khả năng viết sẵn, gắn vào class bằng chữ with để dùng lại ở nhiều nơi.'>mixin</span> SecureScreen.",
+          "file": "apps/mobile/lib/family_mode/f08_medical_records_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "_change(1);",
+          "title": "SecureScreen đếm “thêm 1 màn nhạy cảm”",
+          "say": "Khi F08 vừa mở, initState của SecureScreen chạy và cộng biến đếm lên 1. Hàm <b>_change</b> (phía trên) thấy số đếm đổi từ 0 sang 1 thì nhắn xuống phần Android: “bật chặn chụp”. Đếm số màn để F08 → F09 → quay lại F08 vẫn còn chặn.",
+          "vi": "Gọi hàm _change với +1: thêm một màn nhạy cảm đang mở.",
+          "file": "apps/mobile/lib/shared/secure_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)",
+          "title": "Android bật cờ FLAG_SECURE",
+          "say": "Đây là code Kotlin phía Android nhận tin nhắn từ Flutter. Nhận <b>true</b> thì bật cờ <span class=term data-tip='Cờ của Android: cửa sổ có cờ này không chụp được màn hình, không quay được, ảnh xem trước trong danh sách app cũng bị che.'>FLAG_SECURE</span>. Vì thế trang học này không có ảnh chụp của F08, chỉ có bản vẽ lại.",
+          "vi": "Thêm cờ FLAG_SECURE cho cửa sổ app: cấm chụp / quay màn hình.",
+          "file": "apps/mobile/android/app/src/main/kotlin/vn/eldercare/eldercare/MainActivity.kt"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "Future<void> loadRecords() async {",
+          "title": "Bắt đầu tải hồ sơ",
+          "say": "Trong initState của F08 (vài dòng trên): <b>super.initState()</b> chạy phần SecureScreen ở 2 bước trước, rồi gọi <b>loadRecords()</b>. Hàm này cũng chạy lại khi bấm “Thử lại”, kéo danh sách xuống, hoặc quay về từ F09.",
+          "vi": "Tạo hàm <b>loadRecords</b>; <b>async</b> = trong hàm có chỗ phải chờ mạng.",
+          "file": "apps/mobile/lib/family_mode/f08_medical_records_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final data = await callApi('GET', '/elders/${widget.elderId}/medical-records');",
+          "title": "Gọi món: “hồ sơ y tế của người già này”",
+          "say": "<b>widget.elderId</b> là id người già mà F06 truyền sang lúc mở F08. Nó được ghép vào giữa địa chỉ, nên mỗi người già có một địa chỉ riêng.",
+          "vi": "Chờ callApi gửi phiếu “GET /elders/&lt;id người già&gt;/medical-records”, kết quả cất vào biến <b>data</b>.",
+          "phieu": "LẤY · /elders/6b1c…/medical-records",
+          "file": "apps/mobile/lib/family_mode/f08_medical_records_screen.dart"
+        },
+        {
+          "tr": 1,
+          "huong": "di",
+          "tim": "final res = await dio.request(",
+          "title": "callApi kẹp thẻ và gửi đi",
+          "say": "Y hệt F04: callApi gắn <span class=term data-tip='Token = thẻ thành viên, gửi kèm mỗi lần gọi để máy chủ biết bạn là ai.'>token</span> vào phiếu rồi gửi qua Internet, đứng chờ trả lời.",
+          "vi": "Gửi yêu cầu đi, chờ trả lời, cất vào biến <b>res</b>.",
+          "phieu": "LẤY · /elders/6b1c…/medical-records  +  🪪 thẻ người thân",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "app.use('/api/v1/elders', require('./routes/elders.routes'));",
+          "title": "Lễ tân chuyển cho quầy elders",
+          "say": "Địa chỉ bắt đầu bằng /api/v1/elders nên vẫn vào quầy <b>elders.routes.js</b>, dù việc là hồ sơ y tế.",
+          "vi": "Mọi địa chỉ /api/v1/elders → file elders.routes.js.",
+          "file": "backend/src/app.js"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "router.get('/:id/medical-records', ",
+          "title": "Quầy elders: GET /:id/medical-records",
+          "say": "<b>:id</b> là chỗ trống: phần chữ nằm ở đó trong địa chỉ (id người già) được cất vào <b>req.params.id</b>. Route giao cho <b>medicalRecords.list</b>, tức hàm list trong file medicalRecords.controller.js (khai báo ở đầu file là biến medicalRecords).",
+          "vi": "GET /elders/&lt;id&gt;/medical-records → chạy hàm <b>list</b> của controller hồ sơ y tế.",
+          "file": "backend/src/routes/elders.routes.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function list(req, res) {",
+          "title": "Quản lý ca kiểm thẻ, giao việc",
+          "say": "Dòng ngay dưới gọi <b>checkLogin</b> để biết ai đang gọi. Rồi đưa cho đầu bếp 3 thứ: người gọi, id người già (req.params.id), và phần lọc sau dấu ? (req.query, app không gửi).",
+          "vi": "Hàm <b>list</b> nhận phiếu (req) và chỗ trả lời (res).",
+          "file": "backend/src/controllers/medicalRecords.controller.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function list(user, elderId, { type } = {}) {",
+          "title": "Đầu bếp nhận việc",
+          "say": "Ba việc: kiểm ô lọc <b>type</b> nếu có (dòng dưới), kiểm quyền với người già này (<b>canAccessElder</b>), rồi lấy hồ sơ trong kho.",
+          "vi": "Hàm <b>list</b> nhận người đang đăng nhập, id người già, và loại cần lọc (không có thì thôi).",
+          "file": "backend/src/services/medicalRecords.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "if (user.role === 'FAMILY' && elder.familyId.toString() === me) return elder;",
+          "title": "Người gác cửa: có phải người già của bạn?",
+          "say": "Trong <b>canAccessElder</b> (file access.js): trước đó đã tìm người già còn ACTIVE theo id, không thấy → 404. Tới dòng này: người thân chỉ qua được nếu <b>familyId</b> của người già đúng là mình. Đoán id của người khác cũng bị chặn: cuối hàm ném lỗi <b>FORBIDDEN</b> (403).",
+          "vi": "Nếu là người thân <b>và</b> người già này thuộc về mình thì cho qua, trả hồ sơ người già.",
+          "file": "backend/src/utils/access.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "const records = await MedicalRecord.find(filter).sort({ recordDate: -1, createdAt: -1 });",
+          "title": "Mở tủ kho medical_records",
+          "say": "Lấy mọi hồ sơ có elderId = người già này, xếp <b>ngày ghi nhận mới trước</b> (-1 = giảm dần). Bếp <b>không chia nhóm</b>; việc đó app làm.",
+          "vi": "Tìm trong bảng hồ sơ y tế theo điều kiện filter, sắp theo recordDate giảm dần, rồi createdAt giảm dần.",
+          "phieu": "Kho trả 2 hồ sơ (nội dung còn đang mã hóa)",
+          "file": "backend/src/services/medicalRecords.service.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "medicalHistory: { type: String, required: true }, // nội dung, đã mã hóa AES",
+          "title": "Khuôn của tủ: nội dung bị mã hóa",
+          "say": "Trong kho, ngăn <b>medicalHistory</b> không chứa chữ “Tăng huyết áp…” mà chứa một chuỗi đã <span class=term data-tip='Mã hóa = biến chữ thành chuỗi vô nghĩa; chỉ ai có khóa bí mật mới đổi ngược lại được.'>mã hóa</span> AES. Ai lén đọc được kho cũng không hiểu.",
+          "vi": "Trường <b>medicalHistory</b>: chuỗi, bắt buộc; ghi chú: đã mã hóa AES, đọc bằng decrypt().",
+          "file": "backend/src/models/MedicalRecord.model.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "medicalHistory: decrypt(r.medicalHistory),",
+          "title": "Giải mã từng hồ sơ trước khi trả",
+          "say": "<b>return records.map(toRecord)</b> chạy hàm <b>toRecord</b> cho từng hồ sơ. Ở đây nội dung được giải mã thành chữ đọc được. Dòng dưới: ngày chỉ giữ dạng YYYY-MM-DD, và nếu có tệp thì thay bằng một <b>đường link có chữ ký</b>, hết hạn sau 1 giờ.",
+          "vi": "Ô medicalHistory trả về = giải mã (decrypt) nội dung trong kho.",
+          "phieu": "2 hồ sơ: { loại, nội dung, ngày ghi nhận, tệp hoặc null }",
+          "file": "backend/src/services/medicalRecords.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "res.json({ data: await medicalRecordsService.list(user, req.params.id, req.query) });",
+          "title": "Đóng hộp, gửi trả",
+          "say": "Controller bỏ danh sách vào hộp JSON nhãn <b>data</b>, gửi về với mã 200.",
+          "vi": "Trả JSON <b>{ data: danh sách hồ sơ }</b>.",
+          "file": "backend/src/controllers/medicalRecords.controller.js"
+        },
+        {
+          "tr": 1,
+          "huong": "ve",
+          "tim": "if (res.data is Map) return res.data['data'];",
+          "title": "callApi mở hộp",
+          "say": "Lấy phần data đưa lại cho F08. Dòng await ở bước 5 hết chờ, biến <b>data</b> có giá trị.",
+          "vi": "Đưa ra phần <b>data</b> của trả lời.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "records = data;",
+          "title": "Cất danh sách, vẽ lại",
+          "say": "Dòng này nằm trong <b>setState</b>: cất danh sách vào biến <b>records</b>, xóa câu lỗi cũ, Flutter vẽ lại màn hình. Trước đó kiểm <b>mounted</b> (màn còn mở không).",
+          "vi": "Biến <b>records</b> giờ chứa danh sách hồ sơ vừa nhận.",
+          "file": "apps/mobile/lib/family_mode/f08_medical_records_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "for (final type in medicalTypeLabels.keys)",
+          "title": "App chia hồ sơ theo nhóm",
+          "say": "Đi lần lượt qua 6 loại trong <b>medicalTypeLabels</b> (Bệnh nền, Tiền sử bệnh, Dị ứng…). Loại nào có hồ sơ thì vẽ tiêu đề nhóm rồi các thẻ bên dưới; loại không có hồ sơ thì bỏ qua. Vì vậy màn thật chỉ hiện “Bệnh nền” và “Thuốc đang dùng”.",
+          "vi": "Với mỗi loại trong danh sách loại theo thứ tự cố định…",
+          "file": "apps/mobile/lib/family_mode/f08_medical_records_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "title: Text(record['medicalHistory'], maxLines: 2, overflow: TextOverflow.ellipsis),",
+          "title": "Vẽ từng thẻ hồ sơ",
+          "say": "Mỗi thẻ: nội dung tối đa 2 dòng (dài hơn thì thành “…”), dòng dưới là ngày ghi nhận dạng 09/11/2026, có tệp thì hiện 📎. Chạm thẻ → mở F09 để sửa.",
+          "vi": "Dòng chữ chính = nội dung hồ sơ, tối đa 2 dòng, dư thì cắt bằng dấu ba chấm.",
+          "file": "apps/mobile/lib/family_mode/f08_medical_records_screen.dart"
+        }
+      ]
+    },
+    {
+      "label": "Bấm nút + Thêm",
+      "goto": "F09",
+      "end": "Bấm + chỉ chuyển màn, <b>không gọi máy chủ</b>. Màn F08 vẫn mở bên dưới (và vẫn chặn chụp). Xem tiếp ở F09: điền form, đính kèm tệp rồi bấm Lưu.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "FloatingActionButton(onPressed: openForm, tooltip: 'Thêm', child: const Icon(Icons.add)),",
+          "title": "Nút + tròn ở góc dưới",
+          "say": "Nút nổi này chỉ hiện khi đã có ít nhất 1 hồ sơ (dòng trên: <b>hasNoRecords</b> thì không có nút). Chưa có hồ sơ thì giữa màn có nút “Thêm” riêng, cũng gọi <b>openForm</b>.",
+          "vi": "Tạo nút nổi có chữ gợi ý “Thêm”, biểu tượng +. Bấm → chạy <b>openForm</b>.",
+          "file": "apps/mobile/lib/family_mode/f08_medical_records_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "Future<void> openForm([Map<String, dynamic>? record]) async {",
+          "title": "Mở F09 và chờ quay về",
+          "say": "Không truyền <b>record</b> → F09 ở chế độ <b>thêm mới</b>; chạm một thẻ thì truyền record → F09 ở chế độ <b>sửa</b>. <b>Navigator.push</b> mở F09 rồi chờ; khi F09 đóng, dòng <b>loadRecords()</b> chạy để danh sách luôn mới.",
+          "vi": "Hàm <b>openForm</b> nhận record (có thể bỏ trống): mở F09, chờ đóng, rồi tải lại.",
+          "file": "apps/mobile/lib/family_mode/f08_medical_records_screen.dart"
+        }
+      ]
+    }
+  ]
+}

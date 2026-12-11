@@ -1,0 +1,288 @@
+{
+  "thuTu": 2,
+  "nhom": "Người thân",
+  "id": "F05",
+  "name": "F05 · Thêm người già",
+  "img": "anh/F05.jpg",
+  "gioiThieu": {
+    "lamGi": "Form thêm mới (hoặc sửa) hồ sơ một người già: họ tên, ngày sinh, giới tính, địa chỉ, số điện thoại, ghi chú, nhóm máu, bệnh nền. Khi sửa có thêm nút Xóa hồ sơ.",
+    "moTu": "Từ F04: nút + (thêm mới). Từ F06: nút Sửa (sửa hồ sơ).",
+    "file": "apps/mobile/lib/family_mode/f05_elder_form_screen.dart",
+    "api": [
+      "POST /elders — thêm người già",
+      "PUT /elders/:id — sửa hồ sơ",
+      "DELETE /elders/:id — xóa hồ sơ"
+    ]
+  },
+  "actions": [
+    {
+      "label": "Điền đủ rồi bấm Lưu",
+      "spot": {
+        "x": 50,
+        "y": 72.2,
+        "w": 90,
+        "h": 6
+      },
+      "end": "Hồ sơ mới đã nằm trong kho, app mở luôn màn F06 của người vừa tạo. Khác với F04: lần này phiếu là <b>POST</b> (gửi dữ liệu mới) và bếp <b>ghi</b> vào kho chứ không chỉ đọc.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "onPressed: saving ? null : saveElder,",
+          "title": "Bấm nút Lưu",
+          "say": "Đang lưu (<b>saving</b>) thì nút bị khóa để khỏi bấm 2 lần. Bình thường bấm sẽ chạy hàm <b>saveElder()</b>.",
+          "vi": "Nếu đang lưu thì nút không làm gì; nếu không thì chạy <b>saveElder</b>.",
+          "file": "apps/mobile/lib/family_mode/f05_elder_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final body = {",
+          "title": "Gom các ô thành 1 tờ phiếu",
+          "say": "Lấy chữ trong từng ô (họ tên, ngày sinh, địa chỉ…) xếp vào một tờ phiếu tên <b>body</b>.",
+          "vi": "Tạo biến <b>body</b> chứa các cặp “tên ô: giá trị”.",
+          "phieu": "Họ tên: Nguyễn Văn Bình · Ngày sinh: 1950-04-12 · Địa chỉ: 12 Lê Lợi, Q.1 · …",
+          "file": "apps/mobile/lib/family_mode/f05_elder_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final createdElder = await callApi('POST', '/elders', body);",
+          "title": "Gọi món: “tạo người già mới”",
+          "say": "<span class=term data-tip='POST = gửi dữ liệu mới lên để máy chủ tạo ra một thứ mới.'>POST</span> nghĩa là gửi dữ liệu mới lên để tạo. Cùng địa chỉ <b>/elders</b> như F04, nhưng khác kiểu phiếu nên bếp làm việc khác.",
+          "vi": "Chờ callApi gửi phiếu “POST /elders” kèm body. Kết quả (người vừa tạo) cất vào biến <b>createdElder</b>.",
+          "phieu": "TẠO · /elders  +  hồ sơ Nguyễn Văn Bình",
+          "file": "apps/mobile/lib/family_mode/f05_elder_form_screen.dart"
+        },
+        {
+          "tr": 1,
+          "huong": "di",
+          "tim": "final res = await dio.request(",
+          "title": "callApi kẹp thẻ và gửi đi",
+          "say": "Y hệt F04: callApi gắn <span class=term data-tip='Token = thẻ thành viên, gửi kèm mỗi lần gọi để máy chủ biết bạn là ai.'>token</span> rồi gửi phiếu qua Internet. Mọi màn hình đều đi qua đúng chỗ này.",
+          "vi": "Gửi yêu cầu đi, chờ trả lời.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "app.use('/api/v1/elders', require('./routes/elders.routes'));",
+          "title": "Lễ tân chuyển cho quầy elders",
+          "say": "Địa chỉ bắt đầu bằng /api/v1/elders → quầy <b>elders.routes.js</b>.",
+          "vi": "Mọi địa chỉ /api/v1/elders → file elders.routes.js.",
+          "file": "backend/src/app.js"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "controller.create,",
+          "title": "Quầy elders: POST / → create",
+          "say": "Lần này phiếu là POST nên route chọn hàm <b>controller.create</b> (vài dòng trên là <b>router.post('/', …)</b>).",
+          "vi": "POST /elders → chạy hàm <b>create</b> trong controller.",
+          "file": "backend/src/routes/elders.routes.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function create(req, res) {",
+          "title": "Quản lý ca kiểm thẻ, giao việc",
+          "say": "Đọc thẻ (checkLogin) để biết ai đang gọi, rồi đưa <b>req.body</b> (tờ phiếu) cho đầu bếp.",
+          "vi": "Hàm <b>create</b> nhận phiếu (req) và chỗ trả lời (res).",
+          "file": "backend/src/controllers/elders.controller.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function create(user, body) {",
+          "title": "Đầu bếp nhận việc tạo hồ sơ",
+          "say": "3 việc theo thứ tự: kiểm vai trò (người thân mới được tạo) → kiểm dữ liệu (bước sau) → cất vào kho.",
+          "vi": "Hàm <b>create</b> nhận người đang đăng nhập (user) và tờ phiếu (body).",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "function readElderInput(",
+          "title": "Kiểm tra từng ô trên phiếu",
+          "say": "<b>Không bao giờ tin dữ liệu từ app.</b> Bếp tự kiểm lại mọi ô: họ tên 2–100 chữ, ngày sinh hợp lệ, địa chỉ bắt buộc… Mỗi ô gọi một hàm nhỏ trong validators.js.",
+          "vi": "Hàm đọc và kiểm dữ liệu người già; đúng hết thì trả bản sạch.",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "function address(v) {",
+          "title": "Ví dụ: hàm kiểm ô Địa chỉ",
+          "say": "Địa chỉ phải là chữ, không rỗng, tối đa 300 ký tự. Đúng → trả <b>null</b> (không có lỗi). Sai → trả câu báo lỗi.",
+          "vi": "Hàm <b>address</b> nhận giá trị v của ô Địa chỉ và trả: null nếu đúng, câu lỗi nếu sai.",
+          "file": "backend/src/utils/validators.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "const elder = await Elder.create({ ...data, familyId: user._id });",
+          "title": "Cất hồ sơ mới vào kho",
+          "say": "Ghi hồ sơ vào bảng elders, kèm <b>familyId</b> = người thân đang đăng nhập. Nhờ vậy lần sau F04 lọc được “người già của tôi”.",
+          "vi": "Tạo 1 bản ghi Elder từ dữ liệu sạch, thêm familyId = id của tôi.",
+          "phieu": "Kho: thêm 1 hồ sơ mới, MongoDB tự cấp id",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "address: { type: String, required: true },",
+          "title": "Khuôn của tủ kho",
+          "say": "<span class=term data-tip='Model = bản mô tả một loại dữ liệu trong kho: có những ngăn nào, ngăn nào bắt buộc.'>Model</span> Elder mô tả mỗi hồ sơ có những ngăn nào. Ngăn địa chỉ là chữ và <b>bắt buộc</b>, lý do ghi bên cạnh: dùng khi đi cứu hộ.",
+          "vi": "Trường <b>address</b>: kiểu chuỗi, bắt buộc phải có.",
+          "file": "backend/src/models/Elder.model.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "res.status(201).json({ data: await eldersService.create(user, req.body) });",
+          "title": "Trả về: 201 = đã tạo",
+          "say": "Mã <b>201</b> nghĩa là “đã tạo mới thành công”. Hộp trả về chứa hồ sơ vừa tạo (có id).",
+          "vi": "Trả mã 201 kèm JSON <b>{ data: hồ sơ mới }</b>.",
+          "phieu": "Hồ sơ mới: id 6b1c…, Nguyễn Văn Bình",
+          "file": "backend/src/controllers/elders.controller.js"
+        },
+        {
+          "tr": 1,
+          "huong": "ve",
+          "tim": "if (res.data is Map) return res.data['data'];",
+          "title": "callApi mở hộp",
+          "say": "Lấy phần data, đưa lại cho F05. Dòng await ở bước 3 hết chờ, biến <b>createdElder</b> có giá trị.",
+          "vi": "Đưa ra phần <b>data</b> của trả lời.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "showToast(context, 'Đã thêm người cao tuổi', success: true);",
+          "title": "Báo “Đã thêm người cao tuổi”",
+          "say": "Hiện thông báo xanh nhỏ ở dưới màn hình.",
+          "vi": "Hiện toast thành công.",
+          "file": "apps/mobile/lib/family_mode/f05_elder_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => ElderScreen(elderId: createdElder['id'])));",
+          "title": "Mở F06 của người vừa tạo",
+          "say": "Thay màn F05 bằng màn chi tiết F06, dùng <b>id</b> bếp vừa trả về. Ngay lúc F05 bị thay, hàm openScreen() bên F04 hết chờ và gọi load(), nên bấm Back về F04 là đã thấy người mới.",
+          "vi": "Đổi sang màn ElderScreen (F06) với elderId = id người vừa tạo.",
+          "file": "apps/mobile/lib/family_mode/f05_elder_form_screen.dart"
+        }
+      ]
+    },
+    {
+      "label": "Bỏ trống Địa chỉ rồi bấm Lưu",
+      "bad": true,
+      "end": "Bếp phát hiện lỗi nên <b>dừng ngay, không ghi gì vào kho</b>. Lỗi đi ngược về đúng ô đang sai. Mọi màn hình khác báo lỗi theo đúng đường này.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "onPressed: saving ? null : saveElder,",
+          "title": "Bấm nút Lưu",
+          "say": "Giống trường hợp thành công: bấm → chạy <b>saveElder()</b>.",
+          "vi": "Nếu không đang lưu thì chạy <b>saveElder</b>.",
+          "file": "apps/mobile/lib/family_mode/f05_elder_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final body = {",
+          "title": "Gom phiếu, ô Địa chỉ đang trống",
+          "say": "App vẫn gửi đi. Việc kiểm tra là của bếp (máy chủ), để không ai lách được bằng cách sửa app.",
+          "vi": "Tạo body; riêng address là chuỗi rỗng.",
+          "phieu": "Họ tên: Nguyễn Văn Bình · Ngày sinh: 1950-04-12 · Địa chỉ: (trống)",
+          "file": "apps/mobile/lib/family_mode/f05_elder_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final createdElder = await callApi('POST', '/elders', body);",
+          "title": "Gửi phiếu POST /elders",
+          "say": "callApi kẹp thẻ, gửi đi như bình thường.",
+          "vi": "Chờ callApi gửi POST /elders.",
+          "file": "apps/mobile/lib/family_mode/f05_elder_form_screen.dart"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "controller.create,",
+          "title": "Lễ tân → quầy elders → create",
+          "say": "app.js chuyển sang elders.routes.js, route chọn <b>controller.create</b>.",
+          "vi": "POST /elders → hàm create.",
+          "file": "backend/src/routes/elders.routes.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "function readElderInput(",
+          "title": "Bếp kiểm từng ô",
+          "say": "Tới bước kiểm dữ liệu, mỗi ô được kiểm bằng một hàm nhỏ.",
+          "vi": "Đọc và kiểm dữ liệu người già.",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "loi",
+          "tim": "const ok = typeof v === 'string' && v.trim() !== '' && v.trim().length <= 300;",
+          "title": "Ô Địa chỉ sai!",
+          "say": "Trong hàm <b>address(v)</b>, dòng này kiểm địa chỉ. Địa chỉ rỗng → dòng ngay dưới trả câu <b>“Địa chỉ bắt buộc, tối đa 300 ký tự”</b>.",
+          "vi": "<b>ok</b> chỉ đúng khi v là chữ <b>và</b> không rỗng <b>và</b> dài tối đa 300. Ở đây v rỗng nên ok = false.",
+          "phieu": "❌ address: Địa chỉ bắt buộc, tối đa 300 ký tự",
+          "file": "backend/src/utils/validators.js"
+        },
+        {
+          "tr": 3,
+          "huong": "loi",
+          "tim": "function throwIfInvalid(results) {",
+          "title": "Gom lỗi, dừng nấu",
+          "say": "Hàm này gom các ô sai thành danh sách rồi <b>ném lỗi</b> <span class=term data-tip='Mã lỗi khi dữ liệu gửi lên không hợp lệ. Kèm details: ô nào sai, câu báo gì.'>VALIDATION_ERROR</span>. Các dòng sau (cất vào kho) <b>không chạy nữa</b>.",
+          "vi": "Lọc ra các ô có câu lỗi; có ít nhất 1 ô thì throw AppError('VALIDATION_ERROR').",
+          "file": "backend/src/utils/validators.js"
+        },
+        {
+          "tr": 2,
+          "huong": "loi",
+          "tim": "if (err instanceof AppError) {",
+          "title": "Mọi lỗi về chung một chỗ",
+          "say": "Lỗi ném ra ở đâu cũng chạy về đúng hàm này ở cuối <b>app.js</b>. Nó đóng hộp lỗi <b>{ error: { code, message, details } }</b> và trả mã 400.",
+          "vi": "Nếu là lỗi của mình (AppError) thì trả mã lỗi + câu báo + chi tiết.",
+          "phieu": "400 · VALIDATION_ERROR · address: Địa chỉ bắt buộc…",
+          "file": "backend/src/app.js"
+        },
+        {
+          "tr": 1,
+          "huong": "loi",
+          "tim": "throw ApiError(err['code'], err['message'], err['details']);",
+          "title": "callApi biến hộp lỗi thành ApiError",
+          "say": "Thay vì trả data, callApi <b>ném</b> ApiError lên cho màn hình bắt.",
+          "vi": "Ném lỗi ApiError với mã, câu báo và chi tiết từng ô.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "tim": "if (apiError.code == 'VALIDATION_ERROR') {",
+          "title": "F05 bắt lỗi",
+          "say": "Khối <b>catch</b> trong saveElder() bắt được ApiError (đặt tên là apiError). Là lỗi dữ liệu → lấy câu báo của từng ô cất vào <b>fieldErrors</b>.",
+          "vi": "Nếu mã lỗi là VALIDATION_ERROR thì lấy lỗi của từng ô.",
+          "file": "apps/mobile/lib/family_mode/f05_elder_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "tim": "decoration: InputDecoration(labelText: 'Địa chỉ *', errorText: fieldErrors['address']),",
+          "title": "Chữ đỏ hiện dưới ô Địa chỉ",
+          "say": "Ở cuối saveElder(), dòng <b>setState(() => saving = false)</b> làm màn vẽ lại. Lúc vẽ lại, ô Địa chỉ đọc <b>fieldErrors['address']</b> và hiện câu đó bằng chữ đỏ. Bạn sửa ô rồi bấm Lưu lại.",
+          "vi": "Ô Địa chỉ: nhãn “Địa chỉ *”, chữ lỗi lấy từ fieldErrors['address'].",
+          "file": "apps/mobile/lib/family_mode/f05_elder_form_screen.dart"
+        }
+      ]
+    }
+  ]
+}
