@@ -167,7 +167,6 @@ class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
             Text('${elder['fullName']} · ${elder['age']} tuổi', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 4),
             Text(elder['address']),
-            if (healthLine(elder).isNotEmpty) Text(healthLine(elder), style: const TextStyle(color: textMuted)),
             const SizedBox(height: 8),
             Align(alignment: Alignment.centerLeft, child: planChip(elder['plan'])),
             const SizedBox(height: 16),
@@ -268,13 +267,14 @@ class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
   }
 
   // Mục "Hồ sơ y tế" → F08
+  // Nhóm máu + bệnh khai ở F05 hiện trong F08, không hiện ở đây
   Widget medicalRecordsItem() {
     return Card(
       child: ListTile(
         leading: const Icon(Icons.medical_information_outlined),
         title: const Text('Hồ sơ y tế'),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => openScreen(MedicalRecordsScreen(elderId: widget.elderId)),
+        onTap: () => openScreen(MedicalRecordsScreen(elderId: widget.elderId, elder: elder!)),
       ),
     );
   }

@@ -350,7 +350,7 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
   tự — dùng cho cứu hộ), SĐT NCT (V-PHONE, không bắt buộc), ghi chú (V-TEXT), **nhóm máu** (A / B / AB / O, không bắt buộc),
   **danh sách bệnh** (tick nhiều, không bắt buộc — lấy từ phần "Tiền sử bản thân" của Giấy khám sức khỏe Mẫu số 03, chỉ giữ
   bệnh cứu hộ cần biết: Tăng huyết áp · Bệnh tim mạch · Máy tạo nhịp, stent, mổ tim · Đái tháo đường · Tai biến, liệt · Ngất, chóng mặt, mất ý thức · Hen, bệnh phổi, khó thở · Bệnh thận, lọc máu · Thần kinh, tâm thần, sa sút trí tuệ · Bệnh cột sống · Giảm thị lực, thính lực, thăng bằng). Bệnh khác ghi ở hồ sơ y tế (FR-11). Lưu → F06.
-  Nhóm máu và danh sách bệnh hiện ở F06, C05, C07 và R02 (nhân viên hiện trường).
+  Nhóm máu và danh sách bệnh hiện ở F08 (Hồ sơ y tế), C05, C07 và R02 (nhân viên hiện trường).
 - **Xóa:** theo QT-12; vi phạm → `ELDER_HAS_ACTIVE_SUBSCRIPTION`. Hỏi xác nhận "Xóa hồ sơ {tên}? Máy NCT sẽ bị gỡ, camera và
   hồ sơ y tế bị xóa."
 - **Quy tắc:** QT-02, QT-12.
