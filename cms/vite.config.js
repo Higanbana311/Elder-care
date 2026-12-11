@@ -13,4 +13,6 @@ export default defineConfig({
       '/socket.io': { target: 'http://localhost:3000', ws: true },
     },
   },
+  // Chạy trên PC nhóm qua Tailscale: mở bằng tên http://eldercare hoặc *.ts.net (Vite mặc định chặn tên miền lạ → 403)
+  preview: { allowedHosts: ['eldercare', '.ts.net'] },
 })
