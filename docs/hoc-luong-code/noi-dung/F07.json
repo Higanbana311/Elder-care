@@ -1,0 +1,459 @@
+{
+  "thuTu": 4,
+  "nhom": "Người thân",
+  "id": "F07",
+  "name": "F07 · Mã QR gắn máy",
+  "img": "anh/F07.jpg",
+  "gioiThieu": {
+    "lamGi": "Hiện một mã QR (sống 5 phút) trên điện thoại người thân, kèm đồng hồ đếm ngược. Điện thoại người già mở ElderCare (màn E01) và quét mã này để “gắn máy”: từ đó máy người già gửi được SOS cho người già đó.",
+    "moTu": "Từ F06: nút “Gắn máy người cao tuổi” (chưa có máy) hoặc “Gắn máy khác” (đã có máy).",
+    "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart",
+    "api": [
+      "POST /elders/:id/pair-code — xin mã QR mới",
+      "GET /elders/:id/pair-status?since=… — hỏi: máy người già đã quét mã chưa?"
+    ]
+  },
+  "actions": [
+    {
+      "label": "Mở màn hình (tự tạo mã QR)",
+      "spot": {
+        "x": 50,
+        "y": 50.4,
+        "w": 63.1,
+        "h": 28.2
+      },
+      "end": "Mã QR và đồng hồ “Còn 4:59” hiện ra. Điểm mới so với F04–F06: máy chủ <b>tạo ra một bí mật</b> (mã ngẫu nhiên), đưa mã thật cho app đúng 1 lần, còn trong kho <b>chỉ giữ bản băm</b>.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "createNewCode();",
+          "title": "Màn F07 vừa mở ra",
+          "say": "Dòng này nằm trong <b>initState()</b>, chạy 1 lần khi màn vừa mở: xin mã mới ngay, người dùng không phải bấm gì.",
+          "vi": "Gọi hàm <b>createNewCode</b> (xin mã mới).",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "Future<void> createNewCode() async {",
+          "title": "Dọn mã cũ, hiện vòng xoay",
+          "say": "Dòng đầu hàm tắt đồng hồ cũ (nếu có). Rồi setState đặt <b>qrText = null</b>: chưa có mã nên màn hiện vòng xoay. Hàm này cũng chạy khi bấm “Thử lại” hay “Tạo mã mới”.",
+          "vi": "Tạo hàm <b>createNewCode</b>; <b>async</b> = trong hàm có chỗ phải chờ mạng.",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final data = await callApi('POST', '/elders/${widget.elderId}/pair-code');",
+          "title": "Gọi món: “cho tôi một mã gắn máy”",
+          "say": "<span class=term data-tip='POST = gửi yêu cầu để máy chủ tạo ra một thứ mới.'>POST</span> vì máy chủ phải <b>tạo</b> mã mới. Phiếu không kèm dữ liệu gì: mã người già đã nằm trong địa chỉ.",
+          "vi": "Chờ callApi gửi “POST /elders/&lt;mã người già&gt;/pair-code”. Kết quả cất vào <b>data</b>.",
+          "phieu": "TẠO · /elders/(id ông An)/pair-code",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 1,
+          "huong": "di",
+          "tim": "final res = await dio.request(",
+          "title": "callApi kẹp thẻ và gửi đi",
+          "say": "Như mọi màn: gắn <span class=term data-tip='Token = thẻ thành viên, gửi kèm mỗi lần gọi để máy chủ biết bạn là ai.'>token</span> của người thân rồi gửi qua Internet.",
+          "vi": "Gửi yêu cầu đi, chờ trả lời.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "app.use('/api/v1/elders', require('./routes/elders.routes'));",
+          "title": "Lễ tân chuyển cho quầy elders",
+          "say": "Địa chỉ bắt đầu bằng /api/v1/elders → quầy <b>elders.routes.js</b>.",
+          "vi": "Mọi địa chỉ /api/v1/elders → file elders.routes.js.",
+          "file": "backend/src/app.js"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "router.post('/:id/pair-code', /* #swagger.tags = ['Elders'] */ controller.createPairCode);",
+          "title": "Quầy elders: POST /:id/pair-code",
+          "say": "Phiếu POST, địa chỉ <b>/:id/pair-code</b> → hàm <b>controller.createPairCode</b>. Mã người già vào <b>req.params.id</b>.",
+          "vi": "POST /elders/&lt;mã&gt;/pair-code → chạy hàm <b>createPairCode</b> trong controller.",
+          "file": "backend/src/routes/elders.routes.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function createPairCode(req, res) {",
+          "title": "Quản lý ca kiểm thẻ",
+          "say": "Đọc thẻ (checkLogin) để biết ai đang gọi, rồi giao cho đầu bếp.",
+          "vi": "Hàm <b>createPairCode</b> nhận phiếu (req) và chỗ trả lời (res).",
+          "file": "backend/src/controllers/elders.controller.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function createPairCode(user, elderId) {",
+          "title": "Đầu bếp kiểm quyền trước",
+          "say": "2 dòng dưới: <b>requireFamily</b> (chỉ người thân) và <b>canAccessElder</b>, đúng hàm F06 dùng: lấy hồ sơ trong kho và kiểm đây là người già của bạn.",
+          "vi": "Hàm <b>createPairCode</b> nhận người đang đăng nhập và mã người già.",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "const code = randomToken(16);",
+          "title": "Bốc thăm một mã ngẫu nhiên",
+          "say": "<b>randomToken</b> (trong crypto.js) lấy 16 byte ngẫu nhiên an toàn rồi viết thành chữ kiểu <span class=term data-tip='base64url = cách viết dữ liệu bằng chữ cái, số, dấu - và _ ; dùng được ngay trong địa chỉ web hay mã QR.'>base64url</span>, khoảng 22 ký tự. Không ai đoán trước được.",
+          "vi": "Tạo mã ngẫu nhiên từ 16 byte, cất vào <b>code</b>.",
+          "phieu": "code = Xy7…(22 ký tự)",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "const expiresAt = new Date(Date.now() + C.PAIR_CODE_MINUTES * 60000);",
+          "title": "Hạn dùng: 5 phút",
+          "say": "<b>PAIR_CODE_MINUTES</b> = 5 (trong constants.js). 60000 mili-giây = 1 phút. Quá giờ này mã vô dụng.",
+          "vi": "Giờ hết hạn = bây giờ + 5 × 60000 mili-giây.",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "elder.pairCodeHash = sha256(code);",
+          "title": "Chỉ giữ bản băm",
+          "say": "Không cất mã thật mà cất <b>bản băm</b> của nó. Lỡ ai xem trộm được kho cũng không biết mã thật để gắn máy lạ. Ghi chú cuối dòng: mã thật chỉ trả về <b>1 lần</b> ở đây.",
+          "vi": "Ngăn <b>pairCodeHash</b> của hồ sơ = băm SHA-256 của code.",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "return crypto.createHash('sha256').update(text).digest('hex');",
+          "title": "Băm là gì?",
+          "say": "<span class=term data-tip='Băm (hash) = biến một chuỗi thành một “vân tay” dài cố định. Cùng chuỗi luôn ra cùng vân tay, nhưng từ vân tay không lần ngược ra chuỗi được.'>Băm SHA-256</span> biến mã thành một dãy 64 ký tự. Đi xuôi dễ, đi ngược không được. Sau này máy người già gửi mã lên, bếp băm lại rồi so hai bản băm.",
+          "vi": "Băm chuỗi <b>text</b> bằng SHA-256, trả về dạng hex (chữ số 0–9, a–f).",
+          "file": "backend/src/utils/crypto.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "pairCodeHash: { type: String },",
+          "title": "Cất vào tủ kho",
+          "say": "Hồ sơ người già có sẵn 2 ngăn <b>pairCodeHash</b> và <b>pairCodeExpiresAt</b>. Service gán 2 ngăn này rồi <b>elder.save()</b> ghi vào kho. Mã cũ (nếu có) bị ghi đè nên QR cũ hết dùng được.",
+          "vi": "Trường <b>pairCodeHash</b>: kiểu chuỗi (bản băm của mã QR).",
+          "phieu": "Kho: hồ sơ ông An, pairCodeHash = 9f2c…, hết hạn 10:05",
+          "file": "backend/src/models/Elder.model.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "return { code, qrText: 'eldercare://pair?code=' + code, expiresAt };",
+          "title": "Đóng gói chữ cho mã QR",
+          "say": "Trả về mã thật, <b>qrText</b> (chữ sẽ vẽ thành QR, dạng “eldercare://pair?code=…”) và giờ hết hạn. Máy người già chỉ nhận QR có đúng dạng này.",
+          "vi": "Trả về { code, qrText = “eldercare://pair?code=” + code, expiresAt }.",
+          "phieu": "qrText: eldercare://pair?code=Xy7… · hết hạn 10:05",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "res.status(201).json({ data: await eldersService.createPairCode(user, req.params.id) });",
+          "title": "Trả về: 201 = đã tạo",
+          "say": "Mã <b>201</b>: đã tạo mới thành công, hộp <b>data</b> chứa mã vừa tạo.",
+          "vi": "Trả mã 201 kèm JSON <b>{ data: { code, qrText, expiresAt } }</b>.",
+          "file": "backend/src/controllers/elders.controller.js"
+        },
+        {
+          "tr": 1,
+          "huong": "ve",
+          "tim": "if (res.data is Map) return res.data['data'];",
+          "title": "callApi mở hộp",
+          "say": "Lấy phần data đưa lại cho F07. Dòng await ở bước 3 hết chờ.",
+          "vi": "Đưa ra phần <b>data</b> của trả lời.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "qrText = data['qrText'];",
+          "title": "Cất chữ QR và giờ hết hạn",
+          "say": "Trong setState: cất <b>qrText</b>, dòng dưới cất <b>expiresAt</b> (giờ hết hạn theo đồng hồ máy chủ). App không dùng tới <b>code</b> riêng lẻ.",
+          "vi": "Biến <b>qrText</b> = phần qrText máy chủ gửi về.",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "final since = expiresAt!.subtract(const Duration(minutes: pairCodeMinutes)).toUtc().toIso8601String();",
+          "title": "Tính lại “lúc tạo mã”",
+          "say": "Lấy giờ hết hạn trừ 5 phút ra <b>since</b> = lúc máy chủ tạo mã. Dùng giờ của máy chủ chứ không dùng giờ điện thoại, vì đồng hồ điện thoại có thể lệch. Lát nữa dùng since để hỏi “đã quét chưa”.",
+          "vi": "since = expiresAt − 5 phút, đổi sang giờ UTC, viết thành chuỗi ISO (vd 2026-12-10T03:00:00.000Z).",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {",
+          "title": "Bật đồng hồ chạy mỗi giây",
+          "say": "<span class=term data-tip='Timer.periodic = hẹn giờ lặp lại: cứ mỗi khoảng thời gian thì chạy đoạn code bên trong một lần.'>Timer.periodic</span>: mỗi giây chạy đoạn bên trong 1 lần: hết giờ thì tắt, vẽ lại đồng hồ, cứ 2 giây hỏi máy chủ (xem luồng sau).",
+          "vi": "Tạo đồng hồ lặp mỗi 1 giây, cất vào <b>countdownTimer</b>.",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "QrImageView(data: qrText!, size: 260),",
+          "title": "Vẽ mã QR",
+          "say": "Thư viện <b>qr_flutter</b> biến chữ qrText thành hình QR 260 điểm ảnh. Bên dưới là dòng “Còn m:ss” tính từ <b>secondsLeft</b> (giờ hết hạn − bây giờ) và câu hướng dẫn cho người già.",
+          "vi": "Vẽ ảnh QR từ chữ <b>qrText</b>, cỡ 260.",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        }
+      ]
+    },
+    {
+      "label": "Chờ máy người già quét (hỏi mỗi 2 giây)",
+      "spot": {
+        "x": 50,
+        "y": 67.3,
+        "w": 20,
+        "h": 3.1
+      },
+      "goto": "F06",
+      "end": "Cách này gọi là <span class=term data-tip='Polling = hỏi đi hỏi lại theo chu kỳ cho tới khi có câu trả lời mong muốn.'>polling</span>: F07 không được máy chủ báo tin, nên tự hỏi mỗi 2 giây. Khi paired = true, F07 đóng, F06 tải lại và thấy “Đã gắn lúc …” mới.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "if (timer.tick % 2 == 0) checkIfPaired(since);",
+          "title": "Cứ 2 giây hỏi một lần",
+          "say": "Mỗi giây đồng hồ chạy một lần; <b>timer.tick</b> đếm số lần đã chạy. Số lần chẵn (2, 4, 6…) thì gọi <b>checkIfPaired</b>. Dòng trên là setState để vẽ lại “Còn m:ss”.",
+          "vi": "Nếu số lần chạy chia hết cho 2 thì hỏi máy chủ, kèm since.",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "'/elders/${widget.elderId}/pair-status?since=${Uri.encodeQueryComponent(since)}',",
+          "title": "Gọi món: “máy người già quét chưa?”",
+          "say": "Phiếu GET (chỉ hỏi). Phần sau dấu <b>?</b> là <span class=term data-tip='Query = thông tin phụ gắn sau dấu ? trong địa chỉ, dạng tên=giá trị.'>query</span>: since = lúc tạo mã. <b>Uri.encodeQueryComponent</b> đổi các dấu như “:” thành dạng an toàn để đặt trong địa chỉ.",
+          "vi": "Địa chỉ: /elders/&lt;mã người già&gt;/pair-status?since=&lt;lúc tạo mã&gt;.",
+          "phieu": "LẤY · /elders/(id ông An)/pair-status?since=(lúc tạo mã)",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "router.get('/:id/pair-status', /* #swagger.tags = ['Elders'] */ controller.pairStatus);",
+          "title": "Lễ tân → quầy elders → pairStatus",
+          "say": "callApi kẹp thẻ gửi đi, app.js chuyển sang elders.routes.js. Phần <b>?since=…</b> không tính vào đường dẫn; Express cất nó vào <b>req.query</b>.",
+          "vi": "GET /elders/&lt;mã&gt;/pair-status → hàm <b>pairStatus</b> trong controller.",
+          "file": "backend/src/routes/elders.routes.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "res.json({ data: await eldersService.pairStatus(user, req.params.id, req.query) });",
+          "title": "Quản lý ca chuyển cả query",
+          "say": "Dòng trên kiểm thẻ (checkLogin). Dòng này đưa cho đầu bếp: người gọi, mã người già và <b>req.query</b> (có since).",
+          "vi": "Chờ service trả lời rồi gửi về JSON <b>{ data: … }</b>.",
+          "file": "backend/src/controllers/elders.controller.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "const sinceDate = since ? new Date(since) : new Date(0);",
+          "title": "Đọc since thành giờ",
+          "say": "Có since thì đổi chuỗi thành giờ thật; không gửi thì lấy mốc năm 1970. Dòng dưới: chuỗi không phải giờ hợp lệ → lỗi VALIDATION_ERROR. Sau đó <b>canAccessElder</b> lấy hồ sơ trong kho và kiểm quyền, như mọi lần.",
+          "vi": "sinceDate = giờ đọc từ since (nếu có), không thì mốc 0.",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "const pairedAt = elder.device ? elder.device.pairedAt : null;",
+          "title": "Máy gắn lúc nào?",
+          "say": "Nhìn ngăn <b>device</b> của hồ sơ vừa lấy từ kho. Có máy → lấy giờ gắn <b>pairedAt</b>. Giờ này do máy người già ghi lúc quét mã (xem luồng “Điện thoại người già quét mã”).",
+          "vi": "pairedAt = giờ gắn máy nếu có máy, không thì null.",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "return { paired: !!pairedAt && pairedAt > sinceDate, pairedAt };",
+          "title": "So với “lúc tạo mã”",
+          "say": "Chỉ có máy thôi chưa đủ: phải gắn <b>sau</b> lúc tạo mã. Vì sao? Bấm “Gắn máy khác” thì người già <b>đã có máy cũ</b>, pairedAt cũ có sẵn. Không so với since thì F07 báo “đã gắn” ngay khi chưa ai quét.",
+          "vi": "paired = có pairedAt <b>và</b> pairedAt muộn hơn since. Trả về kèm pairedAt.",
+          "phieu": "Chưa quét: paired = false · Vừa quét xong: paired = true",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 1,
+          "huong": "ve",
+          "tim": "if (res.data is Map) return res.data['data'];",
+          "title": "callApi mở hộp",
+          "say": "Đưa phần data (<b>{ paired, pairedAt }</b>) lại cho checkIfPaired.",
+          "vi": "Đưa ra phần <b>data</b> của trả lời.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "if (data['paired'] == true && mounted) {",
+          "title": "Đã quét chưa?",
+          "say": "paired = false → không làm gì, 2 giây sau hỏi lại. Lỗi mạng cũng bỏ qua (khối <b>on ApiError</b> ở dưới để trống). paired = true và màn còn mở → đi tiếp.",
+          "vi": "Nếu paired là true <b>và</b> màn còn mở thì làm khối bên trong.",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "showToast(context, 'Đã gắn máy', success: true);",
+          "title": "Tắt đồng hồ, báo “Đã gắn máy”",
+          "say": "Dòng trên tắt đồng hồ để thôi hỏi. Dòng này hiện thông báo xanh.",
+          "vi": "Hiện toast thành công “Đã gắn máy”.",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "Navigator.pop(context);",
+          "title": "Đóng F07, về F06",
+          "say": "<b>pop</b> = đóng màn này. Bên F06, hàm openScreen() hết chờ và gọi <b>load()</b>, nên thẻ máy hiện giờ gắn mới. Khi F07 đóng, <b>dispose()</b> cũng tắt đồng hồ cho chắc.",
+          "vi": "Đóng màn hiện tại, quay về màn trước (F06).",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        }
+      ]
+    },
+    {
+      "label": "Điện thoại người già quét mã (bên E01)",
+      "spot": {
+        "x": 50,
+        "y": 73.1,
+        "w": 88.3,
+        "h": 5
+      },
+      "goto": "E01",
+      "end": "Đây là lúc 2 điện thoại “gặp nhau” qua kho: E01 ghi <b>pairedAt</b>, F07 (đang hỏi mỗi 2 giây) đọc thấy pairedAt mới nên báo “Đã gắn máy”. Hai máy không nói chuyện trực tiếp với nhau.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final data = await callApi('POST', '/device/pair', {'code': code});",
+          "title": "Máy người già gửi mã vừa quét",
+          "say": "Đây là màn E01 trên <b>điện thoại người già</b>. Camera đọc QR, hàm readPairCode (phía trên) tách lấy phần <b>code</b> từ “eldercare://pair?code=…”, rồi gửi mã thật lên quầy <b>/device</b>.",
+          "vi": "Chờ callApi gửi “POST /device/pair” kèm { code }. Kết quả cất vào <b>data</b>.",
+          "phieu": "TẠO · /device/pair + code = Xy7…",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "res.status(201).json({ data: await deviceService.pair(req.body) });",
+          "title": "Không có checkLogin",
+          "say": "Máy người già <b>không có tài khoản</b>, nên controller này không kiểm thẻ. Thứ chứng minh quyền chính là <b>mã QR</b>: ai có mã còn hạn thì được gắn.",
+          "vi": "Đưa req.body (có code) cho deviceService.pair; trả mã 201 kèm kết quả.",
+          "file": "backend/src/controllers/device.controller.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "{ pairCodeHash: sha256(code), pairCodeExpiresAt: { $gt: now }, status: 'ACTIVE' },",
+          "title": "Băm lại rồi tìm trong kho",
+          "say": "Bếp băm mã vừa nhận rồi tìm hồ sơ có <b>đúng bản băm đó</b>, <b>còn hạn</b> và chưa bị xóa. Đây là lý do chỉ cần lưu bản băm: cùng mã thì băm ra cùng kết quả.",
+          "vi": "Điều kiện tìm: pairCodeHash = băm(code) <b>và</b> hạn &gt; bây giờ <b>và</b> status ACTIVE.",
+          "file": "backend/src/services/device.service.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "$set: { device: { keyHash: sha256(key), pairedAt: now, lastSeenAt: now, offlineNotified: false } },",
+          "title": "Ghi máy mới vào hồ sơ",
+          "say": "Tìm thấy thì ghi đè ngăn <b>device</b>: bản băm của khóa thiết bị mới, <b>pairedAt = bây giờ</b>. Máy cũ (nếu có) mất hiệu lực vì khóa cũ không còn khớp.",
+          "vi": "Đặt device = { keyHash: băm(khóa mới), pairedAt: bây giờ, lastSeenAt: bây giờ, offlineNotified: false }.",
+          "phieu": "Kho: hồ sơ ông An, device.pairedAt = 10:01:30",
+          "file": "backend/src/services/device.service.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "$unset: { pairCodeHash: 1, pairCodeExpiresAt: 1 },",
+          "title": "Xóa mã: chỉ dùng được 1 lần",
+          "say": "Cùng lệnh đó xóa luôn mã. Hai máy quét cùng lúc thì chỉ máy đầu được; máy sau không tìm thấy mã nữa, nhận lỗi PAIR_CODE_INVALID.",
+          "vi": "Bỏ 2 ngăn pairCodeHash và pairCodeExpiresAt khỏi hồ sơ.",
+          "file": "backend/src/services/device.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "return { deviceKey: key, elder: { id: elder.id, fullName: elder.fullName } };",
+          "title": "Trao chìa khóa riêng cho máy người già",
+          "say": "Máy người già nhận <b>deviceKey</b> (khóa thật, chỉ trả 1 lần) và cất đi. Từ nay mỗi lần gọi máy chủ nó gửi khóa này thay cho thẻ đăng nhập. E01 chuyển sang E02 (xin quyền).",
+          "vi": "Trả về { deviceKey: khóa, elder: { id, fullName } }.",
+          "file": "backend/src/services/device.service.js"
+        }
+      ]
+    },
+    {
+      "label": "Hết 5 phút chưa ai quét → Tạo mã mới",
+      "bad": true,
+      "end": "Mã cũ đã quá hạn nên kho không còn nhận nó (bếp tìm với điều kiện còn hạn). Tạo mã mới đi lại đúng đường của luồng mở màn và <b>ghi đè</b> bản băm cũ.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "loi",
+          "tim": "if (secondsLeft == 0) timer.cancel();",
+          "title": "Đồng hồ về 0 thì tắt",
+          "say": "<b>secondsLeft</b> = giờ hết hạn − bây giờ (không bao giờ âm). Về 0 thì tắt đồng hồ: thôi đếm, thôi hỏi máy chủ.",
+          "vi": "Nếu số giây còn lại là 0 thì dừng đồng hồ.",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "tim": "final isExpired = qrText != null && secondsLeft == 0;",
+          "title": "Màn biết mã đã hết hạn",
+          "say": "Trong <b>build()</b>: có mã mà còn 0 giây → hết hạn. Màn chọn vẽ <b>buildExpired()</b> thay cho QR, nên QR cũ biến mất.",
+          "vi": "<b>isExpired</b> đúng khi đã có qrText <b>và</b> còn 0 giây.",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "FilledButton(onPressed: createNewCode, child: const Text('Tạo mã mới')),",
+          "title": "Bấm “Tạo mã mới”",
+          "say": "Dưới chữ “Mã đã hết hạn” là nút này. Bấm → chạy lại <b>createNewCode()</b>, đúng hàm lúc mở màn.",
+          "vi": "Nút “Tạo mã mới”: bấm → chạy createNewCode.",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final data = await callApi('POST', '/elders/${widget.elderId}/pair-code');",
+          "title": "Xin mã mới",
+          "say": "Lại gửi POST /elders/:id/pair-code như luồng mở màn.",
+          "vi": "Chờ callApi gửi “POST /elders/&lt;mã&gt;/pair-code”.",
+          "phieu": "TẠO · /elders/(id ông An)/pair-code",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "elder.pairCodeHash = sha256(code);",
+          "title": "Mã mới đè lên mã cũ",
+          "say": "Bếp bốc mã mới, ghi bản băm mới vào cùng ngăn pairCodeHash, hạn mới thêm 5 phút. Ai còn giữ ảnh QR cũ cũng không gắn được nữa.",
+          "vi": "pairCodeHash = băm SHA-256 của mã mới.",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "QrImageView(data: qrText!, size: 260),",
+          "title": "QR mới, đồng hồ chạy lại",
+          "say": "Như luồng mở màn: cất qrText, tính since mới, bật đồng hồ mới, vẽ QR mới với “Còn 4:59”.",
+          "vi": "Vẽ ảnh QR từ qrText mới.",
+          "file": "apps/mobile/lib/family_mode/f07_pair_code_screen.dart"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,250 @@
+{
+  "thuTu": 7,
+  "nhom": "Người thân",
+  "id": "F10",
+  "name": "F10 · Danh sách camera",
+  "img": "anh/F10.jpg",
+  "gioiThieu": {
+    "lamGi": "Danh sách camera đặt ở nhà một người già. Mỗi thẻ có tên camera, phòng, lần hoạt động cuối và chữ trạng thái (Đang hoạt động / Mất kết nối / Đã tắt giám sát). Camera đang hoạt động có nút ▶ để xem trực tiếp.",
+    "moTu": "Từ F06 (trang người già): chạm mục “Camera”.",
+    "file": "apps/mobile/lib/family_mode/f10_cameras_screen.dart",
+    "api": [
+      "GET /elders/:id/cameras — lấy danh sách camera của người già"
+    ]
+  },
+  "actions": [
+    {
+      "label": "Mở màn hình (tự tải danh sách camera)",
+      "end": "2 thẻ camera hiện trên màn hình. Đường đi giống F04, khác 2 điểm: địa chỉ có <b>id người già</b> ở giữa, và bếp gọt bỏ <b>địa chỉ RTSP</b> trước khi trả về, nên app không bao giờ cầm được mật khẩu camera.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f10_cameras_screen.dart",
+          "tim": "Future<void> loadCameras() async {",
+          "title": "Màn F10 vừa mở ra",
+          "say": "Màn vừa tạo thì <b>initState()</b> (vài dòng trên) chạy 1 lần và gọi <b>loadCameras()</b>. Lúc này biến <b>cameras</b> còn null nên màn hiện vòng xoay “đang tải”.",
+          "vi": "Tạo hàm <b>loadCameras</b>. Chữ <b>async</b> nghĩa là trong hàm có chỗ phải chờ mạng."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f10_cameras_screen.dart",
+          "tim": "final data = await callApi('GET', '/elders/${widget.elderId}/cameras');",
+          "title": "Gọi món: “camera của người già này”",
+          "say": "Phiếu GET, địa chỉ <b>/elders/&lt;id người già&gt;/cameras</b>. <b>widget.elderId</b> là id do F06 truyền sang lúc mở màn này, nên bếp biết đang hỏi camera của <b>ai</b>.",
+          "vi": "Chờ callApi gửi phiếu “GET /elders/&lt;id&gt;/cameras”. Kết quả cất vào biến <b>data</b>.",
+          "phieu": "LẤY · /elders/6b1c…/cameras"
+        },
+        {
+          "tr": 1,
+          "huong": "di",
+          "file": "apps/mobile/lib/shared/api_client.dart",
+          "tim": "final res = await dio.request(",
+          "title": "callApi kẹp thẻ và gửi đi",
+          "say": "Y hệt F04: callApi gắn <span class=term data-tip='Token = thẻ thành viên, gửi kèm mỗi lần gọi để máy chủ biết bạn là ai.'>token</span> vào phiếu (vài dòng trên) rồi gửi qua Internet, đứng chờ ở đây tới khi bếp trả lời.",
+          "vi": "Gửi yêu cầu đi, chờ trả lời, cất vào biến <b>res</b>."
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "file": "backend/src/app.js",
+          "tim": "app.use('/api/v1/elders', require('./routes/elders.routes'));",
+          "title": "Lễ tân chuyển cho quầy elders",
+          "say": "Địa chỉ bắt đầu bằng <b>/api/v1/elders</b> nên vẫn vào quầy <b>elders.routes.js</b>, dù đang hỏi về camera. Lý do: đây là camera <b>của một người già</b>.",
+          "vi": "Mọi địa chỉ /api/v1/elders → file elders.routes.js."
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "file": "backend/src/routes/elders.routes.js",
+          "tim": "router.get('/:id/cameras', /* #swagger.tags = ['Cameras'] */ cameras.list);",
+          "title": "Quầy elders chuyển sang hàm của camera",
+          "say": "GET <b>/:id/cameras</b> → hàm <b>cameras.list</b>. Chữ <b>cameras</b> ở đây là cameras.controller.js (gọi vào ở đầu file). Phần <b>:id</b> trong địa chỉ chính là id người già.",
+          "vi": "GET /elders/&lt;id&gt;/cameras → chạy hàm <b>list</b> trong cameras.controller."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/controllers/cameras.controller.js",
+          "tim": "async function list(req, res) {",
+          "title": "Quản lý ca kiểm thẻ",
+          "say": "Dòng dưới gọi <b>checkLogin</b> để biết ai đang gọi, rồi đưa cho service 2 thứ: người đang gọi (user) và <b>req.params.id</b> (id người già lấy từ địa chỉ).",
+          "vi": "Hàm <b>list</b> nhận phiếu (req) và chỗ trả lời (res)."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "async function list(user, elderId) {",
+          "title": "Đầu bếp nhận việc",
+          "say": "Việc đầu tiên ở dòng dưới: <b>canAccessElder(user, elderId)</b>, hỏi “người này có được xem người già này không?”. Bước sau xem hàm đó.",
+          "vi": "Hàm <b>list</b> nhận người đang đăng nhập (user) và id người già (elderId)."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/utils/access.js",
+          "tim": "if (user.role === 'FAMILY' && elder.familyId.toString() === me) return elder;",
+          "title": "Kiểm quyền: đúng người già của tôi?",
+          "say": "Hai dòng trên tìm người già còn ACTIVE; không có → lỗi <b>NOT_FOUND</b>. Dòng này: tài khoản người thân chỉ qua được nếu <b>familyId</b> của người già = id của mình. Không ai khớp thì cuối hàm ném <b>FORBIDDEN</b>. Nhờ vậy không ai xem được camera nhà người khác dù đoán được id.",
+          "vi": "Nếu là người thân <b>và</b> người già này thuộc về tôi thì trả hồ sơ người già, cho đi tiếp."
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "Camera.find({ elderId: elder._id })",
+          "title": "Mở tủ kho cameras",
+          "say": "Lấy mọi camera có <b>elderId</b> = người già này, xếp theo thứ tự thêm vào (createdAt tăng dần), nên camera thêm trước đứng trên.",
+          "vi": "Tìm trong bảng <b>cameras</b> những camera của người già này, sắp xếp theo ngày tạo.",
+          "phieu": "Kho trả 2 camera: Cam phòng khách, Cam phòng ngủ (mỗi cái có cả rtspUrl đã mã hóa)"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "file": "backend/src/models/Camera.model.js",
+          "tim": "rtspUrl: { type: String, required: true },",
+          "title": "Khuôn của camera trong kho",
+          "say": "<span class=term data-tip='RTSP = địa chỉ để lấy hình từ camera, thường có cả tên đăng nhập và mật khẩu của camera.'>RTSP</span> chứa mật khẩu camera, nên trong kho nó được lưu ở dạng <b>đã mã hóa</b> và ghi chú ngay bên cạnh: không bao giờ trả ra API.",
+          "vi": "Ngăn <b>rtspUrl</b>: kiểu chuỗi, bắt buộc có."
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "function toCamera(cam) {",
+          "title": "Gọt camera thành thẻ, bỏ RTSP",
+          "say": "Chỉ chép ra id, tên, phòng, công tắc giám sát, <b>state</b> và lần hoạt động cuối. Không có dòng nào chép <b>rtspUrl</b>. <b>state</b> do hàm cameraState() tính: tắt giám sát → DISABLED, còn lại lấy trạng thái dịch vụ AI báo (ONLINE / OFFLINE).",
+          "vi": "Hàm <b>toCamera</b>: từ 1 camera trong kho → 1 thẻ gọn, không có địa chỉ RTSP.",
+          "phieu": "2 thẻ: { tên, phòng, state: ONLINE, lần cuối 10/12 02:58 }"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "file": "backend/src/controllers/cameras.controller.js",
+          "tim": "res.json({ data: await camerasService.list(user, req.params.id) });",
+          "title": "Đóng hộp, gửi trả",
+          "say": "Bỏ danh sách vào hộp <span class=term data-tip='JSON = cách viết dữ liệu thành chữ để gửi qua mạng.'>JSON</span> nhãn <b>data</b>, trả mã 200.",
+          "vi": "Trả về JSON dạng <b>{ data: danh sách camera }</b>."
+        },
+        {
+          "tr": 1,
+          "huong": "ve",
+          "file": "apps/mobile/lib/shared/api_client.dart",
+          "tim": "if (res.data is Map) return res.data['data'];",
+          "title": "callApi mở hộp",
+          "say": "Lấy phần <b>data</b> đưa lại cho F10. Dòng await ở bước 2 hết chờ, biến <b>data</b> có giá trị.",
+          "vi": "Đưa ra phần <b>data</b> của trả lời."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/family_mode/f10_cameras_screen.dart",
+          "tim": "cameras = data;",
+          "title": "Cất danh sách, vẽ lại",
+          "say": "Dòng này nằm trong <span class=term data-tip='setState = báo Flutter: dữ liệu vừa đổi, vẽ lại màn hình đi.'>setState</span>. Trước đó có kiểm <b>mounted</b> (màn còn mở không), vì người dùng có thể đã bấm Back trong lúc chờ.",
+          "vi": "Biến <b>cameras</b> giờ chứa danh sách vừa nhận; xóa câu lỗi cũ (error = null)."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/family_mode/f10_cameras_screen.dart",
+          "tim": "Widget buildCameraCard(dynamic camera) {",
+          "title": "Vẽ từng thẻ camera",
+          "say": "Mỗi camera một thẻ: nút ▶ chỉ có khi <b>state</b> là ONLINE (không thì chỉ là hình camera), tên, dòng phụ “phòng · lần cuối …”, bên phải là chữ trạng thái.",
+          "vi": "Hàm <b>buildCameraCard</b> nhận 1 camera và trả về 1 thẻ giao diện."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/family_mode/f10_cameras_screen.dart",
+          "tim": "'ONLINE': 'Đang hoạt động',",
+          "title": "Đổi mã trạng thái thành chữ Việt",
+          "say": "Máy chủ chỉ gửi mã <b>ONLINE</b>. Bảng <b>cameraStateLabels</b> ở đầu file đổi mã đó thành chữ “Đang hoạt động” bạn thấy bên phải mỗi thẻ. OFFLINE thì chữ đỏ “Mất kết nối”.",
+          "vi": "Mã ONLINE → hiện chữ “Đang hoạt động”."
+        }
+      ]
+    },
+    {
+      "label": "Bấm nút +",
+      "spot": {
+        "x": 89.3,
+        "y": 92.6,
+        "w": 13.6,
+        "h": 6.1
+      },
+      "goto": "F11",
+      "end": "Bấm + chỉ chuyển màn, <b>không gọi máy chủ</b>. Giới hạn 4 camera được chặn 2 lần: app ẩn nút + khi đã đủ 4, và máy chủ cũng tự đếm lại khi bấm Lưu ở F11 (lỗi CAMERA_LIMIT), để không ai lách được bằng cách sửa app.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f10_cameras_screen.dart",
+          "tim": "const maxCameras = 4; // CFG-14",
+          "title": "Mỗi người già tối đa 4 camera",
+          "say": "Con số giới hạn được ghi một lần ở đầu file. Máy chủ cũng có con số 4 riêng (MAX_CAMERAS trong constants.js).",
+          "vi": "Hằng số <b>maxCameras</b> = 4."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f10_cameras_screen.dart",
+          "tim": "final hideAddButton = cameraList == null || cameraList.isEmpty || cameraList.length >= maxCameras;",
+          "title": "Khi nào thì ẩn nút +",
+          "say": "Ẩn nút + khi: đang tải (null), chưa có camera nào (lúc đó giữa màn đã có nút “Thêm camera” riêng), hoặc đã có từ 4 camera. Ảnh đang có 2 camera nên nút + hiện.",
+          "vi": "<b>hideAddButton</b> đúng khi danh sách rỗng/chưa có <b>hoặc</b> số camera ≥ 4."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f10_cameras_screen.dart",
+          "tim": "FloatingActionButton(onPressed: openForm, tooltip: 'Thêm camera', child: const Icon(Icons.add)),",
+          "title": "Nút + tròn ở góc dưới",
+          "say": "Bấm thì chạy <b>openForm</b> mà <b>không truyền camera nào</b>, nên F11 hiểu là “thêm mới”.",
+          "vi": "Tạo nút nổi có dấu +. Bấm → chạy openForm()."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f10_cameras_screen.dart",
+          "tim": "Future<void> openForm([Map<String, dynamic>? camera]) async {",
+          "title": "Mở F11 và chờ quay về",
+          "say": "Mở màn F11 bằng Navigator.push rồi <b>chờ</b>. Khi F11 đóng (lưu xong hoặc bấm Back), dòng <b>loadCameras()</b> ở cuối hàm chạy để tải lại danh sách.",
+          "vi": "Hàm <b>openForm</b> nhận camera (có thể không có). Không có = thêm mới, có = sửa."
+        }
+      ]
+    },
+    {
+      "label": "Chạm thẻ “Cam phòng khách”",
+      "spot": {
+        "x": 50,
+        "y": 17.6,
+        "w": 92.2,
+        "h": 9.5
+      },
+      "goto": "F11",
+      "end": "Chạm thẻ cũng chỉ chuyển màn, không gọi máy chủ. F11 nhận sẵn tên, phòng, công tắc giám sát từ thẻ này, nhưng <b>không có địa chỉ RTSP</b> (máy chủ chưa bao giờ gửi), nên ô RTSP hiện “rtsp://•••”.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f10_cameras_screen.dart",
+          "tim": "onTap: () => openForm(camera),",
+          "title": "Chạm cả thẻ",
+          "say": "Lần này openForm được truyền <b>camera</b> của thẻ vừa chạm, nên F11 hiểu là “sửa camera này”.",
+          "vi": "Khi chạm thẻ → chạy openForm(camera)."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f10_cameras_screen.dart",
+          "tim": "MaterialPageRoute(builder: (_) => CameraFormScreen(elderId: widget.elderId, camera: camera)),",
+          "title": "Đưa camera sang F11",
+          "say": "Tạo màn F11 (<b>CameraFormScreen</b>) kèm id người già và camera đang chọn. Quay về thì openForm tải lại danh sách như ở nút +.",
+          "vi": "Mở màn CameraFormScreen với elderId và camera = camera vừa chạm."
+        }
+      ]
+    }
+  ]
+}

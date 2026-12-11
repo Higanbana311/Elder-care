@@ -1,0 +1,514 @@
+{
+  "thuTu": 3,
+  "nhom": "Người thân",
+  "id": "F06",
+  "name": "F06 · Chi tiết người già",
+  "img": "anh/F06.jpg",
+  "gioiThieu": {
+    "lamGi": "Trang riêng của một người già: tên, tuổi, địa chỉ, gói dịch vụ, sự cố đang mở (nếu có), thẻ “Máy người cao tuổi” (đã gắn chưa, còn kết nối không), rồi các mục Hồ sơ y tế, Camera, Vòng tay, Nhịp tim, Gói dịch vụ, Lịch sử sự cố.",
+    "moTu": "Từ F04: chạm vào thẻ một người già. Từ F05: ngay sau khi thêm mới. Hoặc chạm vào một thông báo đẩy.",
+    "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart",
+    "api": [
+      "GET /elders/:id — lấy đầy đủ thông tin 1 người già",
+      "DELETE /elders/:id/device — gỡ máy của người già"
+    ]
+  },
+  "actions": [
+    {
+      "label": "Mở màn hình (tự tải thông tin)",
+      "end": "Trang của ông An hiện ra. Khác F04: lần này hỏi <b>1 người</b> (có id trong địa chỉ), bếp phải <b>kiểm người này có phải của bạn không</b>, rồi gom thêm gói, camera, vòng tay, sự cố từ các ngăn kho khác.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "Future<void> load() async {",
+          "title": "Màn F06 vừa mở ra",
+          "say": "Giống F04: <b>initState()</b> (vài dòng trên) chạy 1 lần và gọi ngay <b>load()</b>. Màn này nhận sẵn <b>elderId</b> (mã của người già) từ màn trước.",
+          "vi": "Tạo hàm <b>load</b>; <b>async</b> = trong hàm có chỗ phải chờ mạng.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final loadedElder = await callApi('GET', '/elders/${widget.elderId}');",
+          "title": "Gọi món: “cho tôi xem người này”",
+          "say": "Địa chỉ có gắn thêm mã người già: <b>/elders/</b> + elderId. Cùng quầy /elders như F04, nhưng có id nên bếp hiểu là xem <b>1 người</b>.",
+          "vi": "Chờ callApi gửi “GET /elders/&lt;mã người già&gt;”. Kết quả cất vào biến <b>loadedElder</b>.",
+          "phieu": "LẤY · /elders/(id của ông Nguyễn Văn An)",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 1,
+          "huong": "di",
+          "tim": "final res = await dio.request(",
+          "title": "callApi kẹp thẻ và gửi đi",
+          "say": "Như mọi màn: callApi gắn <span class=term data-tip='Token = thẻ thành viên, gửi kèm mỗi lần gọi để máy chủ biết bạn là ai.'>token</span> vào phiếu rồi gửi qua Internet, đứng chờ trả lời.",
+          "vi": "Gửi yêu cầu đi, chờ trả lời, cất vào biến <b>res</b>.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "app.use('/api/v1/elders', require('./routes/elders.routes'));",
+          "title": "Lễ tân chuyển cho quầy elders",
+          "say": "Địa chỉ bắt đầu bằng /api/v1/elders → quầy <b>elders.routes.js</b>.",
+          "vi": "Mọi địa chỉ /api/v1/elders → file elders.routes.js.",
+          "file": "backend/src/app.js"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "router.get('/:id', /* #swagger.tags = ['Elders'] */ controller.get);",
+          "title": "Quầy elders: GET /:id → get",
+          "say": "<b>:id</b> là một ô trống trong địa chỉ: phần chữ đứng ở đó (mã người già) được Express cất vào <b>req.params.id</b>. Phiếu GET có id → hàm <b>controller.get</b>.",
+          "vi": "GET /elders/&lt;một mã bất kỳ&gt; → chạy hàm <b>get</b> trong controller.",
+          "file": "backend/src/routes/elders.routes.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function get(req, res) {",
+          "title": "Quản lý ca kiểm thẻ, giao việc",
+          "say": "Dòng dưới gọi <b>checkLogin</b> để biết ai đang gọi, rồi đưa người đó (user) và mã người già (<b>req.params.id</b>) cho đầu bếp.",
+          "vi": "Hàm <b>get</b> nhận phiếu (req) và chỗ trả lời (res).",
+          "file": "backend/src/controllers/elders.controller.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function get(user, elderId) {",
+          "title": "Đầu bếp nhận việc",
+          "say": "2 việc: dòng ngay dưới gọi <b>canAccessElder</b> (kiểm quyền và lấy hồ sơ), rồi <b>fullElder</b> để gom đủ thông tin. Riêng nhân viên theo dõi (MONITOR) còn nhận thêm tên, số điện thoại người thân; người thân thì không cần.",
+          "vi": "Hàm <b>get</b> nhận người đang đăng nhập (user) và mã người già (elderId).",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function canAccessElder(user, elderId) {",
+          "title": "Hàm kiểm quyền dùng chung",
+          "say": "Mọi API có <b>:id</b> người già đều gọi hàm này trước. Nó trả về hồ sơ nếu bạn được xem; không thì ném lỗi <b>NOT_FOUND</b> hoặc <b>FORBIDDEN</b>.",
+          "vi": "Hàm <b>canAccessElder</b>: người <b>user</b> có được đụng tới người già <b>elderId</b> không?",
+          "file": "backend/src/utils/access.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "const elder = await Elder.findOne({ _id: elderId, status: 'ACTIVE' });",
+          "title": "Lấy hồ sơ trong kho",
+          "say": "Tìm đúng 1 hồ sơ có id này và <b>chưa bị xóa</b> (ACTIVE). Không có → dòng dưới ném <b>NOT_FOUND</b>.",
+          "vi": "Tìm 1 bản ghi trong bảng <b>elders</b>: _id = elderId <b>và</b> status = ACTIVE.",
+          "phieu": "Kho trả hồ sơ Nguyễn Văn An (familyId = id người thân 0900000010)",
+          "file": "backend/src/utils/access.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "if (user.role === 'FAMILY' && elder.familyId.toString() === me) return elder;",
+          "title": "Người này có phải của bạn không?",
+          "say": "So <b>familyId</b> trong hồ sơ với id của người đang gọi. Khớp → trả hồ sơ cho đầu bếp. Không khớp (người già của nhà khác) → xuống tới dòng cuối hàm, ném <b>FORBIDDEN</b>. Nhờ vậy đoán mò id người khác cũng không xem được.",
+          "vi": "Nếu tôi là người thân <b>và</b> familyId của hồ sơ = id của tôi → trả về hồ sơ.",
+          "file": "backend/src/utils/access.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "const out = await fullElder(elder);",
+          "title": "Gom thêm thông tin cho trang",
+          "say": "Hồ sơ chỉ có tên, ngày sinh, địa chỉ, máy… Trang F06 còn cần gói, camera, vòng tay, sự cố. Hàm <b>fullElder</b> đi lấy thêm.",
+          "vi": "Chờ fullElder gom đủ thông tin, cất vào biến <b>out</b>.",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "const [open, plan, cameras, band] = await Promise.all([",
+          "title": "4 phụ bếp lấy đồ cùng lúc",
+          "say": "<span class=term data-tip='Promise.all = chạy nhiều việc chờ cùng một lúc, đợi tất cả xong mới đi tiếp. Nhanh hơn làm lần lượt.'>Promise.all</span> chạy 4 việc song song, mỗi việc mở một ngăn kho khác: sự cố đang mở, gói còn hạn, danh sách camera, vòng tay đang gán cho người này.",
+          "vi": "Chờ cả 4 việc xong; kết quả lần lượt cất vào <b>open, plan, cameras, band</b>.",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "const sub = await Subscription.findOne({ elderId, status: 'ACTIVE', startDate: { $lte: now }, endDate: { $gt: now } });",
+          "title": "Ví dụ: ngăn kho Gói dịch vụ",
+          "say": "Một trong 4 việc trên (<b>activePlan</b>): tìm gói của người già này <b>đang có hiệu lực</b>, tức đã bắt đầu và chưa hết hạn. Ra cái nhãn “Advanced · đến 04/01/2027” trên ảnh.",
+          "vi": "Tìm trong bảng <b>subscriptions</b>: elderId này, status ACTIVE, ngày bắt đầu ≤ bây giờ, ngày hết hạn &gt; bây giờ.",
+          "phieu": "Gói: ADVANCED, hết hạn 04/01/2027",
+          "file": "backend/src/services/billing.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "device: d ? { pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt, state: deviceState(d.lastSeenAt) } : null,",
+          "title": "Ráp thành 1 gói, tính trạng thái máy",
+          "say": "Dòng này nằm trong <b>toElder</b>, hàm ráp tất cả thành 1 gói cho F06. Trạng thái máy <b>không cất trong kho</b> mà tính lúc này: <b>deviceState</b> xem lần cuối máy báo về (lastSeenAt) có trong 2 phút gần đây không. Quá 2 phút → OFFLINE.",
+          "vi": "Có máy (d) thì gửi { giờ gắn, lần cuối thấy, ONLINE/OFFLINE }; chưa gắn thì gửi null.",
+          "phieu": "Ông An · 79 tuổi · gói ADVANCED · máy: gắn 03/12, OFFLINE · 2 camera · 1 sự cố đang mở",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "res.json({ data: await eldersService.get(user, req.params.id) });",
+          "title": "Đóng hộp, gửi trả",
+          "say": "Controller bỏ kết quả vào hộp JSON nhãn <b>data</b>, mã 200 = thành công.",
+          "vi": "Trả về JSON <b>{ data: thông tin người già }</b>.",
+          "file": "backend/src/controllers/elders.controller.js"
+        },
+        {
+          "tr": 1,
+          "huong": "ve",
+          "tim": "if (res.data is Map) return res.data['data'];",
+          "title": "callApi mở hộp",
+          "say": "Lấy phần <b>data</b> đưa lại cho F06. Dòng await ở bước 2 hết chờ.",
+          "vi": "Nếu trả lời là gói JSON thì đưa ra phần <b>data</b>.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "elder = loadedElder;",
+          "title": "Cất dữ liệu, vẽ lại",
+          "say": "Trong <span class=term data-tip='setState = báo Flutter: dữ liệu vừa đổi, vẽ lại màn hình đi.'>setState</span>: cất vào biến <b>elder</b>, xóa lỗi cũ (error = null). Trước đó <b>elder</b> là null nên màn chỉ hiện vòng xoay.",
+          "vi": "Biến <b>elder</b> giờ chứa thông tin vừa nhận.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "final device = elder['device']; // máy NCT đã gắn · null = chưa gắn",
+          "title": "Tách gói thành từng phần",
+          "say": "Trong <b>build()</b>, app lấy từng phần ra biến riêng: device (máy), cameras, openIncident (sự cố), plan (có Advanced không), wearable (vòng tay). Mỗi phần vẽ một thẻ.",
+          "vi": "Lấy phần <b>device</b> ra biến device; null nghĩa là chưa gắn máy.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "if (incident != null) incidentCard(incident),",
+          "title": "Có sự cố → thẻ đỏ",
+          "say": "Chỉ khi có sự cố đang mở mới vẽ thẻ đỏ “Sự cố đang mở”, như trên ảnh (Camera phát hiện ngã).",
+          "vi": "Nếu incident khác null thì thêm thẻ sự cố vào danh sách.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "final isOnline = device['state'] == 'ONLINE';",
+          "title": "Dòng “Mất kết nối” trên thẻ máy",
+          "say": "Thẻ “Máy người cao tuổi” đọc <b>state</b> mà bếp đã tính. Không phải ONLINE → dòng dưới thêm chữ “Mất kết nối · ” và tô đỏ. Chính là dòng đỏ trên ảnh.",
+          "vi": "<b>isOnline</b> đúng khi trạng thái máy là ONLINE.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        }
+      ]
+    },
+    {
+      "label": "Bấm Gắn máy khác",
+      "spot": {
+        "x": 50,
+        "y": 52.2,
+        "w": 82.4,
+        "h": 5.2
+      },
+      "goto": "F07",
+      "end": "Bấm nút này chỉ chuyển sang F07, <b>chưa gọi máy chủ</b>. F07 mới là nơi xin mã QR. Gắn xong quay về, F06 tự tải lại nên thấy ngay giờ gắn mới.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "child: Text(device == null ? 'Gắn máy người cao tuổi' : 'Gắn máy khác'),",
+          "title": "Một nút, hai tên",
+          "say": "Chưa gắn máy thì nút ghi “Gắn máy người cao tuổi”, đã gắn thì ghi “Gắn máy khác”. Bấm vào đều làm cùng một việc (dòng ngay trên).",
+          "vi": "Chữ trên nút: device null → “Gắn máy người cao tuổi”, ngược lại → “Gắn máy khác”.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "onPressed: () => openScreen(PairCodeScreen(elderId: widget.elderId)),",
+          "title": "Mở F07, đưa kèm mã người già",
+          "say": "Mở màn <b>PairCodeScreen</b> (F07) và đưa kèm <b>elderId</b>, để F07 biết xin mã QR cho người nào.",
+          "vi": "Bấm → mở F07 với elderId của người già đang xem.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "Future<void> openScreen(Widget screen) async {",
+          "title": "Chờ quay về rồi tải lại",
+          "say": "<b>Navigator.push</b> mở màn mới đè lên F06 rồi <b>chờ</b>. Khi F07 đóng (gắn xong hoặc bấm Back), dòng dưới gọi <b>load()</b> để tải lại trang.",
+          "vi": "Mở màn <b>screen</b>; khi màn đó đóng thì gọi load().",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        }
+      ]
+    },
+    {
+      "label": "Bấm Gỡ máy",
+      "spot": {
+        "x": 17.5,
+        "y": 57.4,
+        "w": 17.5,
+        "h": 5.2
+      },
+      "end": "Bếp xóa máy khỏi hồ sơ (<b>device = null</b>). Lần tới điện thoại người già gọi máy chủ, khóa thiết bị của nó không còn khớp hồ sơ nào nên bị báo <b>DEVICE_KEY_INVALID</b> và quay về màn quét mã E01.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "onPressed: unpairDevice,",
+          "title": "Nút Gỡ máy",
+          "say": "Nút này chỉ hiện khi đã có máy (<b>if (device != null)</b>, dòng trên). Bấm → chạy hàm <b>unpairDevice()</b>.",
+          "vi": "Bấm → chạy hàm <b>unpairDevice</b>.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final confirmed = await showDialog<bool>(",
+          "title": "Hỏi lại cho chắc",
+          "say": "Hiện hộp thoại “Gỡ máy người cao tuổi”: gỡ xong thì điện thoại người già <b>không gửi SOS được</b> nữa. Bấm “Gỡ máy” → true, “Hủy” → false, chạm ra ngoài → null.",
+          "vi": "Mở hộp thoại, chờ người dùng chọn; kết quả (true/false/null) cất vào <b>confirmed</b>.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "if (confirmed != true) return;",
+          "title": "Không chắc thì dừng",
+          "say": "Chỉ đi tiếp khi bấm đúng nút “Gỡ máy”. Hủy hay chạm ra ngoài → thoát hàm, không gọi máy chủ.",
+          "vi": "Nếu confirmed không phải true thì dừng hàm ở đây.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "await callApi('DELETE', '/elders/${widget.elderId}/device');",
+          "title": "Gọi món: “gỡ máy của người này”",
+          "say": "<span class=term data-tip='DELETE = yêu cầu máy chủ xóa một thứ.'>DELETE</span> nghĩa là xóa. Địa chỉ có thêm đuôi <b>/device</b>: xóa <b>cái máy</b> của người già, không phải xóa người già.",
+          "vi": "Chờ callApi gửi “DELETE /elders/&lt;mã người già&gt;/device”. Không cần lấy kết quả.",
+          "phieu": "XÓA · /elders/(id ông An)/device",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "router.delete('/:id/device', /* #swagger.tags = ['Elders'] */ controller.unpairDevice);",
+          "title": "Lễ tân → quầy elders → unpairDevice",
+          "say": "callApi kẹp thẻ gửi đi, app.js chuyển sang elders.routes.js. Phiếu DELETE, địa chỉ /:id/device → <b>controller.unpairDevice</b>.",
+          "vi": "DELETE /elders/&lt;mã&gt;/device → chạy hàm <b>unpairDevice</b> trong controller.",
+          "file": "backend/src/routes/elders.routes.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function unpairDevice(req, res) {",
+          "title": "Quản lý ca kiểm thẻ",
+          "say": "Đọc thẻ (checkLogin) rồi giao cho đầu bếp: người đang gọi + mã người già.",
+          "vi": "Hàm <b>unpairDevice</b> nhận phiếu (req) và chỗ trả lời (res).",
+          "file": "backend/src/controllers/elders.controller.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function unpairDevice(user, elderId) {",
+          "title": "Đầu bếp gỡ máy",
+          "say": "4 dòng ngắn: <b>requireFamily</b> (chỉ người thân), <b>canAccessElder</b> (đúng người già của bạn, như lúc mở màn), rồi <b>elder.device = null</b> và <b>elder.save()</b> ghi lại vào kho.",
+          "vi": "Hàm <b>unpairDevice</b> nhận người đang đăng nhập và mã người già.",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "device: {",
+          "title": "Ngăn “device” trong tủ kho",
+          "say": "Trong model Elder, ngăn <b>device</b> chứa khóa của máy (keyHash), giờ gắn, lần cuối thấy… Mặc định là <b>null</b> = chưa gắn. Gỡ máy chỉ là đặt ngăn này về null rồi lưu.",
+          "vi": "Trường <b>device</b>: một nhóm nhỏ gồm keyHash, fcmToken, pairedAt, lastSeenAt…; mặc định null.",
+          "phieu": "Kho: hồ sơ ông An, device = null",
+          "file": "backend/src/models/Elder.model.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "await eldersService.unpairDevice(user, req.params.id);",
+          "title": "Trả về: 204 = xong, không có gì gửi kèm",
+          "say": "Chờ đầu bếp làm xong, dòng ngay dưới trả mã <b>204</b>: thành công nhưng hộp rỗng, vì gỡ máy không có dữ liệu gì để gửi về.",
+          "vi": "Chờ service gỡ máy xong (rồi dòng dưới trả 204).",
+          "file": "backend/src/controllers/elders.controller.js"
+        },
+        {
+          "tr": 1,
+          "huong": "ve",
+          "tim": "if (res.data is Map) return res.data['data'];",
+          "title": "callApi: hộp rỗng",
+          "say": "Trả lời 204 không có gói JSON nên điều kiện này sai, dòng ngay dưới trả <b>null</b>. F06 cũng không cần gì, chỉ cần biết là không có lỗi.",
+          "vi": "Nếu trả lời là gói JSON thì đưa ra phần data (ở đây không phải, nên trả null).",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "if (mounted) showToast(context, 'Đã gỡ máy', success: true);",
+          "title": "Báo “Đã gỡ máy” rồi tải lại",
+          "say": "Hiện thông báo xanh. Dòng ngay dưới gọi <b>load()</b>: đi lại đúng đường GET /elders/:id của luồng mở màn để lấy dữ liệu mới.",
+          "vi": "Nếu màn còn mở thì hiện toast “Đã gỡ máy”.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "const Text('Chưa gắn')",
+          "title": "Thẻ máy đổi thành “Chưa gắn”",
+          "say": "Lần tải lại, <b>device</b> là null nên thẻ ghi “Chưa gắn”, nút đổi thành “Gắn máy người cao tuổi”, nút Gỡ máy biến mất.",
+          "vi": "Hiện chữ “Chưa gắn” (khi device == null).",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        }
+      ]
+    },
+    {
+      "label": "Bấm Hồ sơ y tế",
+      "spot": {
+        "x": 50,
+        "y": 66.5,
+        "w": 92.2,
+        "h": 6.9
+      },
+      "goto": "F08",
+      "end": "Chỉ chuyển màn, <b>không gọi máy chủ</b>. F08 tự tải danh sách hồ sơ y tế. Các mục Camera, Gói dịch vụ, Lịch sử sự cố cũng làm y hệt, chỉ khác màn được mở.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "onTap: () => openScreen(MedicalRecordsScreen(elderId: widget.elderId)),",
+          "title": "Chạm mục Hồ sơ y tế",
+          "say": "Mở màn <b>MedicalRecordsScreen</b> (F08), đưa kèm <b>elderId</b> để F08 biết lấy hồ sơ của ai.",
+          "vi": "Chạm → mở F08 với elderId của người già đang xem.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "Future<void> openScreen(Widget screen) async {",
+          "title": "Quay về thì tải lại",
+          "say": "Như nút Gắn máy: mở màn mới, chờ, quay về thì gọi <b>load()</b>.",
+          "vi": "Mở màn <b>screen</b>; khi màn đó đóng thì gọi load().",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        }
+      ]
+    },
+    {
+      "label": "Bấm Sửa",
+      "spot": {
+        "x": 91.9,
+        "y": 8.9,
+        "w": 15.6,
+        "h": 5.2
+      },
+      "goto": "F05",
+      "end": "F06 không gọi máy chủ ở đây. F05 dùng lại đúng form thêm mới, chỉ khác là gửi <b>PUT /elders/:id</b>. Lưu xong F05 đóng lại, F06 tự tải lại nên thấy thông tin mới.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "onPressed: () => openScreen(ElderFormScreen(elder: elder)),",
+          "title": "Mở F05, đưa kèm hồ sơ đang xem",
+          "say": "Nút “Sửa” ở góc trên mở <b>ElderFormScreen</b> (F05) và đưa kèm cả <b>elder</b> vừa tải. F05 thấy có elder → biết đang <b>sửa</b>, điền sẵn các ô bằng dữ liệu này.",
+          "vi": "Bấm → mở F05 với hồ sơ hiện tại; quay về thì tải lại.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        }
+      ]
+    },
+    {
+      "label": "Mở trang của người già đã bị xóa",
+      "bad": true,
+      "end": "Bếp không tìm thấy hồ sơ nên <b>dừng ngay</b>. Lỗi đi ngược về, F06 hiện câu “Không tìm thấy dữ liệu” và nút “Về trang chủ”. Người già của nhà khác cũng đi đường này, chỉ khác mã lỗi là FORBIDDEN.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final loadedElder = await callApi('GET', '/elders/${widget.elderId}');",
+          "title": "Gọi GET /elders/:id như bình thường",
+          "say": "Ví dụ: chạm vào một thông báo cũ, nhưng hồ sơ người già đó đã bị xóa ở F05. App không biết trước, vẫn gửi phiếu.",
+          "vi": "Chờ callApi gửi “GET /elders/&lt;mã&gt;”.",
+          "phieu": "LẤY · /elders/(id một người đã bị xóa)",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "router.get('/:id', /* #swagger.tags = ['Elders'] */ controller.get);",
+          "title": "Lễ tân → quầy elders → get",
+          "say": "Đường đi giống hệt luồng mở màn: app.js → elders.routes.js → controller.get → service.get.",
+          "vi": "GET /elders/&lt;mã&gt; → hàm get.",
+          "file": "backend/src/routes/elders.routes.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "const elder = await Elder.findOne({ _id: elderId, status: 'ACTIVE' });",
+          "title": "Kho không có hồ sơ ACTIVE nào",
+          "say": "Xóa hồ sơ ở F05 là <span class=term data-tip='Xóa mềm = không xóa hẳn khỏi kho, chỉ đổi trạng thái thành DELETED để ẩn đi.'>xóa mềm</span>: status thành DELETED. Câu tìm này đòi status = ACTIVE nên không ra gì.",
+          "vi": "Tìm hồ sơ có _id này và status ACTIVE → kết quả <b>null</b>.",
+          "phieu": "Kho trả: không có",
+          "file": "backend/src/utils/access.js"
+        },
+        {
+          "tr": 3,
+          "huong": "loi",
+          "tim": "if (!elder) throw new AppError('NOT_FOUND');",
+          "title": "Không thấy → ném NOT_FOUND",
+          "say": "Không có hồ sơ → ném lỗi <span class=term data-tip='Mã lỗi 404: thứ bạn hỏi không có (hoặc đã bị xóa).'>NOT_FOUND</span>. Các dòng sau (kiểm chủ, gom thông tin) <b>không chạy nữa</b>.",
+          "vi": "Nếu elder rỗng thì ném lỗi AppError('NOT_FOUND').",
+          "file": "backend/src/utils/access.js"
+        },
+        {
+          "tr": 2,
+          "huong": "loi",
+          "tim": "if (err instanceof AppError) {",
+          "title": "Đóng hộp lỗi ở cuối app.js",
+          "say": "Như mọi lỗi khác: đóng hộp <b>{ error: { code, message } }</b>, mã 404, câu báo “Không tìm thấy dữ liệu”.",
+          "vi": "Nếu là AppError thì trả mã lỗi + câu báo.",
+          "phieu": "404 · NOT_FOUND · Không tìm thấy dữ liệu",
+          "file": "backend/src/app.js"
+        },
+        {
+          "tr": 1,
+          "huong": "loi",
+          "tim": "throw ApiError(err['code'], err['message'], err['details']);",
+          "title": "callApi ném ApiError",
+          "say": "Thay vì trả data, callApi <b>ném</b> ApiError lên cho F06 bắt.",
+          "vi": "Ném lỗi ApiError với mã và câu báo.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "tim": "if (mounted) setState(() => error = apiError);",
+          "title": "F06 cất lỗi",
+          "say": "Khối <b>on ApiError catch</b> trong load() bắt được lỗi, cất vào biến <b>error</b>. Biến <b>elder</b> vẫn là null vì chưa tải được lần nào.",
+          "vi": "Nếu màn còn mở thì cất lỗi vào <b>error</b> và vẽ lại.",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "tim": "body: Center(child: error == null ? const CircularProgressIndicator() : ErrorView(error!, onRetry: load)),",
+          "title": "Thay vòng xoay bằng khung lỗi",
+          "say": "elder null nên build() vẽ <b>loadingOrErrorScreen()</b>. Chưa có lỗi → vòng xoay; có lỗi → khung <b>ErrorView</b>. Lưu ý: khung lỗi chỉ hiện khi <b>chưa có dữ liệu</b>; nếu trang đã hiện rồi mà lần tải lại bị lỗi thì vẫn giữ dữ liệu cũ.",
+          "vi": "Giữa màn: error null → vòng xoay đang tải; ngược lại → khung lỗi (bấm thử lại thì gọi load).",
+          "file": "apps/mobile/lib/family_mode/f06_elder_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "tim": "'FORBIDDEN' || 'NOT_FOUND' => FilledButton(",
+          "title": "Nút “Về trang chủ”",
+          "say": "ErrorView chọn nút theo mã lỗi. NOT_FOUND hay FORBIDDEN thì thử lại cũng vô ích, nên nút là “Về trang chủ”: đóng hết các màn, về màn đầu tiên. Lỗi khác (ví dụ mất mạng) thì nút là “Thử lại”.",
+          "vi": "Nếu mã lỗi là FORBIDDEN hoặc NOT_FOUND → dùng nút “Về trang chủ”.",
+          "file": "apps/mobile/lib/shared/error_view.dart"
+        }
+      ]
+    }
+  ]
+}
