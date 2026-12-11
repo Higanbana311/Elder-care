@@ -162,6 +162,36 @@ describe('FR-63 thiết bị', () => {
     expect((await api('PUT', `/admin/wearables/${w.id}`, { token: admin, body: { action: 'RESTOCK' } })).body.data.status).toBe('IN_STOCK');
   });
 
+  test('#71b sửa model: giữ mã, trạng thái và NCT; model rỗng / quá dài → lỗi ô model; sai id → NOT_FOUND; chỉ Admin', async () => {
+    const elder = await Elder.findOne();
+    const w = await Wearable.findOneAndUpdate({ code: 'EC-0001' }, { status: 'ASSIGNED', elderId: elder._id }, { new: true });
+
+    // Sửa model của vòng đang gán: chỉ model đổi (đã cắt khoảng trắng), gửi kèm code cũng không đổi mã
+    const res = await api('PATCH', `/admin/wearables/${w.id}`, { token: admin, body: { model: '  nRF52840 v3  ', code: 'EC-9999' } });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ id: w.id, code: 'EC-0001', model: 'nRF52840 v3', status: 'ASSIGNED', elder: { fullName: 'Bà Hoa' } });
+    expect(await Wearable.findById(w.id).lean()).toMatchObject({ code: 'EC-0001', model: 'nRF52840 v3', status: 'ASSIGNED' });
+
+    // Model không hợp lệ → VALIDATION_ERROR ở ô model, dữ liệu giữ nguyên
+    for (const model of [undefined, '   ', 'x'.repeat(101), 123]) {
+      const bad = await api('PATCH', `/admin/wearables/${w.id}`, { token: admin, body: { model } });
+      expect(bad.status).toBe(400);
+      expect(bad.body.error.details).toEqual([{ field: 'model', message: 'Model bắt buộc, tối đa 100 ký tự' }]);
+    }
+    expect((await Wearable.findById(w.id).lean()).model).toBe('nRF52840 v3');
+
+    // Id sai định dạng / không tồn tại → NOT_FOUND
+    expect((await api('PATCH', '/admin/wearables/abc', { token: admin, body: { model: 'v4' } })).body.error.code).toBe('NOT_FOUND');
+    const missing = new mongoose.Types.ObjectId().toString();
+    expect((await api('PATCH', `/admin/wearables/${missing}`, { token: admin, body: { model: 'v4' } })).body.error.code).toBe('NOT_FOUND');
+
+    // Không phải Admin → FORBIDDEN; chưa đăng nhập → 401
+    expect((await api('PATCH', `/admin/wearables/${w.id}`, { token: fam, body: { model: 'v4' } })).body.error.code).toBe('FORBIDDEN');
+    expect((await api('PATCH', `/admin/wearables/${w.id}`, { body: { model: 'v4' } })).status).toBe(401);
+
+    await Wearable.updateOne({ _id: w.id }, { status: 'IN_STOCK', $unset: { elderId: 1 } }); // trả về như trước test
+  });
+
   test('#72 camera của mọi NCT, không có RTSP; lọc DISABLED, tìm theo tên NCT', async () => {
     const elder = await Elder.findOne();
     await Camera.create({ elderId: elder._id, name: 'Cam khách', roomLocation: 'Phòng khách', rtspUrl: 'enc', enabled: false });

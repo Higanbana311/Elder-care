@@ -1365,6 +1365,37 @@
             }
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "model": "nRF52840-MAX30102-MPU6050 v3"
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/admin/cameras": {
