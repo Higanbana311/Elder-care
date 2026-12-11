@@ -1,6 +1,16 @@
 // SCR-F10 — Camera (FR-13, FR-33, FR-41). API #22 GET /elders/:id/cameras
 // Mỗi camera: tên, phòng, chip trạng thái, lần hoạt động cuối, nút xem trực tiếp (F12, chỉ khi đang hoạt động).
 // Chạm → F11 sửa, nút "+" → F11 thêm (ẩn khi đủ 4 camera).
+//
+// Mở từ: F06 (trang người cao tuổi) → mục "Camera".
+// Gọi máy chủ: GET /elders/:id/cameras (lấy danh sách camera của người cao tuổi).
+//
+// Luồng chính:
+//   Bước 1: Mở màn → tải danh sách camera (hiện vòng xoay trong lúc chờ).
+//   Bước 2: Lỗi → hiện câu lỗi + nút "Thử lại". Chưa có camera → hiện nút "Thêm camera".
+//   Bước 3: Có camera → mỗi camera một thẻ. Kéo xuống để tải lại.
+//   Bước 4: Camera đang hoạt động → bấm nút ▶ để xem trực tiếp (F12).
+//   Bước 5: Chạm thẻ → F11 sửa. Bấm "+" → F11 thêm. Quay về từ F11 → tự tải lại.
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
@@ -20,115 +30,155 @@ const cameraStateLabels = {
 class CamerasScreen extends StatefulWidget {
   const CamerasScreen({super.key, required this.elderId});
 
-  final String elderId;
+  final String elderId; // id người cao tuổi đang xem
 
   @override
   State<CamerasScreen> createState() => _CamerasScreenState();
 }
 
 class _CamerasScreenState extends State<CamerasScreen> {
-  List<dynamic>? cameras;
-  String? error;
+  // ---------- Trạng thái của màn hình ----------
+  List<dynamic>? cameras; // danh sách camera. null = chưa tải xong
+  String? error; // câu lỗi khi tải thất bại. null = không có lỗi
 
+  // initState: chạy 1 lần khi màn hình vừa được tạo → bắt đầu tải dữ liệu.
   @override
   void initState() {
     super.initState();
-    load();
+    loadCameras();
   }
 
-  Future<void> load() async {
+  // ---------- Gọi máy chủ ----------
+
+  // Tải danh sách camera. Chạy khi mở màn, khi bấm "Thử lại", khi kéo xuống, khi quay về từ F11.
+  // async/await: chờ máy chủ trả lời mà không làm đứng app.
+  // try / on ApiError catch: nếu máy chủ báo lỗi thì nhảy vào nhánh catch.
+  Future<void> loadCameras() async {
     try {
       final data = await callApi('GET', '/elders/${widget.elderId}/cameras');
+      // mounted: màn hình còn đang mở không (người dùng có thể đã thoát trong lúc chờ).
       if (mounted) {
+        // setState: đổi dữ liệu rồi báo Flutter vẽ lại màn hình.
         setState(() {
           cameras = data;
           error = null;
         });
       }
-    } on ApiError catch (e) {
-      if (mounted) setState(() => error = e.message);
+    } on ApiError catch (apiError) {
+      if (mounted) setState(() => error = apiError.message);
     }
   }
 
+  // ---------- Chuyển màn ----------
+
+  // Mở F11: không truyền camera = thêm mới, có camera = sửa camera đó. Quay về thì tải lại.
+  // Navigator.push: mở màn mới đè lên; await chờ tới khi màn đó đóng lại.
   Future<void> openForm([Map<String, dynamic>? camera]) async {
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => CameraFormScreen(elderId: widget.elderId, camera: camera)),
     );
-    load();
+    loadCameras();
   }
 
+  // Mở F12 xem trực tiếp camera. Chạy khi bấm nút ▶ trên thẻ camera.
+  void openLive(dynamic camera) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScreen(camera: camera)));
+  }
+
+  // ---------- Giao diện ----------
+
+  // Khung màn hình: thanh tiêu đề, nút "+" (ẩn khi đang tải, chưa có camera, hoặc đã đủ 4), phần thân.
   @override
   Widget build(BuildContext context) {
-    final list = cameras;
+    final cameraList = cameras;
+    final hideAddButton = cameraList == null || cameraList.isEmpty || cameraList.length >= maxCameras;
     return Scaffold(
       appBar: AppBar(title: const Text('Camera')),
-      floatingActionButton: list == null || list.isEmpty || list.length >= maxCameras
+      floatingActionButton: hideAddButton
           ? null
           : FloatingActionButton(onPressed: openForm, tooltip: 'Thêm camera', child: const Icon(Icons.add)),
       body: buildBody(),
     );
   }
 
+  // Phần thân: chọn vẽ đang tải / lỗi, danh sách trống, hoặc danh sách camera.
   Widget buildBody() {
-    final list = cameras;
-    if (list == null) {
-      return Center(
-        child: error == null
-            ? const CircularProgressIndicator()
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(error!),
-                  TextButton(onPressed: load, child: const Text('Thử lại')),
-                ],
-              ),
-      );
-    }
-    if (list.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Chưa có camera'),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: openForm, child: const Text('Thêm camera')),
-          ],
-        ),
-      );
-    }
+    final cameraList = cameras;
+    if (cameraList == null) return buildLoadingOrError();
+    if (cameraList.isEmpty) return buildEmptyState();
+    return buildCameraList(cameraList);
+  }
 
-    return RefreshIndicator(
-      onRefresh: load,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-        children: [
-          for (final c in list)
-            Card(
-              child: ListTile(
-                leading: c['state'] == 'ONLINE'
-                    ? IconButton(
-                        tooltip: 'Xem trực tiếp',
-                        icon: const Icon(Icons.play_circle_fill, color: primary),
-                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LiveScreen(camera: c))),
-                      )
-                    : const Icon(Icons.videocam_outlined),
-                title: Text(c['name']),
-                subtitle: Text(
-                  c['lastSeenAt'] == null
-                      ? c['roomLocation']
-                      : '${c['roomLocation']} · lần cuối ${formatDateTime(c['lastSeenAt'])}',
-                  style: const TextStyle(color: textMuted),
-                ),
-                trailing: Text(
-                  cameraStateLabels[c['state']] ?? c['state'],
-                  style: TextStyle(color: c['state'] == 'OFFLINE' ? danger : textMuted),
-                ),
-                onTap: () => openForm(c),
-              ),
+  // Chưa có dữ liệu: vòng xoay khi đang tải, hoặc câu lỗi + nút "Thử lại".
+  Widget buildLoadingOrError() {
+    return Center(
+      child: error == null
+          ? const CircularProgressIndicator()
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(error!),
+                TextButton(onPressed: loadCameras, child: const Text('Thử lại')),
+              ],
             ),
+    );
+  }
+
+  // Chưa có camera nào: dòng chữ + nút "Thêm camera".
+  Widget buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Chưa có camera'),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: openForm, child: const Text('Thêm camera')),
         ],
       ),
     );
+  }
+
+  // Danh sách thẻ camera. RefreshIndicator: kéo danh sách xuống để tải lại.
+  Widget buildCameraList(List<dynamic> cameraList) {
+    return RefreshIndicator(
+      onRefresh: loadCameras,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+        children: [
+          for (final camera in cameraList) buildCameraCard(camera),
+        ],
+      ),
+    );
+  }
+
+  // Thẻ một camera: nút ▶ (chỉ khi ONLINE), tên, phòng + lần hoạt động cuối, chữ trạng thái. Chạm → sửa.
+  Widget buildCameraCard(dynamic camera) {
+    final state = camera['state'];
+    final isOnline = state == 'ONLINE';
+    return Card(
+      child: ListTile(
+        leading: isOnline
+            ? IconButton(
+                tooltip: 'Xem trực tiếp',
+                icon: const Icon(Icons.play_circle_fill, color: primary),
+                onPressed: () => openLive(camera),
+              )
+            : const Icon(Icons.videocam_outlined),
+        title: Text(camera['name']),
+        subtitle: Text(cameraSubtitle(camera), style: const TextStyle(color: textMuted)),
+        trailing: Text(
+          cameraStateLabels[state] ?? state,
+          style: TextStyle(color: state == 'OFFLINE' ? danger : textMuted),
+        ),
+        onTap: () => openForm(camera),
+      ),
+    );
+  }
+
+  // Dòng phụ của thẻ: "Phòng khách" hoặc "Phòng khách · lần cuối <ngày giờ>" nếu đã từng hoạt động.
+  String cameraSubtitle(dynamic camera) {
+    if (camera['lastSeenAt'] == null) return camera['roomLocation'];
+    return '${camera['roomLocation']} · lần cuối ${formatDateTime(camera['lastSeenAt'])}';
   }
 }

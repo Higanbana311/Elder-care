@@ -1,0 +1,184 @@
+{
+  "thuTu": 1,
+  "nhom": "Người thân",
+  "id": "F04",
+  "name": "F04 · Danh sách người già",
+  "img": "anh/F04.jpg",
+  "gioiThieu": {
+    "lamGi": "Trang chủ của người thân: danh sách những người già mình đang chăm sóc. Mỗi thẻ cho biết gói dịch vụ, máy của người già đã gắn chưa, có sự cố đang xử lý không.",
+    "moTu": "Người thân đăng nhập xong là vào đây (tab đầu tiên ở thanh dưới).",
+    "file": "apps/mobile/lib/family_mode/f04_family_home.dart",
+    "api": [
+      "GET /elders — lấy danh sách người già của tôi"
+    ]
+  },
+  "actions": [
+    {
+      "label": "Mở màn hình (tự tải danh sách)",
+      "end": "Danh sách 5 người già hiện trên màn hình. Cả đường đi: màn hình hỏi → callApi mang phiếu → lễ tân chỉ đường → bếp kiểm tra rồi lấy đồ trong kho → mang về → màn hình vẽ lại.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "Future<void> load() async {",
+          "title": "Màn F04 vừa mở ra",
+          "say": "Màn vừa được tạo thì hàm <b>initState()</b> chạy 1 lần (vài dòng trên) và gọi ngay <b>load()</b>, trước cả lúc vẽ lần đầu. Vì vậy lúc mới mở bạn thấy vòng xoay “đang tải”. Việc của load(): đi lấy danh sách người già.",
+          "vi": "Tạo một hàm tên là <b>load</b>. Chữ <b>async</b> nghĩa là trong hàm có chỗ phải <b>chờ</b> (chờ mạng).",
+          "file": "apps/mobile/lib/family_mode/f04_family_home.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final loadedElders = await callApi('GET', '/elders');",
+          "title": "Gọi món: “cho tôi danh sách người già”",
+          "say": "Đây là lúc app viết phiếu gọi món. <span class=term data-tip='GET = xin dữ liệu, chỉ đọc, không thay đổi gì.'>GET</span> nghĩa là xin dữ liệu. <b>/elders</b> là tên món: danh sách người già.",
+          "vi": "<b>Chờ</b> (await) hàm callApi gửi phiếu “GET /elders”. Có kết quả thì cất vào biến <b>loadedElders</b>.",
+          "phieu": "LẤY · /elders",
+          "file": "apps/mobile/lib/family_mode/f04_family_home.dart"
+        },
+        {
+          "tr": 1,
+          "huong": "di",
+          "tim": "headers['Authorization'] = 'Bearer ${session.token}';",
+          "title": "callApi kẹp “thẻ thành viên” vào phiếu",
+          "say": "<span class=term data-tip='callApi là hàm duy nhất trong app dùng để nói chuyện với máy chủ. Mọi màn hình đều gọi qua nó.'>callApi</span> gắn <span class=term data-tip='Token = thẻ thành viên. Lúc đăng nhập máy chủ phát cho app một chuỗi ký tự; app gửi kèm mỗi lần gọi để máy chủ biết bạn là ai.'>token</span> vào phiếu để nhà bếp biết <b>ai</b> đang gọi. Không có thẻ thì bếp từ chối.",
+          "vi": "Thêm vào đầu phiếu dòng: <b>Authorization: Bearer &lt;thẻ của tôi&gt;</b>.",
+          "phieu": "LẤY · /elders  +  🪪 thẻ của người thân 0900000010",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 1,
+          "huong": "di",
+          "tim": "final res = await dio.request(",
+          "title": "Gửi phiếu qua Internet",
+          "say": "<b>Dio</b> là thư viện gửi phiếu tới máy chủ (khi chạy emulator là http://10.0.2.2:3000/api/v1). App <b>đứng chờ</b> ở dòng này tới khi bếp trả lời.",
+          "vi": "Gửi yêu cầu đi, chờ trả lời, cất trả lời vào biến <b>res</b>.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "app.use('/api/v1/elders', require('./routes/elders.routes'));",
+          "title": "Lễ tân đọc địa chỉ trên phiếu",
+          "say": "Phiếu tới cửa máy chủ. File <b>app.js</b> là lễ tân: thấy địa chỉ bắt đầu bằng <b>/api/v1/elders</b> thì chuyển cho quầy <b>elders.routes.js</b>.",
+          "vi": "Mọi địa chỉ bắt đầu bằng /api/v1/elders → giao cho file elders.routes.js.",
+          "file": "backend/src/app.js"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "router.get('/', /* #swagger.tags = ['Elders'] */ controller.list);",
+          "title": "Quầy elders chỉ đúng người xử lý",
+          "say": "<span class=term data-tip='Route = bảng chỉ đường: địa chỉ nào thì gọi hàm nào. Route không kiểm tra gì cả.'>Route</span> xem kiểu phiếu là GET, địa chỉ còn lại là “/” → giao cho hàm <b>controller.list</b>.",
+          "vi": "GET /elders → chạy hàm <b>list</b> trong controller.",
+          "file": "backend/src/routes/elders.routes.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function list(req, res) {",
+          "title": "Quản lý ca kiểm tra thẻ",
+          "say": "<span class=term data-tip='Controller = quản lý ca: nhận phiếu, kiểm thẻ, giao việc cho service, rồi gửi kết quả về. Không tự nấu.'>Controller</span> làm 2 việc: dòng ngay dưới gọi <b>checkLogin</b> để đọc thẻ, biết ai đang gọi; rồi giao việc cho service.",
+          "vi": "Hàm <b>list</b> nhận <b>req</b> (phiếu gửi đến) và <b>res</b> (dùng để trả lời).",
+          "file": "backend/src/controllers/elders.controller.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function list(user) {",
+          "title": "Đầu bếp nhận việc",
+          "say": "<span class=term data-tip='Service = đầu bếp: nơi có nghiệp vụ thật (kiểm tra quyền, kiểm dữ liệu, đọc ghi kho).'>Service</span> kiểm quyền trước: dòng ngay dưới <b>requireFamily(user)</b>, chỉ tài khoản người thân mới được xem. Sai vai trò thì báo lỗi <b>FORBIDDEN</b>.",
+          "vi": "Hàm <b>list</b> nhận <b>user</b> = người đang đăng nhập (do controller đưa sang).",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "Elder.find({ familyId: user._id, status: 'ACTIVE' })",
+          "title": "Mở tủ kho MongoDB",
+          "say": "Lấy trong kho những người già <b>thuộc người thân này</b> (familyId) và <b>chưa bị xóa</b> (ACTIVE), xếp theo tên. Nhờ điều kiện familyId, mỗi người chỉ thấy người già của mình.",
+          "vi": "Tìm trong bảng <b>elders</b>: familyId = id của tôi <b>và</b> status = ACTIVE; sắp xếp theo fullName.",
+          "phieu": "Kho trả 5 hồ sơ: Lê Văn Cường, Nguyễn Văn An, Phạm Thị Dung, …",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "function toSummary(elder, plan, openIncident = null) {",
+          "title": "Gọt hồ sơ thành thẻ gọn",
+          "say": "Hồ sơ trong kho có nhiều thông tin. Màn F04 chỉ cần: tên, tuổi, gói, đã gắn máy chưa, có sự cố không. Hàm này gọt lại cho gọn.",
+          "vi": "Hàm <b>toSummary</b>: từ 1 hồ sơ đầy đủ → 1 thẻ tóm tắt.",
+          "phieu": "5 thẻ: { tên, tuổi, gói, đã gắn máy?, có sự cố? }",
+          "file": "backend/src/services/elders.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "res.json({ data: await eldersService.list(user) });",
+          "title": "Đóng hộp, gửi trả",
+          "say": "Controller bỏ kết quả vào hộp <span class=term data-tip='JSON = cách viết dữ liệu thành chữ để gửi qua mạng, ví dụ { \"tên\": \"An\" }.'>JSON</span> có nhãn <b>data</b> rồi gửi về (mã 200 = thành công).",
+          "vi": "Trả về JSON dạng <b>{ data: danh sách }</b>.",
+          "file": "backend/src/controllers/elders.controller.js"
+        },
+        {
+          "tr": 1,
+          "huong": "ve",
+          "tim": "if (res.data is Map) return res.data['data'];",
+          "title": "callApi mở hộp",
+          "say": "callApi lấy phần <b>data</b> trong hộp, đưa lại cho màn hình. Đây là lúc dòng <b>await</b> ở bước 2 hết chờ.",
+          "vi": "Nếu trả lời là một gói JSON thì đưa ra phần <b>data</b>.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "elders = loadedElders;",
+          "title": "Cất danh sách, vẽ lại màn hình",
+          "say": "Dòng này nằm trong <span class=term data-tip='setState = báo Flutter: dữ liệu vừa đổi, vẽ lại màn hình đi.'>setState</span>: cất danh sách vào biến <b>elders</b>, Flutter tự vẽ lại.",
+          "vi": "Biến <b>elders</b> giờ chứa danh sách vừa nhận.",
+          "file": "apps/mobile/lib/family_mode/f04_family_home.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "Widget elderCard(dynamic elder) {",
+          "title": "Vẽ từng thẻ người già",
+          "say": "Với mỗi người, hàm này vẽ 1 thẻ: <b>tên · tuổi</b>, nhãn gói, “Máy NCT: đã gắn”, chấm đỏ nếu có sự cố. Chính là các thẻ bạn thấy trên ảnh.",
+          "vi": "Hàm <b>elderCard</b> nhận 1 người (elder) và trả về 1 khung giao diện.",
+          "file": "apps/mobile/lib/family_mode/f04_family_home.dart"
+        }
+      ]
+    },
+    {
+      "label": "Bấm nút +",
+      "spot": {
+        "x": 89.2,
+        "y": 84,
+        "w": 18,
+        "h": 8
+      },
+      "end": "Bấm + chỉ chuyển màn, <b>không gọi máy chủ</b>. Xem tiếp ở F05: điền form rồi bấm Lưu.",
+      "goto": "F05",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "FloatingActionButton(",
+          "title": "Nút + tròn ở góc dưới",
+          "say": "Nút này tên là FloatingActionButton (nút nổi), chỉ hiện khi đã có ít nhất 1 người già (<b>hasElders</b>, dòng trên). Dòng ngay dưới: khi bấm thì chạy <b>openScreen(ElderFormScreen())</b>, tức mở màn F05.",
+          "vi": "Tạo nút nổi. Bấm vào → mở màn F05 (ElderFormScreen).",
+          "file": "apps/mobile/lib/family_mode/f04_family_home.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "Future<void> openScreen(Widget screen) async {",
+          "title": "Mở màn mới và chờ quay về",
+          "say": "<b>openScreen()</b> mở màn mới bằng Navigator.push rồi <b>chờ</b>. Khi bạn quay lại F04, nó gọi <b>load()</b> lần nữa để danh sách luôn mới (ví dụ có thêm người vừa tạo).",
+          "vi": "Mở màn <b>screen</b>; khi màn đó đóng thì tải lại danh sách.",
+          "file": "apps/mobile/lib/family_mode/f04_family_home.dart"
+        }
+      ]
+    }
+  ]
+}

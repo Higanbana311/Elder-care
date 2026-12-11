@@ -1,0 +1,400 @@
+{
+  "thuTu": 9,
+  "nhom": "Máy người già",
+  "id": "E01",
+  "name": "E01 · Quét mã QR gắn máy",
+  "img": "anh/E01.jpg",
+  "gioiThieu": {
+    "lamGi": "Màn đầu tiên trên điện thoại của người già: một khung camera lớn để quét mã QR mà người thân đang mở ở F07. Quét đúng mã thì máy chủ phát cho máy này một “khóa thiết bị”, từ đó máy được gắn với hồ sơ người già, không cần tài khoản hay mật khẩu.",
+    "moTu": "Mở app trên máy chưa gắn và chưa đăng nhập (main.dart). Cũng quay về đây sau khi đăng xuất, hoặc khi người thân gỡ máy.",
+    "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+    "api": [
+      "POST /device/pair — gửi mã trong QR, nhận khóa thiết bị"
+    ]
+  },
+  "actions": [
+    {
+      "label": "Quét mã QR đúng (còn hạn)",
+      "spot": { "x": 50, "y": 47.4, "w": 88.1, "h": 55 },
+      "goto": "E02",
+      "end": "Máy người già đã có khóa riêng, kho chỉ giữ <b>bản băm</b> của khóa. Cùng lúc, F07 trên máy người thân (cứ 2 giây hỏi máy chủ một lần) thấy “đã gắn” và báo thành công. Khác các màn F: phiếu đi <b>không kèm thẻ</b>, vì chính API này phát thẻ cho máy.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "child: MobileScanner(onDetect: onQrScanned, errorBuilder: buildCameraError),",
+          "title": "Khung camera tự quét liên tục",
+          "say": "Khung camera giữa màn là <b>MobileScanner</b> (thư viện mobile_scanner). Không có nút bấm: camera tự quét, mỗi lần thấy mã QR thì gọi hàm <b>onQrScanned</b>. Người già chỉ cần đưa máy về phía QR trên điện thoại người thân.",
+          "vi": "Đặt khung quét mã. Thấy mã → chạy <b>onQrScanned</b>; camera lỗi → vẽ bằng <b>buildCameraError</b>."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "final code = readPairCode(capture);",
+          "title": "Đọc chữ giấu trong QR",
+          "say": "<b>capture</b> là những mã camera vừa bắt được. Hàm <b>readPairCode</b> (vài dòng trên) lấy chuỗi chữ trong QR rồi tách ra phần mã gắn máy.",
+          "vi": "Lấy mã gắn máy từ QR vừa quét, cất vào biến <b>code</b>."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "if (uri == null || uri.scheme != 'eldercare' || uri.host != 'pair') return null;",
+          "title": "Có phải QR của ElderCare không?",
+          "say": "QR do F07 hiện có dạng <b>eldercare://pair?code=…</b>. Phần đầu không phải <b>eldercare</b> và <b>pair</b> (ví dụ QR chuyển khoản) thì trả null, coi như không thấy gì, camera quét tiếp. Đúng dạng thì dòng ngay dưới lấy phần sau <b>code=</b>.",
+          "vi": "Nếu không đọc được địa chỉ, hoặc phần đầu khác “eldercare”, hoặc phần host khác “pair” → trả về null (không có mã).",
+          "phieu": "QR: eldercare://pair?code=Xk3… → mã: Xk3… (22 ký tự ngẫu nhiên)"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "if (code == null || isSending || code == rejectedCode) return;",
+          "title": "Lọc các lần quét trùng",
+          "say": "Camera thấy cùng một QR nhiều lần mỗi giây. Dòng này dừng lại nếu: không có mã, <b>đang gửi</b> (isSending), hoặc đúng mã vừa bị báo lỗi (rejectedCode). Qua được thì dòng setState vài dòng dưới bật <b>isSending = true</b> để chặn các lần quét sau.",
+          "vi": "Nếu không có mã, <b>hoặc</b> đang gửi, <b>hoặc</b> mã này vừa bị từ chối → thoát hàm, không làm gì."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "final data = await callApi('POST', '/device/pair', {'code': code});",
+          "title": "Gọi món: “gắn máy này bằng mã này”",
+          "say": "Gửi mã lên máy chủ bằng <b>POST</b>. Phiếu chỉ có đúng một thứ: mã vừa đọc. Máy người già không có tài khoản hay mật khẩu: <b>mã QR chính là giấy giới thiệu</b>.",
+          "vi": "Chờ callApi gửi phiếu “POST /device/pair” kèm { code: mã }. Kết quả cất vào biến <b>data</b>.",
+          "phieu": "TẠO · /device/pair  +  mã: Xk3…"
+        },
+        {
+          "tr": 1,
+          "huong": "di",
+          "file": "apps/mobile/lib/shared/api_client.dart",
+          "tim": "if (session.deviceKey != null && path.startsWith('/device/')) {",
+          "title": "Chưa có thẻ nào để kẹp",
+          "say": "Bình thường callApi kẹp thẻ vào phiếu: <b>token</b> của người thân (vài dòng trên) hoặc <span class=term data-tip='Khóa thiết bị = chuỗi bí mật máy chủ phát cho máy người già lúc gắn máy. Máy gửi kèm mỗi lần gọi /device/… để máy chủ biết đây là máy của ai.'>khóa thiết bị</span> (dòng này). Máy người già lúc này chưa đăng nhập và chưa có khóa, nên phiếu đi <b>không kèm thẻ</b>.",
+          "vi": "Nếu máy đã có khóa thiết bị <b>và</b> địa chỉ bắt đầu bằng /device/ thì thêm dòng X-Device-Key vào đầu phiếu. Ở đây chưa có khóa → bỏ qua.",
+          "phieu": "TẠO · /device/pair  +  mã: Xk3…  (không có thẻ)"
+        },
+        {
+          "tr": 1,
+          "huong": "di",
+          "file": "apps/mobile/lib/shared/api_client.dart",
+          "tim": "final res = await dio.request(",
+          "title": "Gửi phiếu qua Internet",
+          "say": "Giống mọi màn khác: <b>Dio</b> gửi phiếu tới máy chủ rồi đứng chờ ở dòng này tới khi có trả lời.",
+          "vi": "Gửi yêu cầu đi, chờ trả lời, cất trả lời vào biến <b>res</b>."
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "file": "backend/src/app.js",
+          "tim": "app.use('/api/v1/device/pair', limiter(60 * 1000, 10));",
+          "title": "Lễ tân đếm số lần gắn máy",
+          "say": "Trước khi chỉ đường, lễ tân có <span class=term data-tip='Rate limit = giới hạn số lần gọi trong một khoảng thời gian, để chặn kẻ xấu thử đi thử lại.'>bộ đếm</span>: mọi API chung 300 lần/phút (dòng app.use('/api/v1', …) ở trên), riêng gắn máy chỉ <b>10 lần mỗi phút cho mỗi IP</b>. Mã QR là thứ duy nhất để được vào, nên giới hạn này chặn kẻ xấu đoán mò mã liên tục. Quá giới hạn → lỗi RATE_LIMITED, phiếu không tới được bếp.",
+          "vi": "Mọi phiếu gửi tới /api/v1/device/pair: mỗi 60 × 1000 mili giây (1 phút) chỉ cho tối đa 10 lần."
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "file": "backend/src/app.js",
+          "tim": "app.use('/api/v1/device', require('./routes/device.routes'));",
+          "title": "Lễ tân chuyển cho quầy device",
+          "say": "Còn trong giới hạn thì đi tiếp: địa chỉ bắt đầu bằng /api/v1/device → quầy <b>device.routes.js</b> (quầy riêng của máy người già).",
+          "vi": "Mọi địa chỉ /api/v1/device → giao cho file device.routes.js."
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "file": "backend/src/routes/device.routes.js",
+          "tim": "controller.pair,",
+          "title": "Quầy device: POST /pair → pair",
+          "say": "Vài dòng trên là <b>router.post('/pair', …)</b>. Dòng chú thích <b>#swagger.security = []</b> ghi rõ: API này không cần thẻ. Các API khác trong file (me, sos…) đều cần khóa thiết bị.",
+          "vi": "POST /device/pair → chạy hàm <b>pair</b> trong controller."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/controllers/device.controller.js",
+          "tim": "async function pair(req, res) {",
+          "title": "Quản lý ca: lần này không kiểm thẻ",
+          "say": "Các hàm khác trong file này đều mở đầu bằng <b>checkDevice(req)</b> để kiểm khóa thiết bị. Riêng <b>pair</b> thì không, vì máy chưa có khóa. Nó đưa thẳng <b>req.body</b> (phiếu có mã) cho đầu bếp.",
+          "vi": "Hàm <b>pair</b> nhận phiếu (req) và chỗ trả lời (res)."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/device.service.js",
+          "tim": "async function pair({ code } = {}) {",
+          "title": "Đầu bếp nhận mã",
+          "say": "Lấy ô <b>code</b> trong phiếu. Dòng ngay dưới kiểm mã phải là chữ và không rỗng; sai thì báo lỗi “Thiếu mã gắn máy” và dừng.",
+          "vi": "Hàm <b>pair</b> nhận phiếu, lấy riêng ô <b>code</b> ra (không có phiếu thì coi như phiếu rỗng {})."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/device.service.js",
+          "tim": "const key = randomToken(32);",
+          "title": "Làm sẵn một chiếc khóa mới",
+          "say": "Bếp tạo trước <b>khóa thiết bị</b>: 32 byte ngẫu nhiên đổi thành chữ (43 ký tự). Hàm randomToken trong utils/crypto.js dùng crypto.randomBytes nên không ai đoán được. Khóa này sẽ là “thẻ” của máy người già từ nay về sau.",
+          "vi": "Tạo chuỗi ngẫu nhiên 32 byte, cất vào biến <b>key</b>.",
+          "phieu": "khóa mới: q9Z… (43 ký tự)"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/utils/crypto.js",
+          "tim": "return crypto.createHash('sha256').update(text).digest('hex');",
+          "title": "Máy băm SHA-256",
+          "say": "<span class=term data-tip='Băm = biến một chuỗi thành chuỗi khác dài cố định. Cùng đầu vào luôn ra cùng kết quả, nhưng từ kết quả không tính ngược ra đầu vào được.'>Băm</span> giống xay sinh tố: cùng trái cây luôn ra cùng ly sinh tố, nhưng từ ly sinh tố không ráp lại được trái cây. Kho <b>không bao giờ</b> giữ mã QR hay khóa thật, chỉ giữ bản băm. Lỡ ai đọc trộm được kho cũng không dùng được.",
+          "vi": "Hàm <b>sha256</b>: băm chuỗi text bằng SHA-256, trả về dạng chữ số hex (64 ký tự)."
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "file": "backend/src/services/device.service.js",
+          "tim": "{ pairCodeHash: sha256(code), pairCodeExpiresAt: { $gt: now }, status: 'ACTIVE' },",
+          "title": "Tìm người già đang chờ mã này",
+          "say": "Lúc F07 tạo mã, kho chỉ cất <b>bản băm</b> của mã (pairCodeHash) và giờ hết hạn (5 phút sau). Giờ bếp băm mã vừa nhận rồi tìm hồ sơ có bản băm <b>giống hệt</b>, <b>còn hạn</b> và chưa bị xóa. Lệnh <b>findOneAndUpdate</b> (dòng trên) vừa tìm vừa sửa trong một lần.",
+          "vi": "Điều kiện tìm: pairCodeHash = băm(mã) <b>và</b> pairCodeExpiresAt lớn hơn ($gt) bây giờ <b>và</b> status = ACTIVE.",
+          "phieu": "Kho tìm thấy 1 hồ sơ khớp, ví dụ Nguyễn Văn An"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "file": "backend/src/services/device.service.js",
+          "tim": "$set: { device: { keyHash: sha256(key), pairedAt: now, lastSeenAt: now, offlineNotified: false } },",
+          "title": "Ghi bản băm của khóa vào hồ sơ",
+          "say": "Trong hồ sơ vừa tìm được, bếp ghi ngăn <b>device</b>: bản băm của khóa, giờ gắn, giờ thấy máy gần nhất. Ghi đè cả ngăn nên nếu trước đó đã gắn một máy khác thì khóa của máy cũ hết hiệu lực (chú thích ngay dòng trên).",
+          "vi": "Đặt device = { keyHash: băm(key), pairedAt: bây giờ, lastSeenAt: bây giờ, offlineNotified: false }."
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "file": "backend/src/services/device.service.js",
+          "tim": "$unset: { pairCodeHash: 1, pairCodeExpiresAt: 1 },",
+          "title": "Xé mã: chỉ dùng được 1 lần",
+          "say": "Xóa luôn mã khỏi hồ sơ. Vì tìm và xóa nằm trong <b>một lệnh</b>, nếu 2 máy quét cùng lúc thì chỉ 1 máy được; máy kia tìm không thấy mã nữa (chú thích ở đầu hàm pair).",
+          "vi": "Bỏ 2 ngăn <b>pairCodeHash</b> và <b>pairCodeExpiresAt</b> khỏi hồ sơ."
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "file": "backend/src/models/Elder.model.js",
+          "tim": "keyHash: String,",
+          "title": "Khuôn ngăn device trong kho",
+          "say": "Model Elder có ngăn <b>device</b>; null nghĩa là chưa gắn máy (chú thích phía trên). Bên trong, <b>keyHash</b> là bản băm của khóa. Cuối file còn có index unique trên device.keyHash: hai máy không thể trùng khóa.",
+          "vi": "Trường <b>keyHash</b> (trong ngăn device): kiểu chuỗi."
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "file": "backend/src/services/device.service.js",
+          "tim": "return { deviceKey: key, elder: { id: elder.id, fullName: elder.fullName } };",
+          "title": "Trao khóa thật, duy nhất 1 lần",
+          "say": "Dòng trên: không tìm thấy hồ sơ thì báo lỗi (xem luồng lỗi). Tìm thấy thì khóa <b>thật</b> (chưa băm) chỉ xuất hiện ở đây, gửi về máy người già kèm tên người già. Máy chủ không giữ bản thật nên không bao giờ gửi lại được: mất khóa thì phải gắn máy lại.",
+          "vi": "Trả về { deviceKey: khóa, elder: { id, fullName } }.",
+          "phieu": "khóa: q9Z… · người già: Nguyễn Văn An"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "file": "backend/src/controllers/device.controller.js",
+          "tim": "res.status(201).json({ data: await deviceService.pair(req.body) });",
+          "title": "Trả về: 201 = đã tạo",
+          "say": "Mã <b>201</b> nghĩa là “đã tạo mới” (ở đây là tạo khóa mới cho máy). Kết quả bọc trong hộp <b>{ data }</b> như mọi API khác.",
+          "vi": "Trả mã 201 kèm JSON <b>{ data: kết quả của pair }</b>."
+        },
+        {
+          "tr": 1,
+          "huong": "ve",
+          "file": "apps/mobile/lib/shared/api_client.dart",
+          "tim": "if (res.data is Map) return res.data['data'];",
+          "title": "callApi mở hộp",
+          "say": "Lấy phần <b>data</b> đưa lại cho E01. Dòng await ở bước 5 hết chờ, biến <b>data</b> có giá trị.",
+          "vi": "Nếu trả lời là một gói JSON thì đưa ra phần <b>data</b>."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "await session.saveDeviceKey(data['deviceKey']);",
+          "title": "Cất khóa",
+          "say": "Lấy khóa trong data, giao cho <b>session</b> (sổ phiên của app) cất giữ. Tên người già (data['elder']) màn này không dùng tới.",
+          "vi": "Chờ lưu <b>data['deviceKey']</b> vào phiên."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/shared/session.dart",
+          "tim": "await _store.write(key: 'deviceKey', value: key);",
+          "title": "Két sắt của điện thoại",
+          "say": "Khóa được giữ trong biến deviceKey (dòng trên) và ghi vào <span class=term data-tip='flutter_secure_storage: chỗ lưu được mã hóa trong điện thoại, app khác không đọc được.'>bộ nhớ an toàn</span>. Từ nay mỗi lần gọi /device/… callApi kẹp khóa này vào phiếu (X-Device-Key). Tắt app mở lại, main.dart thấy có deviceKey thì vào thẳng màn chính của người già, không phải quét nữa.",
+          "vi": "Ghi vào bộ nhớ an toàn: tên “deviceKey”, giá trị là khóa."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": ".pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const PermissionsScreen()), (r) => false);",
+          "title": "Mở E02 xin quyền",
+          "say": "Mở màn E02 và <b>xóa hết màn cũ</b> ((r) => false), nên không bấm Back về E01 được. Dòng <b>if (!mounted) return;</b> phía trên đề phòng màn đã bị đóng trong lúc chờ mạng.",
+          "vi": "Chuyển sang PermissionsScreen (E02), bỏ mọi màn trước đó."
+        }
+      ]
+    },
+    {
+      "label": "Quét mã đã hết hạn (câu lỗi hiện ở đây)",
+      "bad": true,
+      "spot": { "x": 50, "y": 82.3, "w": 88.3, "h": 11.1 },
+      "end": "Kho không đổi gì. Người già vừa <b>thấy</b> chữ đỏ to thay cho câu hướng dẫn, vừa <b>nghe</b> điện thoại đọc: “Mã QR đã hết hạn hoặc đã được dùng. Vui lòng tạo mã mới.” Camera vẫn quét; người thân bấm <b>Tạo mã mới</b> ở F07 là quét lại được.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "final data = await callApi('POST', '/device/pair', {'code': code});",
+          "title": "Gửi mã như bình thường",
+          "say": "App không biết mã còn hạn hay không (hạn nằm ở máy chủ). Đọc được mã đúng dạng là gửi.",
+          "vi": "Chờ callApi gửi POST /device/pair kèm mã.",
+          "phieu": "TẠO · /device/pair  +  mã tạo từ 6 phút trước"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "file": "backend/src/routes/device.routes.js",
+          "tim": "controller.pair,",
+          "title": "Lễ tân → quầy device → pair",
+          "say": "Qua bộ đếm 10 lần/phút, app.js chuyển sang device.routes.js, route chọn <b>controller.pair</b>, controller giao cho service.",
+          "vi": "POST /device/pair → hàm pair."
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "file": "backend/src/services/device.service.js",
+          "tim": "{ pairCodeHash: sha256(code), pairCodeExpiresAt: { $gt: now }, status: 'ACTIVE' },",
+          "title": "Kho tìm không ra",
+          "say": "Mã chỉ sống 5 phút. Quá hạn thì điều kiện <b>$gt: now</b> sai, kho trả về <b>null</b> và không sửa gì. Mã đã dùng rồi (bị xóa) hoặc mã cũ khi người thân đã tạo mã mới (bản băm bị thay) cũng rơi vào đúng chỗ này.",
+          "vi": "Tìm hồ sơ có băm khớp <b>và</b> còn hạn. Mã hết hạn → không có hồ sơ nào → elder = null.",
+          "phieu": "Kho: không có hồ sơ nào khớp"
+        },
+        {
+          "tr": 3,
+          "huong": "loi",
+          "file": "backend/src/services/device.service.js",
+          "tim": "if (!elder) throw new AppError('PAIR_CODE_INVALID');",
+          "title": "Không có ai → ném lỗi",
+          "say": "Không tìm thấy hồ sơ → <b>ném lỗi</b> PAIR_CODE_INVALID. Dòng trả khóa ở dưới <b>không chạy</b>, không có khóa nào được phát.",
+          "vi": "Nếu không có elder thì ném lỗi AppError mã PAIR_CODE_INVALID."
+        },
+        {
+          "tr": 3,
+          "huong": "loi",
+          "file": "backend/src/utils/errors.js",
+          "tim": "PAIR_CODE_INVALID: {",
+          "title": "Tra câu báo lỗi",
+          "say": "Mỗi mã lỗi có sẵn mã HTTP và câu báo trong errors.js. PAIR_CODE_INVALID → 400 kèm câu “Mã QR đã hết hạn hoặc đã được dùng. Vui lòng tạo mã mới.” Một câu chung cho cả mã hết hạn, mã đã dùng hay mã sai.",
+          "vi": "Lỗi PAIR_CODE_INVALID: mã 400, câu báo “Mã QR đã hết hạn hoặc đã được dùng…”.",
+          "phieu": "❌ 400 · PAIR_CODE_INVALID"
+        },
+        {
+          "tr": 2,
+          "huong": "loi",
+          "file": "backend/src/app.js",
+          "tim": "if (err instanceof AppError) {",
+          "title": "Mọi lỗi về chung một chỗ",
+          "say": "Như mọi màn khác, lỗi chạy về hàm xử lý lỗi cuối <b>app.js</b>, được đóng hộp <b>{ error: { code, message } }</b> và trả mã 400.",
+          "vi": "Nếu là lỗi của mình (AppError) thì trả mã lỗi + câu báo."
+        },
+        {
+          "tr": 1,
+          "huong": "loi",
+          "file": "apps/mobile/lib/shared/api_client.dart",
+          "tim": "throw ApiError(err['code'], err['message'], err['details']);",
+          "title": "callApi ném ApiError",
+          "say": "Thay vì trả data, callApi <b>ném</b> ApiError lên cho E01 bắt.",
+          "vi": "Ném lỗi ApiError với mã, câu báo và chi tiết."
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "} on ApiError catch (e) {",
+          "title": "E01 bắt lỗi",
+          "say": "Dòng await đang chờ thì nhận lỗi, nên 2 dòng cất khóa và mở E02 bị bỏ qua. Chương trình nhảy thẳng vào khối <b>catch</b> này, lỗi được đặt tên là <b>e</b>.",
+          "vi": "Nếu có ApiError thì bắt lại, gọi nó là e."
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "if (e.code != 'NETWORK') rejectedCode = code;",
+          "title": "Nhớ mã vừa bị từ chối",
+          "say": "Camera vẫn đang chĩa vào QR cũ; không nhớ thì app gửi đi gửi lại liên tục (và chạm giới hạn 10 lần/phút). Riêng lỗi mất mạng (NETWORK) thì không nhớ, để có mạng lại quét tiếp chính mã này. Mã đã nhớ thì không gửi nữa cho tới khi mở lại màn E01; QR mới ở F07 là mã khác nên đi qua được.",
+          "vi": "Nếu lỗi không phải mất mạng thì cất mã này vào <b>rejectedCode</b>."
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "if (mounted) setState(() => errorMessage = e.message);",
+          "title": "Cất câu lỗi, vẽ lại",
+          "say": "Lấy câu báo máy chủ gửi về cất vào <b>errorMessage</b>, setState để vẽ lại màn.",
+          "vi": "Nếu màn còn mở: đặt errorMessage = câu báo của lỗi, rồi vẽ lại."
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "textToSpeech.speak(e.message);",
+          "title": "Đọc câu lỗi thành tiếng",
+          "say": "Người già có thể không đọc được chữ, nên app <b>đọc to</b> câu lỗi bằng <span class=term data-tip='Text-to-speech (TTS) = máy đọc chữ thành giọng nói. Ở đây dùng thư viện flutter_tts.'>giọng nói</span>. Dòng ngay trên chọn tiếng Việt (vi-VN).",
+          "vi": "Đọc to câu báo lỗi."
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "errorMessage!,",
+          "title": "Chữ đỏ thay câu hướng dẫn",
+          "say": "Lúc vẽ lại, <b>buildMessage</b> thấy errorMessage khác null nên vẽ câu lỗi cỡ 24, màu đỏ (emergency) ở dưới camera, thay cho câu “Người thân mở ứng dụng ElderCare → …”.",
+          "vi": "Hiện nội dung errorMessage (dấu ! = chắc chắn không null)."
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "if (mounted) setState(() => isSending = false);",
+          "title": "Mở khóa, camera nhận QR tiếp",
+          "say": "Dòng này nằm ngoài try/catch nên chạy cả khi lỗi: tắt isSending để lần quét sau được xử lý. Mã cũ vẫn bị rejectedCode chặn; người thân tạo mã mới ở F07 rồi cho quét lại.",
+          "vi": "Nếu màn còn mở: isSending = false, vẽ lại."
+        }
+      ]
+    },
+    {
+      "label": "Bấm Đăng nhập",
+      "spot": { "x": 50, "y": 92.2, "w": 22.4, "h": 5.2 },
+      "end": "Chỉ chuyển màn, <b>không gọi máy chủ</b>. Màn đăng nhập F01 không nằm trong trang này.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "Widget buildLoginButton(BuildContext context) {",
+          "title": "Nút chữ Đăng nhập",
+          "say": "Nút chữ nhỏ ở cuối màn, dành cho <b>người thân</b> muốn dùng app trên chính máy này (máy chưa gắn, chưa đăng nhập thì app luôn mở vào E01). Người già không cần bấm.",
+          "vi": "Hàm <b>buildLoginButton</b> vẽ nút “Đăng nhập”."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e01_pair_screen.dart",
+          "tim": "onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen())),",
+          "title": "Mở màn đăng nhập F01",
+          "say": "Bấm → mở F01. Dùng <b>push</b> (không xóa E01) nên bấm Back là về lại E01.",
+          "vi": "Khi bấm: mở màn LoginScreen (F01) chồng lên E01."
+        }
+      ]
+    }
+  ]
+}

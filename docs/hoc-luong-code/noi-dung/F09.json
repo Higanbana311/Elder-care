@@ -1,0 +1,521 @@
+{
+  "thuTu": 6,
+  "nhom": "Người thân",
+  "id": "F09",
+  "name": "F09 · Thêm hồ sơ y tế",
+  "mock": {
+    "title": "Thêm hồ sơ y tế",
+    "rows": [
+      "Loại *  ▾",
+      "Nội dung *  (còn 1000 ký tự)",
+      "Ngày ghi nhận: Hôm nay",
+      "Tệp đính kèm (JPG, PNG, PDF ≤ 5 MB): Chưa có tệp",
+      "[📷 Chụp ảnh]",
+      "[📁 Chọn tệp]",
+      "[Lưu]"
+    ],
+    "note": "Màn này chặn chụp màn hình để bảo vệ dữ liệu y tế (giống F08), nên đây là bản vẽ lại theo đúng chữ trên màn hình thật."
+  },
+  "gioiThieu": {
+    "lamGi": "Form thêm (hoặc sửa) một hồ sơ y tế: chọn loại, nhập nội dung (tối đa 1000 ký tự), chọn ngày ghi nhận (bỏ trống = hôm nay), đính kèm 1 tệp JPG / PNG / PDF không quá 5 MB bằng cách chụp ảnh hoặc chọn tệp. Khi sửa có thêm nút Xóa. Màn này cũng chặn chụp màn hình.",
+    "moTu": "Từ F08: nút + / “Thêm” (thêm mới), hoặc chạm một hồ sơ (sửa).",
+    "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart",
+    "api": [
+      "POST /elders/:id/medical-records — thêm hồ sơ (gửi dạng multipart, kèm tệp nếu có)",
+      "PUT /medical-records/:id — sửa hồ sơ (multipart; removeFile=true để bỏ tệp cũ)",
+      "DELETE /medical-records/:id — xóa hồ sơ và tệp đính kèm"
+    ]
+  },
+  "actions": [
+    {
+      "label": "Chọn tệp, điền đủ rồi bấm Lưu",
+      "goto": "F08",
+      "end": "Hồ sơ mới đã nằm trong kho, tệp nằm trên Cloudinary, app quay về F08 và F08 tự tải lại. Khác F05: phiếu là <b>multipart</b> (có kèm tệp), tệp được <b>kiểm 3 lần</b> (app, multer, service), nội dung được <b>mã hóa</b> trước khi cất, và tệp được <b>tải lên trước</b> rồi mới ghi kho.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "Future<void> chooseFile() async {",
+          "title": "Bấm “Chọn tệp”",
+          "say": "Dòng ngay dưới mở trình chọn tệp của điện thoại, chỉ cho chọn đuôi <b>jpg, jpeg, png, pdf</b>. Chọn xong thì đọc tệp thành dãy byte rồi đưa cho <b>acceptPickedFile</b>. (Nút “Chụp ảnh” cũng đi tới acceptPickedFile, chỉ khác là lấy ảnh từ camera.)",
+          "vi": "Hàm <b>chooseFile</b>: mở trình chọn tệp, có tệp thì chuyển cho acceptPickedFile.",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "if (bytes.length > maxFileBytes) {",
+          "title": "App tự đo cỡ tệp trước",
+          "say": "<b>maxFileBytes</b> = 5 MB (khai ở đầu file). Tệp nhỏ hơn → qua dòng này, các dòng dưới cất tệp vào <b>newFileBytes</b> và tên vào <b>newFileName</b>; màn hiện tên tệp. Chưa gửi gì lên máy chủ.",
+          "vi": "Nếu số byte của tệp lớn hơn 5 MB thì… (ở đây không lớn hơn, nên bỏ qua khối này).",
+          "phieu": "Tệp: xet-nghiem.pdf (1,2 MB)",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "onPressed: saving ? null : saveRecord,",
+          "title": "Bấm nút Lưu",
+          "say": "Đang lưu thì nút bị khóa (hiện vòng xoay). Bình thường bấm sẽ chạy <b>saveRecord()</b>; hàm này bật saving = true và xóa các chữ đỏ cũ trước khi gửi.",
+          "vi": "Nếu đang lưu thì nút không làm gì; nếu không thì chạy <b>saveRecord</b>.",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final form = FormData.fromMap({",
+          "title": "Gom thành phiếu multipart",
+          "say": "Phiếu có kèm tệp nên không gửi JSON được, phải dùng <span class=term data-tip='Multipart = cách gửi form có kèm tệp: mỗi ô là một phần, tệp cũng là một phần.'>multipart</span> (<b>FormData</b>). Các dòng dưới: loại, nội dung (đã cắt khoảng trắng), ngày; ô <b>file</b> chỉ được thêm khi có chọn tệp. Chưa chọn loại / ngày thì gửi chuỗi rỗng.",
+          "vi": "Tạo biến <b>form</b> dạng multipart từ các cặp “tên ô: giá trị”.",
+          "phieu": "type: ALLERGY · medicalHistory: Dị ứng penicillin · recordDate: (trống) · file: xet-nghiem.pdf",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "return MultipartFile.fromBytes(newFileBytes!, filename: newFileName, contentType: contentType);",
+          "title": "Gói tệp, ghi nhãn loại tệp",
+          "say": "Hàm <b>makeUploadFile()</b> (ô file ở bước trước gọi nó) xem đuôi tên tệp: pdf → nhãn <b>application/pdf</b>, png → <b>image/png</b>, còn lại → <b>image/jpeg</b>. Máy chủ sẽ dựa vào nhãn này để biết loại tệp.",
+          "vi": "Tạo phần tệp từ dãy byte, kèm tên tệp và nhãn loại tệp (contentType).",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "await callApi('POST', '/elders/${widget.elderId}/medical-records', form);",
+          "title": "Gọi món: “thêm hồ sơ cho người già này”",
+          "say": "Đang thêm mới (không phải sửa) nên dùng <b>POST</b> vào địa chỉ có id người già. Cùng địa chỉ với F08, khác kiểu phiếu (F08 là GET) nên bếp làm việc khác.",
+          "vi": "Chờ callApi gửi phiếu “POST /elders/&lt;id người già&gt;/medical-records” kèm form.",
+          "phieu": "TẠO · /elders/6b1c…/medical-records  +  form có tệp",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 1,
+          "huong": "di",
+          "tim": "final res = await dio.request(",
+          "title": "callApi kẹp thẻ và gửi đi",
+          "say": "Vẫn là callApi như mọi màn. Khác một điều: <b>body</b> lúc này là FormData nên Dio tự gửi theo kiểu multipart/form-data thay vì JSON.",
+          "vi": "Gửi yêu cầu đi, chờ trả lời.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "app.use('/api/v1/elders', require('./routes/elders.routes'));",
+          "title": "Lễ tân chuyển cho quầy elders",
+          "say": "Dòng <b>express.json()</b> ở đầu app.js chỉ đọc phiếu JSON, nên phiếu multipart này đi qua mà chưa ai mở. Địa chỉ /api/v1/elders → quầy <b>elders.routes.js</b>.",
+          "vi": "Mọi địa chỉ /api/v1/elders → file elders.routes.js.",
+          "file": "backend/src/app.js"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "uploadOne('file'),",
+          "title": "Quầy elders: mở phiếu multipart trước",
+          "say": "Route POST /:id/medical-records (dòng trên) có 2 trạm nối nhau. Trạm đầu là <b>uploadOne('file')</b>: một <span class=term data-tip='Middleware = trạm trung gian chạy trước hàm chính, ví dụ mở phiếu, đọc tệp.'>middleware</span> mở phiếu multipart, nhận tệp ở ô tên “file”.",
+          "vi": "Trước khi tới controller, chạy uploadOne để đọc tệp ở ô <b>file</b>.",
+          "file": "backend/src/routes/elders.routes.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "const uploadOne = (field) => multer(",
+          "title": "multer: nhận tệp vào RAM, chặn cứng 5 MB",
+          "say": "<span class=term data-tip='Thư viện Node.js chuyên đọc phiếu multipart.'>multer</span> giữ tệp trong bộ nhớ (không ghi ra đĩa) và đặt ở <b>req.file</b>; các ô chữ đặt ở <b>req.body</b>. Tệp lớn hơn <b>5 MB</b> bị chặn ngay ở đây (lần kiểm thứ 2, sau app).",
+          "vi": "Tạo bộ đọc 1 tệp ở ô field: lưu trong RAM, giới hạn cỡ = MEDICAL_FILE_MAX_BYTES (5 MB).",
+          "file": "backend/src/utils/media.js"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "medicalRecords.create,",
+          "title": "Trạm thứ hai: controller.create",
+          "say": "multer xong thì tới hàm <b>create</b> của controller hồ sơ y tế.",
+          "vi": "POST /elders/&lt;id&gt;/medical-records → chạy hàm <b>create</b> trong medicalRecords.controller.js.",
+          "file": "backend/src/routes/elders.routes.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function create(req, res) {",
+          "title": "Quản lý ca kiểm thẻ, giao việc",
+          "say": "Dòng dưới gọi <b>checkLogin</b> để biết ai đang gọi, rồi đưa cho đầu bếp: người gọi, id người già, các ô chữ (req.body) và tệp (req.file).",
+          "vi": "Hàm <b>create</b> nhận phiếu (req) và chỗ trả lời (res).",
+          "file": "backend/src/controllers/medicalRecords.controller.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function create(user, elderId, body, file) {",
+          "title": "Đầu bếp nhận việc",
+          "say": "Thứ tự trong hàm: chỉ người thân mới được thêm (<b>requireFamily</b>) → người già phải là của mình (<b>canAccessElder</b>, như F08) → kiểm dữ liệu (<b>readInput</b>) → tải tệp lên → cất vào kho.",
+          "vi": "Hàm <b>create</b> nhận người gọi, id người già, các ô chữ (body) và tệp (file).",
+          "file": "backend/src/services/medicalRecords.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "function readInput({ type, medicalHistory, recordDate } = {}, file) {",
+          "title": "Kiểm 4 ô trên phiếu",
+          "say": "Phiếu multipart nên mọi ô là chữ. Kiểm: loại phải có và nằm trong 6 loại; nội dung không rỗng, tối đa 1000 ký tự; ngày (nếu có) có thật, không ở tương lai; tệp (nếu có) đúng loại, đúng cỡ.",
+          "vi": "Hàm <b>readInput</b> lấy type, medicalHistory, recordDate từ body cùng tệp; kiểm hết, đúng thì trả dữ liệu sạch.",
+          "file": "backend/src/services/medicalRecords.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "const ok = C.MEDICAL_FILE_TYPES.includes(f.mimetype) && f.size <= C.MEDICAL_FILE_MAX_BYTES;",
+          "title": "Kiểm tệp lần 3: loại và cỡ",
+          "say": "Trong hàm <b>medicalFile</b>: loại tệp (<b>mimetype</b>, chính là nhãn app ghi ở bước 5) phải là JPG, PNG hoặc PDF, và cỡ ≤ 5 MB. Cỡ thì multer đã chặn, ở đây kiểm lại cho chắc. Không có tệp thì hàm trả null ngay (tệp không bắt buộc).",
+          "vi": "<b>ok</b> đúng khi loại tệp nằm trong danh sách cho phép <b>và</b> cỡ tệp không quá 5 MB.",
+          "file": "backend/src/utils/validators.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "medicalHistory: encrypt(medicalHistory.trim()),",
+          "title": "Mã hóa nội dung trước khi cất",
+          "say": "Kiểm xong, nội dung được <span class=term data-tip='Mã hóa = biến chữ thành chuỗi vô nghĩa; chỉ ai có khóa bí mật mới đổi ngược lại được.'>mã hóa</span> AES ngay tại đây. Dòng dưới: ngày bỏ trống thì lấy <b>hôm nay</b>.",
+          "vi": "Ô medicalHistory trong dữ liệu sạch = nội dung đã cắt khoảng trắng rồi mã hóa.",
+          "phieu": "medicalHistory: v1:Qm9…(chuỗi mã hóa) · recordDate: hôm nay",
+          "file": "backend/src/services/medicalRecords.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "const saved = file ? await uploadFile(file, elder.id) : null;",
+          "title": "Có tệp → tải lên trước",
+          "say": "Có tệp thì gọi <b>uploadFile</b> (tải vào thư mục riêng của người già này), không có thì <b>saved = null</b>. Tệp được tải lên <b>trước</b> khi ghi kho, để bản ghi trong kho có sẵn địa chỉ tệp.",
+          "vi": "Nếu có tệp thì chờ tải lên rồi cất thông tin tệp vào <b>saved</b>; không có thì saved = null.",
+          "file": "backend/src/services/medicalRecords.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "type: 'authenticated', resource_type: 'auto'",
+          "title": "Gửi tệp sang kho ảnh Cloudinary",
+          "say": "<span class=term data-tip='Dịch vụ lưu ảnh / tệp trên mạng. Kho MongoDB chỉ giữ địa chỉ tệp, tệp thật nằm ở đây.'>Cloudinary</span> nhận tệp ở chế độ <b>authenticated</b>: không ai mở được bằng link thường, chỉ mở được bằng link có chữ ký do máy chủ tạo (hết hạn sau 1 giờ). <b>auto</b> = Cloudinary tự nhận ra ảnh hay PDF.",
+          "vi": "Tải tệp lên thư mục folder, chế độ authenticated (cần chữ ký mới xem được), tự nhận loại tệp.",
+          "phieu": "Cloudinary trả: publicId, loại, định dạng pdf, số byte",
+          "file": "backend/src/utils/media.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "const record = await MedicalRecord.create({ ...data, elderId: elder._id, file: saved, createdBy: user._id });",
+          "title": "Cất hồ sơ vào kho",
+          "say": "Ghi 1 bản ghi vào bảng medical_records: dữ liệu sạch (nội dung đã mã hóa), người già nào, tệp ở đâu, ai tạo. Nếu ghi kho lỗi, khối catch ngay dưới <b>xóa tệp vừa tải</b> để không để tệp mồ côi trên Cloudinary.",
+          "vi": "Tạo bản ghi MedicalRecord từ data, thêm elderId, file = thông tin tệp, createdBy = id của tôi.",
+          "phieu": "Kho: thêm 1 hồ sơ y tế, MongoDB tự cấp id",
+          "file": "backend/src/services/medicalRecords.service.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "type: { publicId: String, resourceType: String, format: String, bytes: Number, originalName: String },",
+          "title": "Khuôn của tủ: kho chỉ giữ “địa chỉ” tệp",
+          "say": "Ngăn <b>file</b> của mỗi hồ sơ không chứa tệp thật, chỉ chứa thông tin để tìm lại tệp trên Cloudinary (publicId), định dạng, cỡ và tên gốc. Không có tệp thì ngăn này là null.",
+          "vi": "Ngăn file gồm: publicId, resourceType, format (chuỗi), bytes (số), originalName (chuỗi).",
+          "file": "backend/src/models/MedicalRecord.model.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "res.status(201).json({ data: await medicalRecordsService.create(user, req.params.id, req.body, req.file) });",
+          "title": "Trả về: 201 = đã tạo",
+          "say": "Service trả hồ sơ vừa tạo qua <b>toRecord</b> (giải mã nội dung, tạo link tệp có chữ ký). Controller gửi về với mã <b>201</b>.",
+          "vi": "Trả mã 201 kèm JSON <b>{ data: hồ sơ mới }</b>.",
+          "file": "backend/src/controllers/medicalRecords.controller.js"
+        },
+        {
+          "tr": 1,
+          "huong": "ve",
+          "tim": "if (res.data is Map) return res.data['data'];",
+          "title": "callApi mở hộp",
+          "say": "Lấy phần data đưa lại cho F09. Dòng await ở bước 6 hết chờ. F09 không cần dùng kết quả này.",
+          "vi": "Đưa ra phần <b>data</b> của trả lời.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "showToast(context, 'Đã lưu', success: true);",
+          "title": "Báo “Đã lưu”",
+          "say": "Dòng trên kiểm <b>mounted</b> (màn còn mở không), rồi hiện thông báo xanh ở dưới màn hình.",
+          "vi": "Hiện toast thành công “Đã lưu”.",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "// Navigator.pop: đóng màn này, quay về màn trước (F08).",
+          "title": "Đóng F09, về F08",
+          "say": "Dòng ngay dưới là <b>Navigator.pop(context)</b>: đóng F09. Lúc đó hàm <b>openForm()</b> bên F08 hết chờ và gọi <b>loadRecords()</b>, nên F08 hiện luôn hồ sơ mới.",
+          "vi": "Ghi chú: Navigator.pop đóng màn này, quay về màn trước (F08).",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        }
+      ]
+    },
+    {
+      "label": "Bỏ trống Nội dung rồi bấm Lưu",
+      "bad": true,
+      "end": "Bếp phát hiện lỗi ở bước kiểm dữ liệu nên <b>dừng ngay</b>: không tải tệp lên Cloudinary, không ghi gì vào kho. Lỗi đi ngược về đúng ô Nội dung, giống hệt cách F05 báo lỗi.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "onPressed: saving ? null : saveRecord,",
+          "title": "Bấm nút Lưu",
+          "say": "Giống trường hợp thành công: bấm → chạy <b>saveRecord()</b>.",
+          "vi": "Nếu không đang lưu thì chạy <b>saveRecord</b>.",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "'medicalHistory': contentController.text.trim(),",
+          "title": "Ô Nội dung đang trống",
+          "say": "App không tự chặn ô trống, vẫn gửi đi. Việc kiểm là của bếp, để không ai lách được bằng cách sửa app.",
+          "vi": "Ô medicalHistory = chữ trong ô Nội dung, cắt khoảng trắng hai đầu. Ở đây là chuỗi rỗng.",
+          "phieu": "type: ALLERGY · medicalHistory: (trống) · recordDate: (trống)",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "await callApi('POST', '/elders/${widget.elderId}/medical-records', form);",
+          "title": "Gửi phiếu POST",
+          "say": "callApi kẹp thẻ, gửi đi như bình thường.",
+          "vi": "Chờ callApi gửi POST /elders/&lt;id&gt;/medical-records kèm form.",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "uploadOne('file'),",
+          "title": "Lễ tân → quầy elders → multer → create",
+          "say": "app.js chuyển sang elders.routes.js; multer mở phiếu (có tệp thì tệp nằm tạm trong RAM), rồi tới <b>medicalRecords.create</b>.",
+          "vi": "Chạy uploadOne đọc ô file, sau đó tới controller create.",
+          "file": "backend/src/routes/elders.routes.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "const data = readInput(body, file);",
+          "title": "Bếp kiểm dữ liệu",
+          "say": "Kiểm vai trò và quyền với người già đã qua (2 dòng trên). Tới dòng này thì kiểm 4 ô. Chú ý: dòng tải tệp lên nằm <b>sau</b> dòng này, nên dữ liệu sai thì tệp chưa bao giờ rời máy chủ.",
+          "vi": "Gọi readInput kiểm body và tệp; đúng hết thì cất dữ liệu sạch vào <b>data</b>.",
+          "file": "backend/src/services/medicalRecords.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "loi",
+          "tim": "if (typeof v !== 'string' || v.trim() === '') return 'Vui lòng nhập nội dung';",
+          "title": "Ô Nội dung sai!",
+          "say": "Trong hàm <b>requiredText(v)</b>: nội dung không phải chữ hoặc chỉ toàn khoảng trắng → trả câu <b>“Vui lòng nhập nội dung”</b>.",
+          "vi": "Nếu v không phải chuỗi <b>hoặc</b> cắt khoảng trắng xong là rỗng thì trả câu lỗi “Vui lòng nhập nội dung”.",
+          "phieu": "❌ medicalHistory: Vui lòng nhập nội dung",
+          "file": "backend/src/utils/validators.js"
+        },
+        {
+          "tr": 3,
+          "huong": "loi",
+          "tim": "function throwIfInvalid(results) {",
+          "title": "Gom lỗi, dừng nấu",
+          "say": "Gom các ô có câu lỗi thành danh sách <b>details</b> rồi ném lỗi <span class=term data-tip='Mã lỗi khi dữ liệu gửi lên không hợp lệ. Kèm details: ô nào sai, câu báo gì.'>VALIDATION_ERROR</span>. Các dòng sau (tải tệp, cất kho) <b>không chạy nữa</b>.",
+          "vi": "Lọc ra các ô có câu lỗi; có ít nhất 1 ô thì throw AppError('VALIDATION_ERROR').",
+          "file": "backend/src/utils/validators.js"
+        },
+        {
+          "tr": 2,
+          "huong": "loi",
+          "tim": "if (err instanceof AppError) {",
+          "title": "Mọi lỗi về chung một chỗ",
+          "say": "Lỗi chạy về hàm xử lý lỗi ở cuối <b>app.js</b>, được đóng hộp <b>{ error: { code, message, details } }</b> với mã 400.",
+          "vi": "Nếu là lỗi của mình (AppError) thì trả mã lỗi + câu báo + chi tiết.",
+          "phieu": "400 · VALIDATION_ERROR · medicalHistory: Vui lòng nhập nội dung",
+          "file": "backend/src/app.js"
+        },
+        {
+          "tr": 1,
+          "huong": "loi",
+          "tim": "throw ApiError(err['code'], err['message'], err['details']);",
+          "title": "callApi biến hộp lỗi thành ApiError",
+          "say": "Thay vì trả data, callApi <b>ném</b> ApiError lên cho F09 bắt.",
+          "vi": "Ném lỗi ApiError với mã, câu báo và chi tiết từng ô.",
+          "file": "apps/mobile/lib/shared/api_client.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "tim": "if (apiError.code == 'VALIDATION_ERROR') {",
+          "title": "F09 bắt lỗi",
+          "say": "Khối <b>catch</b> trong saveRecord() bắt ApiError. Là lỗi dữ liệu → dòng dưới lấy câu lỗi của 4 ô (type, medicalHistory, recordDate, file) cất vào <b>fieldErrors</b>. Lỗi khác thì chỉ hiện toast.",
+          "vi": "Nếu mã lỗi là VALIDATION_ERROR thì lấy lỗi của từng ô.",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "tim": "decoration: InputDecoration(labelText: 'Nội dung *', errorText: fieldErrors['medicalHistory']),",
+          "title": "Chữ đỏ hiện dưới ô Nội dung",
+          "say": "Cuối saveRecord(), <b>setState(() => saving = false)</b> làm màn vẽ lại. Ô Nội dung đọc <b>fieldErrors['medicalHistory']</b> và hiện câu đó bằng chữ đỏ.",
+          "vi": "Ô Nội dung: nhãn “Nội dung *”, chữ lỗi lấy từ fieldErrors['medicalHistory'].",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        }
+      ]
+    },
+    {
+      "label": "Chọn tệp lớn hơn 5 MB",
+      "bad": true,
+      "end": "Tệp quá lớn bị app từ chối ngay, <b>không gửi gì lên máy chủ</b> và tệp không được giữ lại. Nếu ai đó sửa app để gửi tệp lớn, máy chủ vẫn chặn: multer báo LIMIT_FILE_SIZE, app.js đổi thành VALIDATION_ERROR với đúng câu này cho ô file; loại tệp sai thì hàm medicalFile (service gọi lúc kiểm dữ liệu) chặn.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "Future<void> chooseFile() async {",
+          "title": "Bấm “Chọn tệp”",
+          "say": "Chọn một tệp PDF 8 MB. Tệp được đọc thành dãy byte rồi đưa cho <b>acceptPickedFile</b>.",
+          "vi": "Hàm <b>chooseFile</b>: mở trình chọn tệp, có tệp thì chuyển cho acceptPickedFile.",
+          "phieu": "Tệp: chup-x-quang.pdf (8 MB)",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "tim": "if (bytes.length > maxFileBytes) {",
+          "title": "Quá 5 MB!",
+          "say": "8 MB lớn hơn <b>maxFileBytes</b> (5 MB) nên vào khối này. Cuối khối có <b>return</b>: thoát hàm luôn, các dòng cất tệp phía dưới không chạy.",
+          "vi": "Nếu số byte của tệp lớn hơn 5 MB thì…",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "tim": "setState(() => fieldErrors = {...fieldErrors, 'file': 'Tệp phải là JPG, PNG hoặc PDF và không quá 5 MB'});",
+          "title": "Ghi câu lỗi cho ô Tệp",
+          "say": "Giữ nguyên lỗi các ô khác (<b>...fieldErrors</b>), thêm câu lỗi cho ô <b>file</b>, rồi vẽ lại. Đây là câu giống hệt câu máy chủ dùng.",
+          "vi": "Cập nhật fieldErrors: thêm 'file' = “Tệp phải là JPG, PNG hoặc PDF và không quá 5 MB”, rồi vẽ lại màn.",
+          "phieu": "❌ file: Tệp phải là JPG, PNG hoặc PDF và không quá 5 MB",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "tim": "decoration: InputDecoration(labelText: 'Tệp đính kèm (JPG, PNG, PDF ≤ 5 MB)', errorText: fieldErrors['file']),",
+          "title": "Chữ đỏ dưới ô Tệp đính kèm",
+          "say": "Lúc vẽ lại, ô Tệp đính kèm đọc <b>fieldErrors['file']</b> và hiện chữ đỏ. Dòng tệp vẫn là “Chưa có tệp” vì tệp không được nhận.",
+          "vi": "Ô tệp: nhãn “Tệp đính kèm (JPG, PNG, PDF ≤ 5 MB)”, chữ lỗi lấy từ fieldErrors['file'].",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        }
+      ]
+    },
+    {
+      "label": "(Khi sửa) Bấm Xóa",
+      "goto": "F08",
+      "end": "Hồ sơ bị xóa khỏi kho, rồi tệp bị xóa khỏi Cloudinary. App về F08 và F08 tự tải lại. Lần này phiếu vào quầy khác (<b>medicalRecords.routes.js</b>) vì địa chỉ là id của hồ sơ, không phải id người già.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "onPressed: saving ? null : deleteRecord,",
+          "title": "Bấm nút Xóa màu đỏ",
+          "say": "Nút này chỉ có khi F09 mở ở chế độ sửa (chạm một hồ sơ ở F08). Bấm → chạy <b>deleteRecord()</b>.",
+          "vi": "Nếu không đang lưu thì chạy <b>deleteRecord</b>.",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "final confirmed = await showDialog<bool>(",
+          "title": "Hỏi lại cho chắc",
+          "say": "Hiện hộp thoại “Xóa mục này và tệp đính kèm?”. Bấm Hủy → nhận false, hàm dừng ở dòng <b>if (confirmed != true) return;</b>. Bấm Xóa → nhận true, đi tiếp.",
+          "vi": "Hiện hộp thoại và chờ người dùng bấm; kết quả true / false cất vào <b>confirmed</b>.",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "tim": "await callApi('DELETE', '/medical-records/${widget.record!['id']}');",
+          "title": "Gọi món: “xóa hồ sơ này”",
+          "say": "<span class=term data-tip='DELETE = yêu cầu máy chủ xóa một thứ.'>DELETE</span> kèm <b>id của hồ sơ</b> (không phải id người già).",
+          "vi": "Chờ callApi gửi phiếu “DELETE /medical-records/&lt;id hồ sơ&gt;”.",
+          "phieu": "XÓA · /medical-records/6c2d…",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "app.use('/api/v1/medical-records', require('./routes/medicalRecords.routes'));",
+          "title": "Lễ tân chuyển cho quầy medical-records",
+          "say": "Địa chỉ bắt đầu bằng /api/v1/medical-records → quầy <b>medicalRecords.routes.js</b>.",
+          "vi": "Mọi địa chỉ /api/v1/medical-records → file medicalRecords.routes.js.",
+          "file": "backend/src/app.js"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "tim": "router.delete('/:id', /* #swagger.tags = ['Medical records'] */ controller.remove);",
+          "title": "Quầy: DELETE /:id → remove",
+          "say": "Phiếu DELETE, :id là id hồ sơ → hàm <b>controller.remove</b>. Controller kiểm thẻ (checkLogin) rồi giao cho service.",
+          "vi": "DELETE /medical-records/&lt;id&gt; → chạy hàm <b>remove</b> trong controller.",
+          "file": "backend/src/routes/medicalRecords.routes.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "async function remove(user, recordId) {",
+          "title": "Đầu bếp nhận việc xóa",
+          "say": "Chỉ người thân mới được xóa (<b>requireFamily</b>), rồi tìm hồ sơ bằng <b>findRecord</b>.",
+          "vi": "Hàm <b>remove</b> nhận người gọi và id hồ sơ.",
+          "file": "backend/src/services/medicalRecords.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "await canAccessElder(user, record.elderId);",
+          "title": "Kiểm quyền theo người già của hồ sơ",
+          "say": "Trong <b>findRecord</b>: tìm hồ sơ theo id (không có → 404), rồi lấy <b>elderId</b> của hồ sơ đó đưa cho người gác cửa <b>canAccessElder</b>. Hồ sơ của người già nhà khác → FORBIDDEN.",
+          "vi": "Chờ kiểm: người gọi có quyền với người già sở hữu hồ sơ này không.",
+          "file": "backend/src/services/medicalRecords.service.js"
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "tim": "await record.deleteOne();",
+          "title": "Xóa hồ sơ khỏi kho",
+          "say": "Xóa hẳn bản ghi khỏi bảng medical_records (không phải xóa mềm như hồ sơ người già).",
+          "vi": "Chờ xóa bản ghi này khỏi kho.",
+          "file": "backend/src/services/medicalRecords.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "tim": "if (record.file) await media.destroy(record.file);",
+          "title": "Rồi xóa tệp trên Cloudinary",
+          "say": "Xóa kho trước, tệp sau. Nếu xóa tệp lỗi, <b>destroy</b> chỉ ghi log: tệp còn sót cũng không ai mở được vì cần link có chữ ký.",
+          "vi": "Nếu hồ sơ có tệp thì chờ xóa tệp đó trên Cloudinary.",
+          "file": "backend/src/services/medicalRecords.service.js"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "tim": "res.status(204).end();",
+          "title": "Trả về: 204 = xong, không có gì gửi kèm",
+          "say": "Mã <b>204</b> nghĩa là “đã làm xong, không có nội dung trả về”. callApi nhận trả lời không có data nên trả null.",
+          "vi": "Trả mã 204 và kết thúc, không có thân trả lời.",
+          "file": "backend/src/controllers/medicalRecords.controller.js"
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "tim": "showToast(context, 'Đã xóa', success: true);",
+          "title": "Báo “Đã xóa”, về F08",
+          "say": "Hiện toast xanh, dòng dưới <b>Navigator.pop</b> đóng F09. F08 hết chờ ở openForm() và tải lại, hồ sơ vừa xóa biến mất.",
+          "vi": "Hiện toast thành công “Đã xóa”.",
+          "file": "apps/mobile/lib/family_mode/f09_medical_record_form_screen.dart"
+        }
+      ]
+    }
+  ]
+}
