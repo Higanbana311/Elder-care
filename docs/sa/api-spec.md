@@ -354,7 +354,7 @@ CMS không gửi sự kiện lên server. Mất kết nối → tự nối lại
 
 ## 5. Push FCM
 
-Kênh Android (`android.notification.channelId`, kênh tạo trong app `MainActivity.kt`): `INCIDENT_NEW` → `urgent` (ưu tiên cao) · `MISSION_ASSIGNED` → `mission` (ưu tiên cao, âm riêng) · còn lại → `general`.
+Kênh Android (`android.notification.channelId`, kênh tạo trong app `MainActivity.kt`): `INCIDENT_NEW`, `SOS_NO_PLAN` → `sos` (báo động: chuông báo thức, rung, hiện trên màn khóa) · `MISSION_ASSIGNED` → `mission` (ưu tiên cao, âm riêng) · còn lại → `general`.
 
 Một hàm gửi (`utils/push.js`, D-50). Mọi tin:
 

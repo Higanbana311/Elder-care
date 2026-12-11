@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../elder_mode/e04_help_screen.dart';
 import '../family_mode/f06_elder_screen.dart';
@@ -55,7 +56,10 @@ Future<void> initPush() async {
     options: const FirebaseOptions(apiKey: _apiKey, appId: _appId, messagingSenderId: _senderId, projectId: _projectId),
   );
   await FirebaseMessaging.instance.requestPermission(); // Android 13+ hỏi quyền hiện thông báo
-  FirebaseMessaging.onMessage.listen((m) => pushEvents.add(m.data));
+  FirebaseMessaging.onMessage.listen((m) {
+    pushEvents.add(m.data);
+    if (_alarmTypes.contains(m.data['type'])) showSosAlarm(m.data, m.notification?.body);
+  });
   FirebaseMessaging.onMessageOpenedApp.listen((m) => openFromPush(m.data));
   // getToken / onTokenRefresh bị đánh dấu cũ ở firebase_messaging 17 nhưng vẫn chạy; API mới (register / onRegistered) trả
   // Firebase Installation ID — chưa chắc firebase-admin 13 ở backend gửi được tới ID đó, nên giữ registration token.
@@ -63,6 +67,46 @@ Future<void> initPush() async {
   FirebaseMessaging.instance.onTokenRefresh.listen((_) => registerPushToken());
   final first = await FirebaseMessaging.instance.getInitialMessage(); // app đang tắt, mở bằng cách chạm thông báo
   if (first != null) Future.delayed(const Duration(seconds: 2), () => openFromPush(first.data));
+}
+
+// App đang mở mà nhận SOS → kêu chuông báo thức + rung + hộp đỏ che màn tới khi bấm "Xem ngay".
+// App tắt / chạy nền thì Android tự hiện thông báo kênh "sos" (chuông + rung, MainActivity.kt).
+const _alarmTypes = {'SOS_NO_PLAN', 'INCIDENT_NEW'};
+const _alarm = MethodChannel('eldercare/alarm');
+bool _alarmShowing = false;
+
+Future<void> showSosAlarm(Map<String, dynamic> data, String? body) async {
+  final context = navigatorKey.currentContext;
+  if (context == null || _alarmShowing) return;
+  _alarmShowing = true;
+  _alarm.invokeMethod('start');
+  await showDialog(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: Colors.red.shade700,
+      icon: const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 72),
+      title: const Text('SOS KHẨN CẤP', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
+      content: Text(
+        body ?? 'Có sự cố khẩn cấp. Mở để xem ngay.',
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: Colors.white, fontSize: 18),
+      ),
+      actions: [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Xem ngay', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          ),
+        ),
+      ],
+    ),
+  );
+  await _alarm.invokeMethod('stop');
+  _alarmShowing = false;
+  openFromPush(data);
 }
 
 // Token của máy này — gửi kèm khi đăng xuất (#5) để server gỡ, máy thôi nhận push của tài khoản cũ
