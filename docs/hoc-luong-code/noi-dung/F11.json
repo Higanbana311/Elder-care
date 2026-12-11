@@ -1,0 +1,563 @@
+{
+  "thuTu": 8,
+  "nhom": "Người thân",
+  "id": "F11",
+  "name": "F11 · Thêm / sửa camera",
+  "img": "anh/F11.jpg",
+  "gioiThieu": {
+    "lamGi": "Form thêm mới hoặc sửa một camera: tên, vị trí phòng, địa chỉ RTSP, công tắc Giám sát. Khi sửa, địa chỉ RTSP không được gửi về app (vì có mật khẩu camera) nên chỉ hiện “rtsp://•••” và nút “Nhập lại”; có thêm nút Xóa.",
+    "moTu": "Từ F10: nút + (thêm mới) hoặc chạm một thẻ camera (sửa). Ảnh đang là form sửa “Cam phòng khách”.",
+    "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+    "api": [
+      "POST /elders/:id/cameras — thêm camera",
+      "PUT /cameras/:id — sửa camera",
+      "DELETE /cameras/:id — xóa camera"
+    ]
+  },
+  "actions": [
+    {
+      "label": "Tắt Giám sát rồi bấm Lưu (giữ địa chỉ RTSP cũ)",
+      "spot": {
+        "x": 50,
+        "y": 56.1,
+        "w": 88.3,
+        "h": 5.2
+      },
+      "end": "Camera đã được sửa trong kho, F11 đóng lại và F10 tự tải lại danh sách. Địa chỉ RTSP <b>đi một chiều</b>: app gửi lên (khi nhập mới), bếp mã hóa rồi cất; không có đường nào mang nó ngược về app.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "late bool showRtspInput = !isEdit;",
+          "title": "Form sửa mở ra, ô RTSP bị che",
+          "say": "Tên và phòng được điền sẵn từ camera F10 truyền sang (vài dòng trên). Riêng RTSP thì app <b>không có</b>, nên khi sửa ô nhập bị ẩn, thay bằng dòng “rtsp://•••” và nút “Nhập lại”.",
+          "vi": "<b>showRtspInput</b> = ngược của isEdit: thêm mới thì hiện ô nhập, sửa thì ẩn."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "onPressed: saving ? null : saveCamera,",
+          "title": "Bấm nút Lưu",
+          "say": "Đang lưu thì nút bị khóa (và hiện vòng xoay) để khỏi bấm 2 lần. Bình thường bấm sẽ chạy <b>saveCamera()</b>.",
+          "vi": "Nếu đang lưu thì nút không làm gì; nếu không thì chạy <b>saveCamera</b>."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "'rtspUrl': showRtspInput ? rtspController.text.trim() : '',",
+          "title": "Gom phiếu, RTSP để rỗng",
+          "say": "Tờ phiếu <b>body</b> có 4 ô: tên, phòng, RTSP, giám sát. Ô RTSP đang bị che nên gửi <b>chuỗi rỗng</b>, nghĩa là “giữ địa chỉ cũ”.",
+          "vi": "Nếu ô RTSP đang hiện thì lấy chữ trong ô; nếu không thì gửi chuỗi rỗng.",
+          "phieu": "Tên: Cam phòng khách · Phòng: Phòng khách · RTSP: (rỗng) · Giám sát: tắt"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "await callApi('PUT', '/cameras/${widget.camera!['id']}', body);",
+          "title": "Gọi món: “sửa camera này”",
+          "say": "Đang sửa (<b>isEdit</b>, dòng trên) nên dùng <span class=term data-tip='PUT = gửi dữ liệu mới để thay cho một thứ đã có.'>PUT</span>. Địa chỉ lần này là <b>/cameras/&lt;id camera&gt;</b>, không cần id người già vì camera đã biết mình thuộc ai.",
+          "vi": "Chờ callApi gửi phiếu “PUT /cameras/&lt;id camera&gt;” kèm body.",
+          "phieu": "SỬA · /cameras/6b2e…  +  tên, phòng, rtsp rỗng, giám sát: tắt"
+        },
+        {
+          "tr": 1,
+          "huong": "di",
+          "file": "apps/mobile/lib/shared/api_client.dart",
+          "tim": "final res = await dio.request(",
+          "title": "callApi kẹp thẻ và gửi đi",
+          "say": "Giống mọi màn khác: gắn token rồi gửi phiếu qua Internet.",
+          "vi": "Gửi yêu cầu đi, chờ trả lời."
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "file": "backend/src/app.js",
+          "tim": "app.use('/api/v1/cameras', require('./routes/cameras.routes'));",
+          "title": "Lễ tân chuyển cho quầy cameras",
+          "say": "Khác F10: địa chỉ bắt đầu bằng <b>/api/v1/cameras</b> nên đi vào quầy <b>cameras.routes.js</b>.",
+          "vi": "Mọi địa chỉ /api/v1/cameras → file cameras.routes.js."
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "file": "backend/src/routes/cameras.routes.js",
+          "tim": "controller.update,",
+          "title": "Quầy cameras: PUT /:id → update",
+          "say": "Vài dòng trên là <b>router.put('/:id', …)</b>: phiếu PUT kèm id → hàm <b>controller.update</b>.",
+          "vi": "PUT /cameras/&lt;id&gt; → chạy hàm <b>update</b> trong controller."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/controllers/cameras.controller.js",
+          "tim": "async function update(req, res) {",
+          "title": "Quản lý ca kiểm thẻ, giao việc",
+          "say": "checkLogin để biết ai đang gọi, rồi đưa cho service: user, <b>req.params.id</b> (id camera) và <b>req.body</b> (tờ phiếu).",
+          "vi": "Hàm <b>update</b> nhận phiếu (req) và chỗ trả lời (res)."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "async function update(user, cameraId, body) {",
+          "title": "Đầu bếp nhận việc sửa",
+          "say": "Dòng dưới <b>requireFamily(user)</b>: chỉ tài khoản người thân được sửa camera. Nhân viên theo dõi chỉ được xem (API danh sách ở F10 thì họ vẫn gọi được).",
+          "vi": "Hàm <b>update</b> nhận người đang gọi, id camera và tờ phiếu."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "await canAccessElder(user, cam.elderId);",
+          "title": "Tìm camera, kiểm quyền",
+          "say": "Đây là hàm <b>findCamera</b>: tìm camera theo id (không có → NOT_FOUND), rồi kiểm quyền trên <b>người già sở hữu camera</b>, đúng hàm canAccessElder như ở F10. Camera nhà người khác → FORBIDDEN.",
+          "vi": "Kiểm tôi có được đụng vào người già của camera này không."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "cam.set(await readInput(body, cam.elderId, { cameraId: cam._id, keepRtsp: true }));",
+          "title": "Kiểm phiếu, chép vào camera",
+          "say": "<b>readInput</b> kiểm và làm sạch tờ phiếu. <b>keepRtsp: true</b> báo “đang sửa, RTSP rỗng thì giữ cũ”. Phần sạch được <b>cam.set</b> chép đè lên camera (mới ở trong bộ nhớ, chưa ghi kho).",
+          "vi": "Đọc + kiểm phiếu (chế độ sửa), rồi chép các ô hợp lệ vào camera <b>cam</b>."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "rtspUrl: keepRtsp && !rtspUrl ? null : check.rtspUrl(rtspUrl),",
+          "title": "RTSP rỗng khi sửa = không lỗi",
+          "say": "Đang sửa <b>và</b> RTSP rỗng → không kiểm (null = không lỗi). Có gõ địa chỉ thì hàm check.rtspUrl kiểm: phải bắt đầu bằng <b>rtsp://</b>, tối đa 300 ký tự. Dòng trên kiểm tên 2–50 ký tự và không trùng.",
+          "vi": "Ô rtspUrl: nếu giữ cũ và rỗng → không lỗi; ngược lại → kiểm định dạng RTSP."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "if (rtspUrl) data.rtspUrl = encrypt(rtspUrl.trim());",
+          "title": "Chỉ thay RTSP khi có địa chỉ mới",
+          "say": "Lần này RTSP rỗng nên dòng này <b>bỏ qua</b>: <b>data</b> không có ngăn rtspUrl, kho giữ nguyên địa chỉ cũ. Nếu bạn bấm “Nhập lại” và gõ địa chỉ mới, nó được <b>mã hóa</b> trước khi cất.",
+          "vi": "Nếu có rtspUrl thì mã hóa rồi bỏ vào data; không có thì thôi."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/utils/crypto.js",
+          "tim": "const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);",
+          "title": "Mã hóa AES (khi có RTSP mới)",
+          "say": "<span class=term data-tip='AES = cách mã hóa: biến chữ thành chuỗi vô nghĩa, chỉ ai có khóa bí mật mới giải lại được.'>AES</span> dùng khóa bí mật <b>FIELD_ENC_KEY</b> chỉ máy chủ biết. Lỡ ai đọc trộm được kho cũng chỉ thấy chuỗi dạng <b>v1:…:…:…</b>, không thấy mật khẩu camera.",
+          "vi": "Tạo bộ mã hóa AES-256-GCM với khóa bí mật và iv (chuỗi ngẫu nhiên mới cho mỗi lần)."
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "file": "backend/src/models/Camera.model.js",
+          "tim": "enabled: { type: Boolean, default: true },",
+          "title": "Ghi bản sửa vào kho",
+          "say": "Ngay sau cam.set, dòng <b>await cam.save()</b> ghi camera vào kho. Ngăn <b>enabled</b> trong khuôn chính là công tắc Giám sát; giờ nó là false.",
+          "vi": "Ngăn <b>enabled</b>: đúng/sai, mặc định đúng (bật). Tắt thì AI không phân tích.",
+          "phieu": "Kho: Cam phòng khách · enabled: false · rtspUrl: giữ nguyên"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "return cam.enabled ? mediamtx.setPath(cam.id, decrypt(cam.rtspUrl)) : mediamtx.removePath(cam.id);",
+          "title": "Báo máy phát hình MediaMTX",
+          "say": "Sau khi lưu, hàm <b>syncPath</b> báo <span class=term data-tip='MediaMTX = máy chủ phụ chuyển hình từ camera sang dạng xem được trên điện thoại.'>MediaMTX</span>. Bật giám sát → giải mã RTSP, đưa cho MediaMTX (chỉ giữa 2 máy chủ). Tắt như lần này → gỡ đường xem, không ai xem trực tiếp được nữa.",
+          "vi": "Nếu camera bật thì khai đường xem bằng RTSP đã giải mã; nếu tắt thì gỡ đường xem."
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "function toCamera(cam) {",
+          "title": "Gọt thành thẻ, bỏ RTSP",
+          "say": "Như ở F10: trả lại camera nhưng <b>không có rtspUrl</b>. Vì tắt giám sát nên state giờ là <b>DISABLED</b>.",
+          "vi": "Hàm <b>toCamera</b>: camera trong kho → thẻ gọn không có RTSP.",
+          "phieu": "Camera: Cam phòng khách · enabled: false · state: DISABLED"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "file": "backend/src/controllers/cameras.controller.js",
+          "tim": "res.json({ data: await camerasService.update(user, req.params.id, req.body) });",
+          "title": "Trả về: 200 = thành công",
+          "say": "Sửa thì trả mã 200 (khác thêm mới là 201), kèm camera vừa sửa.",
+          "vi": "Trả JSON <b>{ data: camera vừa sửa }</b>."
+        },
+        {
+          "tr": 1,
+          "huong": "ve",
+          "file": "apps/mobile/lib/shared/api_client.dart",
+          "tim": "if (res.data is Map) return res.data['data'];",
+          "title": "callApi mở hộp",
+          "say": "Lấy phần data đưa lại cho F11; dòng await PUT hết chờ.",
+          "vi": "Đưa ra phần <b>data</b> của trả lời."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "showToast(context, 'Đã lưu', success: true);",
+          "title": "Báo “Đã lưu”, đóng F11",
+          "say": "Hiện thông báo xanh, rồi 2 dòng dưới <b>Navigator.pop(context)</b> đóng F11, quay về F10.",
+          "vi": "Hiện toast thành công “Đã lưu”."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/family_mode/f10_cameras_screen.dart",
+          "tim": "await Navigator.push(",
+          "title": "F10 hết chờ, tải lại",
+          "say": "Bên F10, hàm openForm đang chờ ở dòng này. F11 vừa đóng nên hết chờ, dòng <b>loadCameras()</b> phía dưới chạy: thẻ “Cam phòng khách” giờ hiện “Đã tắt giám sát” và mất nút ▶.",
+          "vi": "Mở màn F11 và chờ tới khi nó đóng."
+        }
+      ]
+    },
+    {
+      "label": "Bấm Nhập lại",
+      "spot": {
+        "x": 81,
+        "y": 37.9,
+        "w": 18.5,
+        "h": 5.2
+      },
+      "end": "Chỉ đổi giao diện, không gọi máy chủ. Ô nhập hiện ra <b>trống</b> (app không biết địa chỉ cũ); gõ địa chỉ mới rồi Lưu thì phiếu mang RTSP mới và bếp mã hóa nó như ở luồng Lưu.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "TextButton(onPressed: () => setState(() => showRtspInput = true), child: const Text('Nhập lại')),",
+          "title": "Bấm “Nhập lại”",
+          "say": "Đặt <b>showRtspInput</b> = true trong setState, Flutter vẽ lại form.",
+          "vi": "Nút chữ “Nhập lại”: bấm → bật showRtspInput rồi vẽ lại."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "if (showRtspInput) {",
+          "title": "Hiện ô nhập RTSP thật",
+          "say": "Lúc vẽ lại, <b>buildRtspField()</b> thấy showRtspInput đúng nên vẽ ô nhập (gợi ý rtsp://user:pass@192.168.1.10:554/stream1) thay cho dòng “rtsp://•••”.",
+          "vi": "Nếu cần hiện ô nhập RTSP thì vẽ TextField."
+        }
+      ]
+    },
+    {
+      "label": "Thêm camera mới (mở từ nút + ở F10)",
+      "end": "Khác luồng sửa 3 chỗ: phiếu là <b>POST</b> tới <b>/elders/&lt;id&gt;/cameras</b>, bếp đếm đủ 4 thì từ chối, và RTSP <b>bắt buộc</b> (không có chế độ giữ cũ). Thành công thì trả mã 201.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "await callApi('POST', '/elders/${widget.elderId}/cameras', body);",
+          "title": "Gọi món: “thêm camera cho người già này”",
+          "say": "Thêm mới (không có camera truyền sang) nên chạy nhánh <b>else</b>: POST kèm id người già. Ô RTSP lúc này đang hiện nên phiếu mang địa chỉ bạn gõ.",
+          "vi": "Chờ callApi gửi “POST /elders/&lt;id&gt;/cameras” kèm body.",
+          "phieu": "TẠO · /elders/6b1c…/cameras  +  Cam bếp · Bếp · rtsp://admin:…@192.168.1.12:554/stream1"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "file": "backend/src/routes/elders.routes.js",
+          "tim": "cameras.create,",
+          "title": "Quầy elders: POST /:id/cameras → create",
+          "say": "Giống F10, địa chỉ có /elders nên đi qua elders.routes.js; vài dòng trên là <b>router.post('/:id/cameras', …)</b>.",
+          "vi": "POST /elders/&lt;id&gt;/cameras → hàm <b>create</b> trong cameras.controller."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "async function create(user, elderId, body) {",
+          "title": "Đầu bếp nhận việc thêm",
+          "say": "Hai dòng dưới: chỉ người thân được thêm (requireFamily), và người già phải là của mình (canAccessElder).",
+          "vi": "Hàm <b>create</b> nhận người đang gọi, id người già và tờ phiếu."
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "if ((await Camera.countDocuments({ elderId: elder._id })) >= C.MAX_CAMERAS) throw new AppError('CAMERA_LIMIT');",
+          "title": "Đếm camera: đủ 4 thì từ chối",
+          "say": "Bếp tự đếm trong kho, <b>trước cả</b> khi kiểm phiếu. Đủ 4 → lỗi <b>CAMERA_LIMIT</b> (“Mỗi người cao tuổi tối đa 4 camera”), F11 hiện hộp thoại “Không thêm được camera”. Bình thường F10 đã ẩn nút + nên ít khi tới đây (vd 2 máy cùng thêm một lúc).",
+          "vi": "Nếu số camera của người già này ≥ 4 thì ném lỗi CAMERA_LIMIT."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "const data = await readInput(body, elder._id);",
+          "title": "Kiểm phiếu, RTSP bắt buộc",
+          "say": "Không truyền keepRtsp nên RTSP rỗng là <b>lỗi</b>. Hợp lệ thì RTSP được mã hóa AES như luồng sửa.",
+          "vi": "Đọc + kiểm phiếu ở chế độ thêm mới, nhận lại dữ liệu sạch <b>data</b>."
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "const cam = await Camera.create({ ...data, elderId: elder._id });",
+          "title": "Cất camera mới vào kho",
+          "say": "Ghi camera mới kèm <b>elderId</b>, nhờ vậy lần sau F10 lọc được “camera của người già này”. Trạng thái mặc định là OFFLINE cho tới khi dịch vụ AI đọc được hình.",
+          "vi": "Tạo 1 camera trong kho từ dữ liệu sạch, thêm elderId.",
+          "phieu": "Kho: thêm Cam bếp, rtspUrl đã mã hóa"
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "file": "backend/src/controllers/cameras.controller.js",
+          "tim": "res.status(201).json({ data: await camerasService.create(user, req.params.id, req.body) });",
+          "title": "Trả về: 201 = đã tạo",
+          "say": "Mã 201 kèm camera mới (đã gọt bỏ RTSP bằng toCamera).",
+          "vi": "Trả mã 201 kèm <b>{ data: camera mới }</b>."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "showToast(context, 'Đã lưu', success: true);",
+          "title": "Báo “Đã lưu”, về F10",
+          "say": "Cùng đoạn với luồng sửa: toast xanh, đóng F11, F10 tải lại và thấy camera mới.",
+          "vi": "Hiện toast thành công “Đã lưu”."
+        }
+      ]
+    },
+    {
+      "label": "Bấm Xóa",
+      "spot": {
+        "x": 50,
+        "y": 63,
+        "w": 88.3,
+        "h": 5.2
+      },
+      "end": "Camera bị <b>xóa hẳn</b> khỏi kho (không phải đánh dấu như xóa người già), đường xem trên MediaMTX cũng bị gỡ. Về F10, danh sách tải lại còn 1 camera.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "onPressed: saving ? null : deleteCamera,",
+          "title": "Bấm nút Xóa đỏ",
+          "say": "Nút này chỉ có khi đang sửa (<b>if (isEdit)</b> trong build). Bấm → chạy <b>deleteCamera()</b>.",
+          "vi": "Nếu không đang lưu thì chạy <b>deleteCamera</b>."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "final confirmed = await showDialog<bool>(",
+          "title": "Hỏi lại cho chắc",
+          "say": "Hiện hộp thoại “Xóa camera \"Cam phòng khách\"?” với 2 nút Hủy / Xóa, và <b>chờ</b> người dùng chọn.",
+          "vi": "Mở hộp thoại, chờ kết quả đúng/sai, cất vào <b>confirmed</b>."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "if (confirmed != true) return;",
+          "title": "Không bấm Xóa thì dừng",
+          "say": "Bấm Hủy (false) hoặc chạm ra ngoài hộp thoại (null) đều dừng ở đây, không gọi máy chủ.",
+          "vi": "Nếu kết quả không phải true thì thoát hàm."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "await callApi('DELETE', '/cameras/${widget.camera!['id']}');",
+          "title": "Gọi món: “xóa camera này”",
+          "say": "<span class=term data-tip='DELETE = yêu cầu máy chủ xóa một thứ.'>DELETE</span> không cần tờ phiếu, chỉ cần id camera trên địa chỉ.",
+          "vi": "Chờ callApi gửi “DELETE /cameras/&lt;id camera&gt;”.",
+          "phieu": "XÓA · /cameras/6b2e…"
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "file": "backend/src/routes/cameras.routes.js",
+          "tim": "router.delete('/:id', /* #swagger.tags = ['Cameras'] */ controller.remove);",
+          "title": "Quầy cameras: DELETE /:id → remove",
+          "say": "app.js chuyển /api/v1/cameras sang đây (như luồng sửa), route chọn <b>controller.remove</b>.",
+          "vi": "DELETE /cameras/&lt;id&gt; → hàm <b>remove</b>."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "async function remove(user, cameraId) {",
+          "title": "Kiểm vai trò và quyền",
+          "say": "Hai dòng dưới: chỉ người thân (requireFamily), rồi <b>findCamera</b> tìm camera và kiểm đây là camera của người già mình.",
+          "vi": "Hàm <b>remove</b> nhận người đang gọi và id camera."
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "await cam.deleteOne();",
+          "title": "Xóa khỏi kho",
+          "say": "Xóa hẳn bản ghi camera, kể cả RTSP đã mã hóa.",
+          "vi": "Xóa camera này khỏi bảng cameras.",
+          "phieu": "Kho: bớt 1 camera"
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "await mediamtx.removePath(cam.id);",
+          "title": "Gỡ đường xem trên MediaMTX",
+          "say": "Báo MediaMTX bỏ đường xem <b>cam_&lt;id&gt;</b> của camera này. MediaMTX có tắt thì chỉ ghi log, việc xóa vẫn thành công.",
+          "vi": "Gọi MediaMTX xóa đường xem của camera."
+        },
+        {
+          "tr": 3,
+          "huong": "ve",
+          "file": "backend/src/controllers/cameras.controller.js",
+          "tim": "res.status(204).end();",
+          "title": "Trả về: 204 = xong, không có gì gửi kèm",
+          "say": "Mã <b>204</b> nghĩa là “làm xong rồi, không có nội dung”. Hộp trả về rỗng.",
+          "vi": "Trả mã 204 và kết thúc, không kèm dữ liệu."
+        },
+        {
+          "tr": 1,
+          "huong": "ve",
+          "file": "apps/mobile/lib/shared/api_client.dart",
+          "tim": "if (res.data is Map) return res.data['data'];",
+          "title": "callApi: hộp rỗng",
+          "say": "Trả lời không phải gói JSON nên dòng này bỏ qua, dòng dưới trả <b>null</b>. Không lỗi là đủ.",
+          "vi": "Nếu là gói JSON thì đưa phần data; ở đây không phải nên đi tiếp."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "showToast(context, 'Đã xóa', success: true);",
+          "title": "Báo “Đã xóa”, về F10",
+          "say": "Toast xanh, dòng dưới đóng F11. F10 hết chờ ở openForm và tải lại danh sách.",
+          "vi": "Hiện toast thành công “Đã xóa”."
+        }
+      ]
+    },
+    {
+      "label": "Đổi tên thành “Cam phòng ngủ” rồi bấm Lưu",
+      "bad": true,
+      "spot": {
+        "x": 50,
+        "y": 18.6,
+        "w": 88.3,
+        "h": 8.3
+      },
+      "end": "Tên trùng với camera khác của cùng người già nên bếp dừng ở bước kiểm phiếu, <b>không ghi gì vào kho</b>. Lỗi đi ngược về đúng ô Tên, như lỗi địa chỉ ở F05.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "'name': nameController.text.trim(),",
+          "title": "Gom phiếu với tên mới",
+          "say": "Bấm Lưu → saveCamera() gom phiếu. Tên lấy từ ô Tên, cắt khoảng trắng hai đầu.",
+          "vi": "Ô <b>name</b> = chữ trong ô Tên, bỏ khoảng trắng thừa.",
+          "phieu": "Tên: Cam phòng ngủ · Phòng: Phòng khách · RTSP: (rỗng)"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "await callApi('PUT', '/cameras/${widget.camera!['id']}', body);",
+          "title": "Gửi PUT /cameras/:id",
+          "say": "callApi kẹp thẻ, gửi đi như luồng sửa bình thường.",
+          "vi": "Chờ callApi gửi PUT kèm body."
+        },
+        {
+          "tr": 2,
+          "huong": "di",
+          "file": "backend/src/routes/cameras.routes.js",
+          "tim": "controller.update,",
+          "title": "Lễ tân → quầy cameras → update",
+          "say": "app.js chuyển sang cameras.routes.js, route chọn <b>controller.update</b>, rồi tới service update (kiểm vai trò, quyền).",
+          "vi": "PUT /cameras/&lt;id&gt; → hàm update."
+        },
+        {
+          "tr": 3,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "cam.set(await readInput(body, cam.elderId, { cameraId: cam._id, keepRtsp: true }));",
+          "title": "Tới bước kiểm phiếu",
+          "say": "readInput nhận thêm <b>cameraId</b> để lát nữa so trùng tên thì bỏ qua chính camera đang sửa.",
+          "vi": "Đọc + kiểm phiếu, truyền id camera đang sửa."
+        },
+        {
+          "tr": 4,
+          "huong": "di",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "(await Camera.exists({ elderId, name: name.trim(), _id: { $ne: cameraId } }));",
+          "title": "Hỏi kho: tên này đã có chưa?",
+          "say": "Tìm camera <b>cùng người già</b>, <b>cùng tên</b>, nhưng <b>khác</b> camera đang sửa ($ne = không bằng). Kho thấy “Cam phòng ngủ” đã có → <b>sameName</b> có giá trị (đúng).",
+          "vi": "Trong bảng cameras có camera nào của người già này tên giống vậy mà không phải chính nó không?",
+          "phieu": "Kho: có rồi (Cam phòng ngủ)"
+        },
+        {
+          "tr": 3,
+          "huong": "loi",
+          "file": "backend/src/services/cameras.service.js",
+          "tim": "name: check.cameraName(name) || (sameName ? 'Tên camera đã có' : null),",
+          "title": "Ô Tên sai!",
+          "say": "Tên dài 2–50 ký tự nên cameraName() không báo gì (null), nhưng vì <b>sameName</b> đúng nên ô name nhận câu <b>“Tên camera đã có”</b>.",
+          "vi": "Lỗi ô name = lỗi độ dài nếu có; không thì “Tên camera đã có” nếu trùng; không thì null.",
+          "phieu": "❌ name: Tên camera đã có"
+        },
+        {
+          "tr": 3,
+          "huong": "loi",
+          "file": "backend/src/utils/validators.js",
+          "tim": "if (details.length > 0) throw new AppError('VALIDATION_ERROR', { details });",
+          "title": "Gom lỗi, dừng nấu",
+          "say": "<b>throwIfInvalid</b> lọc ra các ô có lỗi. Có ít nhất 1 → <b>ném lỗi</b> VALIDATION_ERROR. Các dòng sau trong update (cam.set, cam.save) <b>không chạy</b>.",
+          "vi": "Nếu danh sách lỗi có phần tử thì ném AppError('VALIDATION_ERROR') kèm chi tiết."
+        },
+        {
+          "tr": 2,
+          "huong": "loi",
+          "file": "backend/src/app.js",
+          "tim": "if (err instanceof AppError) {",
+          "title": "Mọi lỗi về chung một chỗ",
+          "say": "Hàm xử lý lỗi cuối app.js đóng hộp <b>{ error: { code, message, details } }</b>, trả mã 400.",
+          "vi": "Nếu là AppError thì trả mã lỗi + câu báo + chi tiết.",
+          "phieu": "400 · VALIDATION_ERROR · name: Tên camera đã có"
+        },
+        {
+          "tr": 1,
+          "huong": "loi",
+          "file": "apps/mobile/lib/shared/api_client.dart",
+          "tim": "throw ApiError(err['code'], err['message'], err['details']);",
+          "title": "callApi ném ApiError",
+          "say": "Thay vì trả data, callApi <b>ném</b> ApiError lên cho F11 bắt.",
+          "vi": "Ném lỗi ApiError với mã, câu báo và chi tiết từng ô."
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "fieldErrors = {for (final field in ['name', 'roomLocation', 'rtspUrl']) field: apiError.fieldError(field)};",
+          "title": "F11 bắt lỗi, chia về từng ô",
+          "say": "Khối catch thấy mã VALIDATION_ERROR (dòng trên). Với 3 ô name, roomLocation, rtspUrl, lấy câu lỗi của ô đó (nếu có) cất vào <b>fieldErrors</b>.",
+          "vi": "fieldErrors = { name: “Tên camera đã có”, roomLocation: null, rtspUrl: null }."
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "file": "apps/mobile/lib/family_mode/f11_camera_form_screen.dart",
+          "tim": "decoration: InputDecoration(labelText: 'Tên *', errorText: fieldErrors['name']),",
+          "title": "Chữ đỏ dưới ô Tên",
+          "say": "Cuối saveCamera(), <b>setState(() => saving = false)</b> mở khóa nút và vẽ lại. Ô Tên đọc <b>fieldErrors['name']</b> và hiện “Tên camera đã có” bằng chữ đỏ. F11 vẫn mở để bạn sửa.",
+          "vi": "Ô Tên: nhãn “Tên *”, chữ lỗi lấy từ fieldErrors['name']."
+        }
+      ]
+    }
+  ]
+}

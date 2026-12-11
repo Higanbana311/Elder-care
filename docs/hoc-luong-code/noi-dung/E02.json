@@ -1,0 +1,234 @@
+{
+  "thuTu": 10,
+  "nhom": "Máy người già",
+  "id": "E02",
+  "name": "E02 · Xin quyền",
+  "mock": {
+    "title": "Cho phép ứng dụng dùng",
+    "rows": [
+      "Vị trí — Gửi vị trí khi bấm SOS   ✔",
+      "Thông báo — Báo khi người hỗ trợ đang đến",
+      "[Cho phép]",
+      "Bluetooth — Kết nối vòng tay",
+      "[Mở cài đặt]",
+      "Chạy nền — Giữ kết nối vòng tay khi tắt màn hình",
+      "[Cho phép]",
+      "[Xong]"
+    ],
+    "note": "Bản vẽ lại theo code (màn chỉ hiện ngay sau khi gắn máy nên không có ảnh chụp). Đây là một trạng thái ví dụ: Vị trí đã ✔, Bluetooth đã bị từ chối 1 lần nên nút thành “Mở cài đặt”. Nút Xong còn mờ vì Thông báo (bắt buộc) chưa ✔."
+  },
+  "gioiThieu": {
+    "lamGi": "Bước cuối của việc gắn máy: xin 4 quyền của điện thoại người già, mỗi quyền một dòng chữ to. Vị trí và Thông báo là bắt buộc; Bluetooth và Chạy nền dùng cho vòng tay nên không bắt buộc. Màn này chỉ nói chuyện với Android, <b>không gọi máy chủ</b>.",
+    "moTu": "Tự mở ngay sau khi quét QR thành công ở E01. Cũng mở lại khi chạm banner “Điện thoại chưa đủ quyền” ở màn chính người già (E03).",
+    "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+    "api": []
+  },
+  "actions": [
+    {
+      "label": "Mở màn hình (tự kiểm 4 quyền)",
+      "end": "Màn hiện 4 dòng, mỗi dòng ✔ hoặc nút Cho phép. Cả luồng ở trạm 📱: <b>không có phiếu nào đi ra mạng</b>, vì quyền là chuyện giữa app và Android trên chính điện thoại đó.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "void initState() {",
+          "title": "Màn E02 vừa mở",
+          "say": "initState chạy 1 lần khi màn vừa tạo. Hai dòng cuối của hàm: đăng ký theo dõi app bị ẩn / hiện lại (<b>addObserver</b>, dùng ở luồng Mở cài đặt) và gọi <b>checkAllPermissions()</b>. Lúc này isItemGranted còn null nên danh sách đang trống.",
+          "vi": "Hàm <b>initState</b>: chạy 1 lần lúc màn mở."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "const _permissionItems = [",
+          "title": "Danh sách quyền viết sẵn trong code",
+          "say": "Danh sách không lấy từ máy chủ mà viết cứng ở đầu file: Vị trí, Thông báo (<b>isRequired: true</b> = bắt buộc), Bluetooth, Chạy nền (không bắt buộc). Mỗi mục có tên, lý do, và các quyền Android cần; ví dụ Bluetooth cần 2 quyền bluetoothScan + bluetoothConnect.",
+          "vi": "Hằng số <b>_permissionItems</b>: danh sách các mục quyền, mỗi mục gồm title, reason, permissions, isRequired."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "final result = [for (final item in _permissionItems) await _isAllGranted(item.permissions)];",
+          "title": "Kiểm lần lượt từng mục",
+          "say": "Trong hàm <b>checkAllPermissions</b>: đi qua 4 mục, mục nào cũng nhờ <b>_isAllGranted</b> kiểm, được 4 giá trị đúng/sai theo đúng thứ tự danh sách.",
+          "vi": "Với mỗi mục trong danh sách, chờ _isAllGranted kiểm các quyền của mục đó; gom kết quả thành danh sách <b>result</b>.",
+          "phieu": "ví dụ: [Vị trí: có, Thông báo: chưa, Bluetooth: chưa, Chạy nền: chưa]"
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "if (!await permission.isGranted) return false;",
+          "title": "Hỏi Android, không hỏi máy chủ",
+          "say": "Chỗ khác hẳn các màn F: <b>permission.isGranted</b> hỏi thẳng hệ điều hành Android “app này đã được cho phép chưa?” qua thư viện <span class=term data-tip='permission_handler: thư viện Flutter để kiểm tra và xin quyền của điện thoại (vị trí, thông báo, Bluetooth…).'>permission_handler</span>. Quyền được lưu trong điện thoại, máy chủ không biết và không quyết được, nên không cần gọi callApi. Vì vậy mọi bước của E02 đều ở trạm 📱.",
+          "vi": "Nếu quyền này chưa được cho phép → trả false ngay (cả mục coi như chưa có). Hết vòng lặp mà không gặp quyền nào thiếu thì trả true."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "if (mounted) setState(() => isItemGranted = result);",
+          "title": "Cất kết quả, vẽ lại",
+          "say": "Cất 4 giá trị vào <b>isItemGranted</b>. Hết null nên danh sách bắt đầu được vẽ.",
+          "vi": "Nếu màn còn mở: isItemGranted = result, rồi vẽ lại màn."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "if (isGranted)",
+          "title": "Mỗi dòng: ✔ hoặc nút",
+          "say": "<b>buildPermissionRow</b> vẽ 1 dòng: tên + lý do chữ to bên trái. Bên phải: đã có quyền → dòng dưới vẽ dấu ✔; chưa có → nhánh else gọi <b>buildAllowButton</b> vẽ nút Cho phép.",
+          "vi": "Nếu mục này đã có quyền thì vẽ ✔, không thì vẽ nút."
+        }
+      ]
+    },
+    {
+      "label": "Bấm Cho phép ở mục Thông báo",
+      "end": "Mục Thông báo đã ✔. Đường đi: nút → hộp hỏi của Android → kiểm lại cả 4 mục → vẽ lại. Vẫn không có bước nào ra khỏi điện thoại.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "onPressed: () => requestItem(index),",
+          "title": "Bấm nút Cho phép",
+          "say": "Mỗi nút biết mình thuộc mục thứ mấy (<b>index</b>; Thông báo là mục số 1, đếm từ 0). Bấm → chạy <b>requestItem(index)</b>.",
+          "vi": "Khi bấm: chạy requestItem với số thứ tự của mục."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "if (askedButDenied.contains(index)) {",
+          "title": "Mục này đã từng bị từ chối chưa?",
+          "say": "<b>askedButDenied</b> nhớ các mục đã xin mà không được. Lần đầu bấm thì chưa có trong đó, nên bỏ qua khối này, đi xuống dòng xin quyền.",
+          "vi": "Nếu mục index đã từng bị từ chối thì (khối bên trong) mở Cài đặt. Ở đây chưa → bỏ qua."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "await _permissionItems[index].permissions.request(); // điện thoại hiện hộp hỏi quyền",
+          "title": "Android hiện hộp hỏi quyền",
+          "say": "<b>.request()</b> nhờ Android hiện hộp hỏi kiểu “Cho phép ElderCare gửi thông báo?”. App <b>đứng chờ</b> tới khi người già bấm. Hộp này do Android vẽ: app không tự vẽ, cũng không bấm thay được.",
+          "vi": "Xin tất cả quyền của mục thứ index; chờ người dùng trả lời."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "await checkAllPermissions();",
+          "title": "Kiểm lại cả 4 mục",
+          "say": "Không dựa vào câu trả lời của hộp thoại: app hỏi lại Android từ đầu như luồng mở màn, rồi vẽ lại.",
+          "vi": "Chờ kiểm tra lại toàn bộ quyền."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "const Icon(Icons.check_circle, color: primaryStrong, size: 48, semanticLabel: 'Đã cho phép')",
+          "title": "Nút biến thành ✔",
+          "say": "Thông báo giờ đã có quyền nên isGranted = true, dòng đó vẽ dấu ✔ thay cho nút. <b>semanticLabel</b> “Đã cho phép” để trình đọc màn hình (cho người mắt kém) đọc lên được.",
+          "vi": "Vẽ icon dấu tích tròn, màu xanh đậm, cỡ 48, nhãn đọc là “Đã cho phép”."
+        }
+      ]
+    },
+    {
+      "label": "Từ chối quyền → nút thành “Mở cài đặt”",
+      "bad": true,
+      "end": "Bị từ chối thì app không hỏi lại bằng hộp thoại nữa mà đưa người dùng vào trang Cài đặt của Android. Quay về app là tự kiểm lại. Toàn bộ vẫn ở trạm 📱.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "await _permissionItems[index].permissions.request(); // điện thoại hiện hộp hỏi quyền",
+          "title": "Người già bấm “Không cho phép”",
+          "say": "Hộp hỏi của Android hiện ra như luồng trước, nhưng lần này người già bấm từ chối. Dòng ngay dưới vẫn kiểm lại cả 4 mục.",
+          "vi": "Xin quyền của mục thứ index; chờ người dùng trả lời."
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "if (mounted && isItemGranted?[index] == false) setState(() => askedButDenied.add(index));",
+          "title": "Ghi sổ: mục này đã bị từ chối",
+          "say": "Kiểm lại xong mà mục này vẫn chưa có quyền → thêm index vào <b>askedButDenied</b> và vẽ lại. Code không phân biệt từ chối lần 1 hay từ chối hẳn: cứ xin mà chưa được là lần sau đi Cài đặt.",
+          "vi": "Nếu màn còn mở <b>và</b> mục index vẫn chưa có quyền → thêm index vào askedButDenied, vẽ lại."
+        },
+        {
+          "tr": 0,
+          "huong": "loi",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "child: Text(askedButDenied.contains(index) ? 'Mở cài đặt' : 'Cho phép', style: const TextStyle(fontSize: 24)),",
+          "title": "Chữ trên nút đổi",
+          "say": "Lúc vẽ lại, nút của mục này thấy index có trong askedButDenied nên ghi <b>Mở cài đặt</b> thay cho Cho phép.",
+          "vi": "Chữ trên nút: đã bị từ chối → “Mở cài đặt”, chưa → “Cho phép”."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "await openAppSettings();",
+          "title": "Bấm lại → mở Cài đặt của Android",
+          "say": "Bấm nút lần nữa: requestItem thấy index đã có trong askedButDenied nên gọi <b>openAppSettings()</b>, mở trang cài đặt của app trong Android để người dùng tự bật quyền. Dòng return ngay dưới: chưa kiểm ngay, đợi người dùng quay về.",
+          "vi": "Chờ mở trang Cài đặt của ứng dụng."
+        },
+        {
+          "tr": 0,
+          "huong": "ve",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "if (state == AppLifecycleState.resumed) checkAllPermissions();",
+          "title": "Quay về app → tự kiểm lại",
+          "say": "Nhờ <b>addObserver</b> đăng ký ở initState, mỗi khi app hiện lại (resumed) hàm này chạy và kiểm lại cả 4 mục. Đã bật trong Cài đặt thì mục đó thành ✔.",
+          "vi": "Nếu app vừa hiện lại trên màn hình thì kiểm tra lại toàn bộ quyền."
+        }
+      ]
+    },
+    {
+      "label": "Bấm Xong",
+      "end": "Mở màn chính của người già (E03, không nằm trong trang này) và xóa hết màn cũ. Gắn máy hoàn tất: F07 → E01 → E02 → E03.",
+      "steps": [
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "onPressed: canFinish",
+          "title": "Nút Xong chỉ sáng khi đủ quyền",
+          "say": "<b>canFinish</b> đúng → nút bấm được. Sai → onPressed = null, Flutter vẽ nút mờ, bấm không có tác dụng. Nút cao 96 (dòng height: 96 phía trên) theo yêu cầu nút to cho người già.",
+          "vi": "Khi bấm: nếu canFinish đúng thì chạy hàm mở E03, sai thì null (nút mờ)."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "bool get canFinish {",
+          "title": "canFinish được tính lại mỗi lần vẽ",
+          "say": "canFinish là một <span class=term data-tip='Getter = thuộc tính được tính ra mỗi lần đọc, không cất sẵn giá trị.'>getter</span>: mỗi lần màn vẽ lại thì tính lại. Còn đang kiểm (isItemGranted null) thì trả false.",
+          "vi": "Thuộc tính <b>canFinish</b> (đúng/sai), tính mỗi lần được đọc."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": "if (_permissionItems[i].isRequired && !granted[i]) return false;",
+          "title": "Chỉ xét mục bắt buộc",
+          "say": "Chỉ Vị trí và Thông báo (isRequired) chặn nút Xong. Bluetooth và Chạy nền thiếu vẫn bấm được, vì không phải ai cũng dùng vòng tay.",
+          "vi": "Nếu mục thứ i bắt buộc <b>mà</b> chưa có quyền → trả false."
+        },
+        {
+          "tr": 0,
+          "huong": "di",
+          "file": "apps/mobile/lib/elder_mode/e02_permissions_screen.dart",
+          "tim": ".pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const ElderHome()), (r) => false)",
+          "title": "Mở màn chính người già (E03)",
+          "say": "Mở E03 và xóa hết màn cũ, nên không Back về E02 được. Nếu sau này thiếu quyền bắt buộc, E03 hiện banner “Điện thoại chưa đủ quyền” (dùng hàm <b>missingRequiredPermissions</b> ở đầu file này), chạm vào thì mở lại E02.",
+          "vi": "Chuyển sang ElderHome (E03), bỏ mọi màn trước đó."
+        }
+      ]
+    }
+  ]
+}
