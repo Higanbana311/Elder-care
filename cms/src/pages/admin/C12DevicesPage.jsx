@@ -1,5 +1,6 @@
 // SCR-C12 — Thiết bị (FR-63, FR-33) — Admin
 // Tab Vòng tay: #69 GET /admin/wearables?status=&q= · #70 POST (nhập vòng) · #71 PUT { action } (hỏng / thu hồi / nhập lại kho)
+//   · #71b PATCH { model } (sửa model, mã vòng không đổi)
 // Tab Camera: #72 GET /admin/cameras?q=&state= — chỉ xem, không có hình (QT-02).
 import { App, Button, Form, Input, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
@@ -46,7 +47,31 @@ function WearablesTab() {
   const [adding, setAdding] = useState(false)
   const [saving, setSaving] = useState(false)
   const [form] = Form.useForm()
+  const [editing, setEditing] = useState(null) // null = form sửa đóng · Wearable = đang sửa vòng đó
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [editForm] = Form.useForm()
   const { message, modal } = App.useApp()
+
+  // Sửa model (#71b PATCH) — mã vòng chỉ hiện, không sửa được
+  function openEdit(w) {
+    editForm.setFieldsValue({ code: w.code, model: w.model })
+    setEditing(w)
+  }
+
+  async function saveEdit({ model }) {
+    setSavingEdit(true)
+    try {
+      await callApi('PATCH', `/admin/wearables/${editing.id}`, { model })
+      message.success('Đã sửa model')
+      setEditing(null)
+      load()
+    } catch (e) {
+      if (e.details) editForm.setFields(e.formErrors())
+      else message.error(e.message)
+    } finally {
+      setSavingEdit(false)
+    }
+  }
 
   async function add(values) {
     setSaving(true)
@@ -100,6 +125,9 @@ function WearablesTab() {
       title: '',
       render: (_, w) => (
         <Space>
+          <Button size="small" onClick={() => openEdit(w)}>
+            Sửa
+          </Button>
           {w.status === 'ASSIGNED' && (
             <Button size="small" onClick={() => act(w, 'RECALL', 'Thu hồi')}>
               Thu hồi
@@ -137,6 +165,26 @@ function WearablesTab() {
           </Form.Item>
           <Form.Item name="model" label="Model" rules={[{ required: true, message: 'Vui lòng nhập model' }]}>
             <Input placeholder="nRF52840-MAX30102-MPU6050 v2" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={editing ? `Sửa vòng ${editing.code}` : 'Sửa vòng tay'}
+        open={!!editing}
+        okText="Lưu"
+        cancelText="Hủy"
+        okButtonProps={{ loading: savingEdit }}
+        onOk={() => editForm.submit()}
+        onCancel={() => setEditing(null)}
+        forceRender
+      >
+        <Form form={editForm} layout="vertical" onFinish={saveEdit}>
+          <Form.Item name="code" label="Mã vòng (in trên hộp, không sửa được)">
+            <Input disabled />
+          </Form.Item>
+          <Form.Item name="model" label="Model" rules={[{ required: true, whitespace: true, max: 100, message: 'Model bắt buộc, tối đa 100 ký tự' }]}>
+            <Input />
           </Form.Item>
         </Form>
       </Modal>

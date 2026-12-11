@@ -52,6 +52,7 @@ module.exports = {
   listWearables: handle((u, req) => wearablesService.adminList(u, req.query)),
   createWearable: handle((u, req) => wearablesService.adminCreate(u, req.body), 201),
   updateWearable: handle((u, req) => wearablesService.adminUpdate(u, req.params.id, req.body)),
+  updateWearableModel: handle((u, req) => wearablesService.adminUpdateModel(u, req.params.id, req.body)),
   listCameras: handle((u, req) => camerasService.adminList(u, req.query)),
   stats: handle((u, req) => adminService.stats(u, req.query)),
   exportStats,

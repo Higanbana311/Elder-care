@@ -80,6 +80,13 @@ router.put(
   /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { action: 'MARK_BROKEN' } } } } */
   controller.updateWearable,
 );
+// #71b Sửa model vòng (mã vòng không đổi được)
+router.patch(
+  '/wearables/:id',
+  // #swagger.tags = ['Admin']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { model: 'nRF52840-MAX30102-MPU6050 v3' } } } } */
+  controller.updateWearableModel,
+);
 
 // #72 Camera của mọi NCT — chỉ xem (?q=&state=ONLINE|OFFLINE|DISABLED)
 router.get('/cameras', /* #swagger.tags = ['Admin'] */ controller.listCameras);
