@@ -7,6 +7,8 @@ const Elder = require('../models/Elder.model');
 const ServicePackage = require('../models/ServicePackage.model');
 const Subscription = require('../models/Subscription.model');
 const Payment = require('../models/Payment.model');
+const PackageHistory = require('../models/PackageHistory.model');
+const Profile = require('../models/Profile.model');
 const { AppError } = require('../utils/errors');
 const { PROVIDERS, TIERS } = require('../utils/enums');
 const { canAccessElder } = require('../utils/access');
@@ -116,22 +118,67 @@ async function adminListPackages(user) {
   return packages.map((p) => ({ ...toPackage(p), activeCount: countOf.get(p.id) || 0 }));
 }
 
+// Các trường gói được ghi vào lịch sử (thứ tự = thứ tự hiện trên C11)
+const HISTORY_FIELDS = ['name', 'tier', 'durationDays', 'price', 'description', 'active'];
+
+// So 2 bản gói → [{ field, from, to }] của các trường khác nhau. before = null khi tạo mới.
+function diffPackage(before, after) {
+  return HISTORY_FIELDS.map((field) => ({ field, from: before ? (before[field] ?? null) : null, to: after[field] ?? null })).filter(
+    (c) => c.from !== c.to,
+  );
+}
+
 // #67 POST /admin/packages { name, tier, durationDays, price, description?, active } → 201 Package
+// Ghi lịch sử CREATE (mọi trường, giá trị cũ = null) cùng transaction với tạo gói.
 async function adminCreatePackage(user, body) {
   requireAdmin(user);
-  return toPackage(await ServicePackage.create(readPackageInput(body)));
+  const input = readPackageInput(body);
+  let pkg;
+  await mongoose.connection.transaction(async (session) => {
+    [pkg] = await ServicePackage.create([input], { session });
+    await PackageHistory.create(
+      [{ packageId: pkg._id, action: 'CREATE', changedBy: user._id, changes: diffPackage(null, pkg.toObject()) }],
+      { session },
+    );
+  });
+  return toPackage(pkg);
 }
 
 // #68 PUT /admin/packages/:id — như #67 trừ tier. Đơn cũ giữ số tiền riêng nên đổi giá không ảnh hưởng (FR-62).
+// Có trường thay đổi → ghi lịch sử UPDATE (trường nào, cũ → mới) cùng transaction. Bấm Lưu mà không đổi gì → không ghi.
 async function adminUpdatePackage(user, packageId, body) {
   requireAdmin(user);
   if (!mongoose.isValidObjectId(packageId)) throw new AppError('NOT_FOUND');
-  const pkg = await ServicePackage.findById(packageId);
-  if (!pkg) throw new AppError('NOT_FOUND');
-  pkg.set(readPackageInput(body, true));
-  if (!body.description) pkg.description = undefined;
-  await pkg.save();
+  const input = readPackageInput(body, true);
+  let pkg;
+  await mongoose.connection.transaction(async (session) => {
+    pkg = await ServicePackage.findById(packageId).session(session);
+    if (!pkg) throw new AppError('NOT_FOUND');
+    const before = pkg.toObject();
+    pkg.set(input);
+    if (!body.description) pkg.description = undefined;
+    const changes = diffPackage(before, pkg.toObject());
+    if (!changes.length) return;
+    await pkg.save({ session });
+    await PackageHistory.create([{ packageId: pkg._id, action: 'UPDATE', changedBy: user._id, changes }], { session });
+  });
   return toPackage(pkg);
+}
+
+// #68b GET /admin/packages/:id/history → [{ id, action, at, by: { id, fullName }, changes }] (mới nhất trước)
+async function adminPackageHistory(user, packageId) {
+  requireAdmin(user);
+  if (!mongoose.isValidObjectId(packageId) || !(await ServicePackage.exists({ _id: packageId }))) throw new AppError('NOT_FOUND');
+  const items = await PackageHistory.find({ packageId }).sort({ createdAt: -1, _id: -1 });
+  const profiles = await Profile.find({ userId: { $in: [...new Set(items.map((h) => h.changedBy.toString()))] } });
+  const nameOf = new Map(profiles.map((p) => [p.userId.toString(), p.fullName]));
+  return items.map((h) => ({
+    id: h.id,
+    action: h.action,
+    at: h.createdAt,
+    by: { id: h.changedBy.toString(), fullName: nameOf.get(h.changedBy.toString()) || null },
+    changes: h.changes.map(({ field, from, to }) => ({ field, from, to })),
+  }));
 }
 
 // ---------- API người thân ----------
@@ -338,4 +385,5 @@ module.exports = {
   adminListPackages,
   adminCreatePackage,
   adminUpdatePackage,
+  adminPackageHistory,
 };
