@@ -65,6 +65,8 @@ router.put(
   /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { name: 'Basic 1 tháng', durationDays: 30, price: 109000, active: true } } } } */
   controller.updatePackage,
 );
+// #68b Lịch sử tạo / sửa một gói (ai sửa, lúc nào, trường nào cũ → mới), mới nhất trước
+router.get('/packages/:id/history', /* #swagger.tags = ['Admin'] */ controller.packageHistory);
 
 // #69 Kho vòng tay (?status=IN_STOCK|ASSIGNED|BROKEN&q=) · #70 nhập vòng · #71 hỏng / thu hồi / nhập lại kho
 router.get('/wearables', /* #swagger.tags = ['Admin'] */ controller.listWearables);

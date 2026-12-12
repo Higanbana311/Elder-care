@@ -142,6 +142,46 @@ describe('FR-62 gói dịch vụ', () => {
     expect(sub.body.error.code).toBe('PACKAGE_INACTIVE');
     expect((await api('GET', '/admin/packages', { token: admin })).body.data).toEqual([expect.objectContaining({ id: pkgId, activeCount: 0 })]);
   });
+
+  test('#68b lịch sử: ai sửa, lúc nào, trường nào cũ → mới; lưu không đổi gì → không ghi; sai id → NOT_FOUND; chỉ Admin', async () => {
+    const res = await api('GET', `/admin/packages/${pkgId}/history`, { token: admin });
+    expect(res.status).toBe(200);
+    const [update, create] = res.body.data; // mới nhất trước
+
+    // Lần sửa ở #68: giá, mô tả (xóa), trạng thái. Loại gói gửi ADVANCED nhưng bị bỏ qua → không có trong lịch sử
+    expect(update).toMatchObject({ action: 'UPDATE', by: { id: adminUser.id, fullName: 'Quản trị' } });
+    expect(update.changes).toEqual([
+      { field: 'price', from: 99000, to: 109000 },
+      { field: 'description', from: 'Camera + SOS', to: null },
+      { field: 'active', from: true, to: false },
+    ]);
+    expect(Date.now() - new Date(update.at).getTime()).toBeLessThan(60_000);
+
+    // Lần tạo ở #67: đủ các trường, giá trị cũ null
+    expect(create).toMatchObject({ action: 'CREATE', by: { fullName: 'Quản trị' } });
+    expect(create.changes.map((c) => c.field)).toEqual(['name', 'tier', 'durationDays', 'price', 'description', 'active']);
+    expect(create.changes.every((c) => c.from === null)).toBe(true);
+
+    // Bấm Lưu mà không đổi gì → không thêm bản ghi
+    await api('PUT', `/admin/packages/${pkgId}`, { token: admin, body: { name: 'Basic 1 tháng', durationDays: 30, price: 109000, active: false } });
+    expect((await api('GET', `/admin/packages/${pkgId}/history`, { token: admin })).body.data).toHaveLength(2);
+
+    // Sửa tên → thêm 1 bản ở đầu, chỉ có trường name
+    await api('PUT', `/admin/packages/${pkgId}`, { token: admin, body: { name: 'Basic tháng', durationDays: 30, price: 109000, active: false } });
+    const after = (await api('GET', `/admin/packages/${pkgId}/history`, { token: admin })).body.data;
+    expect(after).toHaveLength(3);
+    expect(after[0].changes).toEqual([{ field: 'name', from: 'Basic 1 tháng', to: 'Basic tháng' }]);
+
+    // Sửa sai dữ liệu → không đổi gói, không ghi lịch sử
+    await api('PUT', `/admin/packages/${pkgId}`, { token: admin, body: { name: 'B', durationDays: 30, price: 109000, active: false } });
+    expect((await api('GET', `/admin/packages/${pkgId}/history`, { token: admin })).body.data).toHaveLength(3);
+
+    // Sai id / không tồn tại → NOT_FOUND; không phải Admin → FORBIDDEN
+    expect((await api('GET', '/admin/packages/abc/history', { token: admin })).body.error.code).toBe('NOT_FOUND');
+    const missing = new mongoose.Types.ObjectId().toString();
+    expect((await api('GET', `/admin/packages/${missing}/history`, { token: admin })).body.error.code).toBe('NOT_FOUND');
+    expect((await api('GET', `/admin/packages/${pkgId}/history`, { token: fam })).body.error.code).toBe('FORBIDDEN');
+  });
 });
 
 describe('FR-63 thiết bị', () => {
