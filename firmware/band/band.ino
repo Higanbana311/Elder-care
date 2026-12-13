@@ -21,6 +21,7 @@ const uint8_t  PIN_LED       = 15;     // đèn trên SuperMini
 const uint32_t SOS_HOLD_MS   = 3000;   // CFG-12
 const uint8_t  OFF_TAPS      = 5;      // bấm nhanh 5 lần trong 3 s = tắt vòng
 const uint32_t OFF_WINDOW_MS = 3000;
+const uint32_t WDT_SECONDS   = 60;     // treo quá 60 s thì chip tự khởi động lại; ngắn hơn thì nạp qua USB (~20 s) bị cắt ngang
 const uint8_t  HR_KEEP       = 9;      // số giữa của 9 lần đo gần nhất: một lần sai lặp 3 s liền (cửa sổ 4 s trượt 1 s) không áp đảo được
 const uint32_t FALL_COOLDOWN = 30000;  // sau 1 lần báo ngã, 30 s mới xét tiếp
 const uint32_t WORN_IR       = 50000;  // mức IR coi là đang áp da (theo ví dụ SparkFun)
@@ -74,6 +75,7 @@ void setupBle() {
   codeChr.write(BAND_CODE, strlen(BAND_CODE));
   initChr(wornChr, CHR_PROPS_READ | CHR_PROPS_NOTIFY, 1);
   initChr(spo2Chr, CHR_PROPS_READ | CHR_PROPS_NOTIFY, 1);
+  wornChr.write8(0); spo2Chr.write8(0);  // giá trị đầu: máy NCT đọc ngay lúc nối, còn notify chỉ gửi khi đổi
   initChr(sosChr, CHR_PROPS_NOTIFY, 1);
   initChr(fallChr, CHR_PROPS_NOTIFY, 1);
 
@@ -176,7 +178,10 @@ void readMax() {
   sinceCalc = 0;
 
   bool nowWorn = lastIr > WORN_IR;
-  if (nowWorn != worn) { worn = nowWorn; notify8(wornChr, worn); }
+  static uint32_t wornAt = 0;
+  if (nowWorn != worn) { worn = nowWorn; wornAt = millis(); notify8(wornChr, worn); }
+  // 5 s đầu sau khi đeo: cửa sổ 4 s của thuật toán còn lẫn lúc đặt tay vào → ra số ảo (vd 214), không tính
+  bool settled = worn && millis() - wornAt >= 5000;
 
   int32_t spo2, hr; int8_t spo2Ok, hrOk;
   maxim_heart_rate_and_oxygen_saturation(irBuf, N, redBuf, &spo2, &spo2Ok, &hr, &hrOk);
@@ -184,8 +189,8 @@ void readMax() {
   // Số gửi đi = số giữa của HR_KEEP lần đo hợp lệ gần nhất (mỗi lần 1 s), bỏ các lần thuật toán nhảy lẻ.
   static Smoother hrF, spo2F;
   if (!worn) { hrF.n = hrF.at = 0; spo2F.n = spo2F.at = 0; }
-  if (worn && hrOk && hr >= 20 && hr <= 250) hrF.add(hr);
-  if (worn && spo2Ok && spo2 >= 70 && spo2 <= 100) spo2F.add(spo2);
+  if (settled && hrOk && hr >= 20 && hr <= 250) hrF.add(hr);
+  if (settled && spo2Ok && spo2 >= 70 && spo2 <= 100) spo2F.add(spo2);
   int32_t hrSend = hrF.value(), spo2Send = spo2F.value();  // 0 = chưa đủ số để tin
   Serial.printf("ir %lu worn %d hr %ld (tho %ld%s) spo2 %ld (tho %ld%s)\n", lastIr, worn, hrSend, hr, hrOk ? "" : "?", spo2Send, spo2, spo2Ok ? "" : "?");  // ? = thuật toán chưa tin
 
@@ -242,12 +247,15 @@ void checkButton(uint32_t now) {
 }
 
 void setup() {
+  uint32_t resetReason = NRF_POWER->RESETREAS;  // đọc trước khi bật Bluetooth (SoftDevice khóa thanh ghi POWER)
+  NRF_POWER->RESETREAS = resetReason;           // ghi 1 để xóa
   Serial.begin(115200);
   if (NRF_POWER->USBREGSTATUS & POWER_USBREGSTATUS_VBUSDETECT_Msk)  // chỉ chờ khi đang cắm USB
     while (!Serial && millis() < 6000) delay(10);                   // chờ Serial Monitor mở cổng, tối đa 6 s
   int bad = fallSelfTest();
   if (bad) Serial.printf("fall self-test: FAIL case %d\n", bad);
   else Serial.println("fall self-test: PASS");
+  if (resetReason & POWER_RESETREAS_DOG_Msk) Serial.println("WATCHDOG RESET: vong vua bi treo va tu khoi dong lai");
   const int32_t jumpy[HR_KEEP] = {166, 72, 75, 42, 78};
   if (medianOf(jumpy, 5) != 75 || medianOf(jumpy, 4) != 75 || medianOf(jumpy, 3) != 75) Serial.println("median self-test: FAIL");
 
@@ -266,11 +274,19 @@ void setup() {
 
   setupBle();
   bas.write(batteryPct());
+
+  // Watchdog: loop() không chạy (treo I2C, kẹt chờ...) quá WDT_SECONDS thì chip tự khởi động lại; P0.13 về mặc định nên
+  // cảm biến cũng mất điện rồi bật lại. Bootloader không nạp lại watchdog, vì vậy thời gian phải dài hơn một lần nạp firmware.
+  NRF_WDT->CONFIG = WDT_CONFIG_SLEEP_Run << WDT_CONFIG_SLEEP_Pos;  // vẫn đếm khi CPU ngủ trong delay()
+  NRF_WDT->CRV = WDT_SECONDS * 32768;
+  NRF_WDT->RREN = WDT_RREN_RR0_Msk;
+  NRF_WDT->TASKS_START = 1;
 }
 
 void loop() {
   static uint32_t lastMpu = 0, lastBat = 0, lastFallAt = 0;
   uint32_t now = millis();
+  NRF_WDT->RR[0] = WDT_RR_RR_Reload;  // còn chạy được tới đây là chưa treo
 
   readMax();  // tự cài lại MAX30102 nếu nó im (kể cả lúc khởi động bị tuột dây)
   checkButton(now);
