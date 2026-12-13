@@ -107,6 +107,13 @@ describe('FR-31 / FR-42 nhịp tim', () => {
     const res = await api('POST', '/device/heart-rate', { deviceKey: keyA, body: { readings: [...readings([80, 82]), ...readings([90], { worn: false, battery: 79 })] } });
     expect(res.body.data).toEqual({ accepted: 2 });
     expect(await Wearable.findOne({ code: 'EC-0001' })).toMatchObject({ worn: false, battery: 79 });
+    // bpm null (vòng chưa đo được): nhận nhưng không lưu, vòng vẫn cập nhật đeo / pin
+    const noBpm = await api('POST', '/device/heart-rate', { deviceKey: keyA, body: { readings: [{ bpm: null, spo2: null, worn: false, battery: 70, time: new Date() }] } });
+    expect(noBpm.body.data).toEqual({ accepted: 0 });
+    expect(await Wearable.findOne({ code: 'EC-0001' })).toMatchObject({ worn: false, battery: 70 });
+    const wornNoBpm = await api('POST', '/device/heart-rate', { deviceKey: keyA, body: { readings: [{ bpm: null, worn: true, battery: 69, time: new Date() }] } });
+    expect(wornNoBpm.body.data).toEqual({ accepted: 0 });
+    expect(await Wearable.findOne({ code: 'EC-0001' })).toMatchObject({ worn: true, battery: 69 });
   });
 
   test('AC: 135 trong 2 phút nhưng có 1 bản ghi 120 → không có sự cố', async () => {

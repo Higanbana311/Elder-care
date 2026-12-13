@@ -280,7 +280,7 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 - **#45 `POST /device/sos`** `{ location: {lat, lng, accuracyM, at}|null, cause?: "SOS"|"FALL" }` → `201 { incidentId|null, noPlan: bool }`.
   `noPlan = true` → E04 đọc "Đã báo người thân". `cause` mặc định `SOS` (nút trên E03 hoặc trên vòng). `FALL` (vòng tay phát hiện
   ngã — FR-34) → nguồn `WEARABLE_FALL`; cần Advanced còn hiệu lực, không có → `PLAN_REQUIRED` (máy NCT bỏ, không mở E04).
-- **#46 `POST /device/heart-rate`** Ⓐ `{ readings: [{bpm (20–250), spo2 (70–100)|null, worn: bool, battery (0–100), time}] }` (≤ 360, `time` trong
+- **#46 `POST /device/heart-rate`** Ⓐ `{ readings: [{bpm (20–250 \| `null` = vòng chưa đo được; chỉ lưu bản ghi đang đeo có bpm), spo2 (70–100)|null, worn: bool, battery (0–100), time}] }` (≤ 360, `time` trong
   1 giờ qua) → `{ accepted: n }`. Lỗi: `WEARABLE_NOT_AVAILABLE` (không có vòng đã ghép). Máy NCT gặp `PLAN_REQUIRED` → bỏ đệm, ngừng gửi tới lần `GET /device/me` kế.
 
 ### 3.9 Nhân viên hiện trường

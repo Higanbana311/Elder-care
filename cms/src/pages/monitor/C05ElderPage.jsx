@@ -48,7 +48,7 @@ function HeartRateCard({ elderId }) {
         <Space align="baseline" size="middle" wrap>
           <Typography.Text style={{ fontSize: 40, fontWeight: 'bold', color: latest.abnormal ? DANGER : PRIMARY }}>{latest.bpm}</Typography.Text>
           <Typography.Text>lần/phút · {formatTime(latest.time)}</Typography.Text>
-          {latest.spo2 && <Typography.Text type="secondary">SpO2 {latest.spo2} % · tham khảo</Typography.Text>}
+          {latest.spo2 && <Typography.Text type="secondary">SpO2 {latest.spo2} %</Typography.Text>}
         </Space>
       ) : (
         <Typography.Text type="secondary" style={{ fontSize: 20 }}>

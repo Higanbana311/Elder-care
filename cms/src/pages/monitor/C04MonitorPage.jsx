@@ -52,7 +52,7 @@ export default function C04MonitorPage() {
     {
       title: 'Nhịp tim',
       dataIndex: 'latestHeartRate',
-      // SpO2 chỉ "tham khảo", không tô đỏ (D-56); nhịp tim ngoài ngưỡng CFG-02 tô đỏ
+      // SpO2 chỉ hiển thị, không tô đỏ (D-56); nhịp tim ngoài ngưỡng CFG-02 tô đỏ
       render: (hr) =>
         hr ? (
           <>

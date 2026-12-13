@@ -270,9 +270,11 @@ vòng tay được ghép / gỡ (không cần push riêng).
 - Không có Advanced → §2.3.
 
 ### SCR-F14 — Nhịp tim *(FR-42)*
-- **API:** `GET /elders/:id/heart-rate/latest` (#30) mỗi CFG-04 khi màn mở; `GET /elders/:id/heart-rate?range=` (#29).
-- **Element:** số lớn **{bpm} lần/phút** + thời điểm đo (đỏ nếu ngoài ngưỡng CFG-02; xám "Chưa có dữ liệu" nếu vòng mất kết
-  nối); dưới đó chữ nhỏ **"SpO2 {n} % · tham khảo"** (ẩn khi `spo2` rỗng, không tô đỏ — D-56); tab **1 giờ / 24 giờ / 7 ngày** (biểu đồ đường + dải ngưỡng), số lần ngoài ngưỡng trong khoảng.
+- **API:** `GET /elders/:id/heart-rate/latest` (#30) mỗi 5 giây khi màn mở (máy NCT gửi mỗi CFG-04); `GET /elders/:id/heart-rate?range=` (#29), tải lại mỗi phút.
+- **Phần số lớn theo trạng thái vòng** (không bao giờ hiện số cũ như số đang đo): **Trực tiếp** — chấm xanh "Trực tiếp · cập nhật {n}
+  giây trước", tim đập theo nhịp, **{bpm} lần/phút** (đỏ nếu ngoài ngưỡng CFG-02), pin vòng; **Đang đo…** — đang đeo nhưng số mới
+  nhất cũ hơn 30 giây so với lần cuối máy NCT gửi; **Chưa đeo vòng** — kèm "Lần đo gần nhất: {bpm} lúc …"; **Vòng mất kết nối** —
+  kèm lần cuối có tín hiệu; **Chưa ghép vòng tay**. Dưới số lớn chữ nhỏ **"SpO2 {n} %"** (ẩn khi `spo2` rỗng, không tô đỏ — D-56; bỏ chữ "tham khảo" theo chủ dự án 2026-12-14); phần **Diễn biến**: tab **1 giờ / 24 giờ / 7 ngày** → 3 ô **Trung bình / Thấp nhất / Cao nhất** (đỏ khi ngoài ngưỡng) → biểu đồ (trục số mỗi 20, trục giờ theo thời gian thật, vùng bình thường xanh nhạt, vạch thấp–cao mỗi điểm, đường trung bình ngắt ở chỗ không đeo vòng, chấm đỏ ở số ngoài ngưỡng; chạm để xem giờ + số của điểm) → chú thích → khung kết luận "Có {n} lần đo ngoài khoảng bình thường" (đỏ) hoặc "Mọi lần đo đều trong khoảng bình thường" (xanh).
 
 ### SCR-F15 — Gói dịch vụ *(FR-20, FR-22)*
 - **API:** `GET /packages` (#31), `GET /elders/:id/subscriptions` (#32).
@@ -366,7 +368,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
   `GET /incidents?elderId=` (#38).
 - **Bố cục:** cột trái: thông tin NCT (địa chỉ, SĐT — nút gọi, nhóm máu, danh sách bệnh), người thân (tên, SĐT — nút gọi), gói, **hồ sơ y tế**; cột phải:
   **lưới camera** (mỗi camera nút "Xem trực tiếp" → phát trong khung, `POST /cameras/:id/live` #26), **nhịp tim** (số mới nhất +
-  "SpO2 {n} % · tham khảo" + biểu đồ 1 giờ / 24 giờ), sự cố gần đây.
+  "SpO2 {n} %" + biểu đồ 1 giờ / 24 giờ), sự cố gần đây.
 - **Nút "Tạo sự cố"** (BP: *Real emergency? → Create incident*): ẩn khi NCT đang có sự cố mở; mở hộp nhập ghi chú* →
   `POST /incidents` (#52) → C07.
 

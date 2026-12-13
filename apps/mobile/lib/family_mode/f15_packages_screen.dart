@@ -126,7 +126,7 @@ class _PackagesScreenState extends State<PackagesScreen> with RefreshOnPush {
               TableRow(children: [_Cell(''), _Cell('Basic', bold: true), _Cell('Advanced', bold: true)]),
               TableRow(children: [_Cell('Phát hiện'), _Cell('Camera AI phát hiện ngã, SOS'), _Cell('Như Basic + vòng tay: ngã, nút SOS')]),
               TableRow(children: [_Cell('Xử lý sự cố'), _Cell('Trung tâm theo dõi, điều nhân viên hiện trường'), _Cell('Như Basic')]),
-              TableRow(children: [_Cell('Sức khỏe'), _Cell('Hồ sơ y tế'), _Cell('Hồ sơ y tế + nhịp tim, SpO2 (tham khảo)')]),
+              TableRow(children: [_Cell('Sức khỏe'), _Cell('Hồ sơ y tế'), _Cell('Hồ sơ y tế + nhịp tim, SpO2')]),
             ],
           ),
           const SizedBox(height: 16),

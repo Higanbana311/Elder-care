@@ -197,14 +197,13 @@ class BandService {
     return true;
   }
 
-  // Mỗi 10 giây: thêm 1 bản ghi rồi gửi cả đệm. Chưa có nhịp tim lần nào thì chưa gửi (server cần bpm hợp lệ).
-  // Đang đeo mà nhịp tim cũ hơn 30 giây (vòng chưa đo được) → bỏ lượt này.
+  // Mỗi 10 giây: thêm 1 bản ghi (đeo, pin luôn có) rồi gửi cả đệm, để người thân thấy "Chưa đeo" / "Đang đo" (F14).
+  // bpm chỉ gửi khi đang đeo và vòng vừa đo trong 30 giây; còn lại gửi null, không bao giờ gửi lại số cũ.
   Future<void> _sample() async {
-    final bpm = _bpm;
-    if (_device == null || bpm == null) return;
-    if (_worn && DateTime.now().difference(_bpmAt!) > const Duration(seconds: 30)) return;
+    if (_device == null) return;
+    final fresh = _bpmAt != null && DateTime.now().difference(_bpmAt!) <= const Duration(seconds: 30);
     _buffer.add({
-      'bpm': bpm,
+      'bpm': _worn && fresh ? _bpm : null,
       'spo2': _spo2 == 0 ? null : _spo2,
       'worn': _worn,
       'battery': _battery,
