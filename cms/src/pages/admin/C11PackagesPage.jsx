@@ -1,14 +1,15 @@
 // SCR-C11 — Gói dịch vụ (FR-62) — chỉ Admin
 // API: #66 GET /admin/packages · #67 POST /admin/packages · #68 PUT /admin/packages/:id
+//      #68b GET /admin/packages/:id/history (lịch sử tạo / sửa: ai, lúc nào, trường nào cũ → mới)
 //
 // Quy tắc nghiệp vụ:
 //   - Không xóa gói (có thể đã có người mua) — chỉ tắt "Đang bán".
 //   - Loại gói (Basic / Advanced) khóa sau khi tạo.
 //   - Đổi giá không ảnh hưởng đơn cũ (giá đã chốt vào đơn lúc mua).
-import { App, Button, Form, Input, InputNumber, Modal, Select, Switch, Table, Tag, Typography } from 'antd'
+import { App, Button, Form, Input, InputNumber, Modal, Select, Space, Switch, Table, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { callApi } from '../../api.js'
-import { TIER_LABELS } from '../../labels.js'
+import { TIER_LABELS, formatTime } from '../../labels.js'
 
 // ---------- Hàm định dạng ----------
 
@@ -25,11 +26,71 @@ const TIER_OPTIONS = Object.entries(TIER_LABELS).map(([value, label]) => ({ valu
 // Giá trị mặc định khi bấm "Thêm gói"
 const NEW_PACKAGE_DEFAULTS = { active: true }
 
+// ---------- Lịch sử chỉnh sửa ----------
+
+// Tên trường hiển thị trong lịch sử ("vị trí" đã sửa)
+const FIELD_LABELS = {
+  name: 'Tên gói',
+  tier: 'Loại gói',
+  durationDays: 'Thời hạn',
+  price: 'Giá',
+  description: 'Mô tả',
+  active: 'Trạng thái',
+}
+
+// Giá trị cũ / mới của một trường → chữ dễ đọc
+function formatFieldValue(field, value) {
+  if (value === null || value === undefined || value === '') return '(trống)'
+  if (field === 'price') return formatMoney(value)
+  if (field === 'durationDays') return `${value} ngày`
+  if (field === 'tier') return TIER_LABELS[value] ?? value
+  if (field === 'active') return value ? 'Đang bán' : 'Ngừng bán'
+  return value
+}
+
+// Cột của bảng lịch sử
+const HISTORY_COLUMNS = [
+  { title: 'Thời gian', dataIndex: 'at', width: 140, render: formatTime },
+  { title: 'Người sửa', dataIndex: 'by', width: 150, render: (by) => by.fullName ?? '—' },
+  {
+    title: 'Thao tác',
+    dataIndex: 'action',
+    width: 90,
+    render: (action) => (action === 'CREATE' ? <Tag color="blue">Tạo gói</Tag> : <Tag color="orange">Sửa</Tag>),
+  },
+  {
+    title: 'Nội dung thay đổi',
+    dataIndex: 'changes',
+    render: (changes, item) => (
+      <Space direction="vertical" size={2}>
+        {changes.map(({ field, from, to }) => (
+          <span key={field}>
+            <b>{FIELD_LABELS[field] ?? field}:</b>{' '}
+            {item.action === 'CREATE' ? (
+              formatFieldValue(field, to)
+            ) : (
+              <>
+                <Typography.Text delete type="secondary">
+                  {formatFieldValue(field, from)}
+                </Typography.Text>
+                {' → '}
+                {formatFieldValue(field, to)}
+              </>
+            )}
+          </span>
+        ))}
+      </Space>
+    ),
+  },
+]
+
 export default function C11PackagesPage() {
   // ---------- Trạng thái của màn hình ----------
   const [packages, setPackages] = useState(null) // null = đang tải
   const [editingPackage, setEditingPackage] = useState(null) // null = form đóng · 'new' = thêm · object gói = đang sửa gói đó
   const [saving, setSaving] = useState(false) // true = đang lưu (nút Lưu hiện vòng xoay)
+  const [historyPackage, setHistoryPackage] = useState(null) // gói đang xem lịch sử (null = đóng)
+  const [history, setHistory] = useState(null) // null = đang tải
   const [form] = Form.useForm()
   const { message } = App.useApp()
 
@@ -63,6 +124,18 @@ export default function C11PackagesPage() {
 
   function closeForm() {
     setEditingPackage(null)
+  }
+
+  // ---------- Xem lịch sử chỉnh sửa một gói ----------
+  function openHistory(pkg) {
+    setHistoryPackage(pkg)
+    setHistory(null)
+    callApi('GET', `/admin/packages/${pkg.id}/history`)
+      .then(setHistory)
+      .catch((error) => {
+        message.error(error.message)
+        setHistory([])
+      })
   }
 
   // ---------- Lưu (thêm mới hoặc sửa) ----------
@@ -108,11 +181,16 @@ export default function C11PackagesPage() {
     },
     {
       title: '',
-      width: 80,
+      width: 150,
       render: (_, pkg) => (
-        <Button size="small" onClick={() => openEditForm(pkg)}>
-          Sửa
-        </Button>
+        <Space>
+          <Button size="small" onClick={() => openEditForm(pkg)}>
+            Sửa
+          </Button>
+          <Button size="small" onClick={() => openHistory(pkg)}>
+            Lịch sử
+          </Button>
+        </Space>
       ),
     },
   ]
@@ -184,6 +262,25 @@ export default function C11PackagesPage() {
             <Switch />
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* Lịch sử chỉnh sửa: mới nhất ở trên */}
+      <Modal
+        title={historyPackage ? `Lịch sử chỉnh sửa — ${historyPackage.name}` : 'Lịch sử chỉnh sửa'}
+        open={historyPackage !== null}
+        footer={null}
+        width={820}
+        onCancel={() => setHistoryPackage(null)}
+      >
+        <Table
+          rowKey="id"
+          size="small"
+          loading={history === null}
+          columns={HISTORY_COLUMNS}
+          dataSource={history ?? []}
+          pagination={{ pageSize: 10, hideOnSinglePage: true }}
+          locale={{ emptyText: 'Chưa có lịch sử chỉnh sửa' }}
+        />
       </Modal>
     </>
   )
