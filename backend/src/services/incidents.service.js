@@ -223,11 +223,12 @@ async function raise(elderId, source, { at = new Date(), cameraId, confidence, l
   throw new Error('Không tạo / gộp được sự cố cho NCT ' + elderId);
 }
 
-// Lưu ảnh / clip của phát hiện camera: tạo bản ghi UPLOADING rồi tải nền (không chờ) — LLD §4.2
-async function saveEvidence(incident, files, capturedAt) {
+// Lưu ảnh / clip bằng chứng: tạo bản ghi UPLOADING rồi tải nền (không chờ) — LLD §4.2.
+// source mặc định CAMERA (phát hiện AI); NV hiện trường chụp lúc hoàn tất nhiệm vụ thì truyền RESPONDER (FR-51).
+async function saveEvidence(incident, files, capturedAt, source = 'CAMERA') {
   for (const [type, file] of [['IMAGE', files.image], ['VIDEO', files.clip]]) {
     if (!file) continue;
-    const doc = await Media.create({ incidentId: incident._id, elderId: incident.elderId, type, capturedAt });
+    const doc = await Media.create({ incidentId: incident._id, elderId: incident.elderId, type, capturedAt, source });
     uploadWithRetry(doc, file.buffer, incident); // cố ý không await
   }
 }
