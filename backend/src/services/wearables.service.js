@@ -106,13 +106,18 @@ async function adminList(user, query = {}) {
   return { items: await withElders(list), page, size, total };
 }
 
+// Model vòng: bắt buộc, tối đa 100 ký tự (dùng cho nhập vòng #70 và sửa model #71b)
+function modelError(model) {
+  return typeof model === 'string' && model.trim() && model.trim().length <= 100 ? null : 'Model bắt buộc, tối đa 100 ký tự';
+}
+
 // #70 POST /admin/wearables { code, model } → 201 Wearable. Mã viết hoa, 3–20 ký tự chữ / số / gạch ngang (≤ 20 byte BLE).
 async function adminCreate(user, { code, model } = {}) {
   requireAdmin(user);
   const c = typeof code === 'string' ? code.trim().toUpperCase() : '';
   check.throwIfInvalid({
     code: /^[A-Z0-9-]{3,20}$/.test(c) ? null : 'Mã vòng 3–20 ký tự, chỉ chữ, số và dấu -',
-    model: typeof model === 'string' && model.trim() && model.trim().length <= 100 ? null : 'Model bắt buộc, tối đa 100 ký tự',
+    model: modelError(model),
   });
   try {
     return toWearable(await Wearable.create({ code: c, model: model.trim() }));
@@ -141,4 +146,15 @@ async function adminUpdate(user, wearableId, { action } = {}) {
   return (await withElders([updated]))[0];
 }
 
-module.exports = { toWearable, assignedOf, release, pair, unpair, adminList, adminCreate, adminUpdate };
+// #71b PATCH /admin/wearables/:id { model } → Wearable. Chỉ sửa model (nhập sai lúc nhập kho);
+// mã vòng không đổi được vì in trên hộp và là tên quảng bá BLE. Sửa được ở mọi trạng thái, không gỡ khỏi NCT.
+async function adminUpdateModel(user, wearableId, { model } = {}) {
+  requireAdmin(user);
+  check.throwIfInvalid({ model: modelError(model) });
+  if (!mongoose.isValidObjectId(wearableId)) throw new AppError('NOT_FOUND');
+  const updated = await Wearable.findByIdAndUpdate(wearableId, { $set: { model: model.trim() } }, { new: true });
+  if (!updated) throw new AppError('NOT_FOUND');
+  return (await withElders([updated]))[0];
+}
+
+module.exports = { toWearable, assignedOf, release, pair, unpair, adminList, adminCreate, adminUpdate, adminUpdateModel };
