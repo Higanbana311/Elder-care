@@ -7,9 +7,10 @@ import { App, Button, Card, Col, Descriptions, Empty, Form, Input, List, Modal, 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { callApi } from '../../api.js'
-import { CONDITION_LABELS, MEDICAL_LABELS, RESULT_LABELS, SOURCE_LABELS, STATUS_LABELS, formatTime } from '../../labels.js'
+import { CONDITION_LABELS, RESULT_LABELS, SOURCE_LABELS, STATUS_LABELS, formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
 import ErrorBlock from '../../ErrorBlock.jsx'
+import ExamList from '../../ExamList.jsx'
 import PlanTag from '../../PlanTag.jsx'
 import CameraLive from './CameraLive.jsx'
 import HeartRateChart from './HeartRateChart.jsx'
@@ -162,9 +163,13 @@ export default function C05ElderPage() {
               <Descriptions.Item label="Địa chỉ">{elder.address}</Descriptions.Item>
               <Descriptions.Item label="SĐT">{elder.phone ? <a href={`tel:${elder.phone}`}>{elder.phone}</a> : '—'}</Descriptions.Item>
               <Descriptions.Item label="Nhóm máu">{elder.bloodType ?? 'Chưa rõ'}</Descriptions.Item>
-              <Descriptions.Item label="Bệnh">
-                {elder.conditions.length === 0 ? '—' : elder.conditions.map((c) => <Tag key={c} color="red">{CONDITION_LABELS[c]}</Tag>)}
+              <Descriptions.Item label="Tiền sử bệnh">
+                {elder.conditions.length === 0 && !elder.otherCondition ? '—' : null}
+                {elder.conditions.map((c) => <Tag key={c} color="red">{CONDITION_LABELS[c]}</Tag>)}
+                {elder.otherCondition && <Tag color="red">{elder.otherCondition}</Tag>}
               </Descriptions.Item>
+              <Descriptions.Item label="Đang điều trị">{elder.treatment ?? 'Không'}</Descriptions.Item>
+              {elder.familyHistory && <Descriptions.Item label="Tiền sử gia đình">{elder.familyHistory}</Descriptions.Item>}
               <Descriptions.Item label="Người thân">
                 {elder.family?.fullName ?? '—'}
                 {elder.family?.phone && (
@@ -190,20 +195,8 @@ export default function C05ElderPage() {
               {elder.note && <Descriptions.Item label="Ghi chú">{elder.note}</Descriptions.Item>}
             </Descriptions>
           </Card>
-          <Card title="Hồ sơ y tế" style={{ marginBottom: 16 }}>
-            <List
-              size="small"
-              dataSource={records}
-              locale={{ emptyText: 'Chưa có hồ sơ y tế' }}
-              renderItem={(r) => (
-                <List.Item extra={r.file && <a href={r.file.url} target="_blank" rel="noreferrer">Tệp</a>}>
-                  <div>
-                    <Typography.Text strong>{MEDICAL_LABELS[r.type]}:</Typography.Text> {r.medicalHistory}
-                    <div style={{ color: '#5B6570', fontSize: 12 }}>{new Date(r.recordDate).toLocaleDateString('vi-VN')}</div>
-                  </div>
-                </List.Item>
-              )}
-            />
+          <Card title="Các lần khám sức khỏe" style={{ marginBottom: 16 }}>
+            <ExamList records={records} />
           </Card>
         </Col>
 

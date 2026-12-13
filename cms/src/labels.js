@@ -6,21 +6,57 @@ export const FAMILY_LABELS = { NEED_HELP: 'Cần trung tâm hỗ trợ', SELF_HA
 export const UNIT_LABELS = { AMBULANCE_115: 'Cấp cứu 115', HOSPITAL: 'Bệnh viện', OTHER: 'Khác' }
 export const MISSION_LABELS = { ASSIGNED: 'Đã giao', HANDLING: 'Đang xử lý', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy' }
 export const TIER_LABELS = { BASIC: 'Basic', ADVANCED: 'Advanced' }
-export const MEDICAL_LABELS = { CHRONIC: 'Bệnh nền', HISTORY: 'Tiền sử bệnh', ALLERGY: 'Dị ứng', MEDICATION: 'Thuốc đang dùng', CHECKUP: 'Kết quả khám sức khỏe', OTHER: 'Khác' }
-// Danh sách bệnh tick sẵn của NCT (theo Giấy khám sức khỏe Mẫu số 03) — trùng CONDITIONS ở backend
+// Tiền sử bản thân theo bảng "Tiền sử bệnh" của Giấy khám sức khỏe Mẫu số 03 — trùng CONDITIONS ở backend
 export const CONDITION_LABELS = {
+  INJURY_5Y: 'Bệnh hoặc bị thương trong 5 năm qua',
+  NEURO: 'Bệnh thần kinh, chấn thương đầu',
+  EYE: 'Bệnh mắt, giảm thị lực',
+  EAR: 'Bệnh tai, giảm nghe, mất thăng bằng',
+  HEART: 'Bệnh tim, nhồi máu cơ tim',
+  PACEMAKER: 'Đã can thiệp tim (stent, máy tạo nhịp, thay van)',
   HYPERTENSION: 'Tăng huyết áp',
-  HEART: 'Bệnh tim mạch',
-  PACEMAKER: 'Máy tạo nhịp, stent, mổ tim',
-  DIABETES: 'Đái tháo đường',
-  STROKE: 'Tai biến, liệt',
-  FAINTING: 'Ngất, chóng mặt, mất ý thức',
-  LUNG: 'Hen, bệnh phổi, khó thở',
+  DYSPNEA: 'Khó thở',
+  LUNG: 'Bệnh phổi, hen, viêm phế quản mạn',
   KIDNEY: 'Bệnh thận, lọc máu',
-  NEURO_MENTAL: 'Thần kinh, tâm thần, sa sút trí tuệ',
-  SPINE: 'Bệnh cột sống',
-  SENSORY: 'Giảm thị lực, thính lực, thăng bằng',
+  ALCOHOL_ADDICTION: 'Nghiện rượu, bia',
+  DIABETES: 'Đái tháo đường',
+  MENTAL: 'Bệnh tâm thần',
+  UNCONSCIOUS: 'Mất ý thức, rối loạn ý thức',
+  FAINTING: 'Ngất, chóng mặt',
+  DIGESTIVE: 'Bệnh tiêu hóa',
+  SLEEP: 'Rối loạn giấc ngủ, ngưng thở khi ngủ',
+  STROKE: 'Tai biến mạch máu não, liệt',
+  SPINE: 'Bệnh, tổn thương cột sống',
+  ALCOHOL: 'Uống rượu thường xuyên',
+  DRUGS: 'Dùng chất gây nghiện',
 }
+// Ô chữ của một lần khám (Mẫu số 03 mục II–III) — trùng EXAM_TEXTS ở backend
+export const EXAM_LABELS = {
+  circulatory: 'Tuần hoàn',
+  respiratory: 'Hô hấp',
+  digestive: 'Tiêu hóa',
+  urogenital: 'Thận - tiết niệu - sinh dục',
+  endocrine: 'Nội tiết',
+  musculoskeletal: 'Cơ - xương - khớp',
+  neuro: 'Thần kinh',
+  mental: 'Tâm thần',
+  surgery: 'Ngoại khoa',
+  skin: 'Da liễu',
+  eye: 'Mắt',
+  ent: 'Tai - mũi - họng',
+  dental: 'Răng - hàm - mặt',
+  bloodCount: 'Huyết học',
+  glucose: 'Đường máu',
+  urea: 'Urê',
+  creatinine: 'Creatinin',
+  got: 'ASAT (GOT)',
+  gpt: 'ALAT (GPT)',
+  urine: 'Nước tiểu',
+  xray: 'X-quang tim phổi',
+  otherTests: 'Cận lâm sàng khác',
+}
+// Phân loại sức khỏe theo Bộ Y tế
+export const HEALTH_CLASS_LABELS = { I: 'Rất khỏe', II: 'Khỏe', III: 'Trung bình', IV: 'Yếu', V: 'Rất yếu' }
 
 const two = (n) => String(n).padStart(2, '0')
 

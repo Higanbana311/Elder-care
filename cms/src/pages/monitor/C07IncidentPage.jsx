@@ -4,13 +4,14 @@
 // Nút theo trạng thái (FSD SCR-C07): NEW → Xử lý, Đóng · IN_PROGRESS không có nhiệm vụ chạy → Điều NV hiện trường,
 // Gọi xe bên ngoài, Đóng · IN_PROGRESS có nhiệm vụ chạy → Hủy nhiệm vụ · CLOSED → chỉ xem.
 // Bằng chứng: ảnh / clip, vị trí, biểu đồ nhịp tim lúc phát hiện (heartRateSeries — nguồn nhịp tim); camera trực tiếp (FR-41).
-import { Alert, App, Button, Card, Col, Collapse, Descriptions, Empty, Form, Image, Input, Modal, Radio, Row, Select, Space, Spin, Tag, Timeline, Typography } from 'antd'
+import { Alert, App, Button, Card, Col, Descriptions, Form, Image, Input, Modal, Radio, Row, Select, Space, Spin, Tag, Timeline, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { callApi } from '../../api.js'
-import { CONDITION_LABELS, FAMILY_LABELS, MEDICAL_LABELS, MISSION_LABELS, RESULT_LABELS, SOURCE_LABELS, STATUS_LABELS, UNIT_LABELS, formatTime } from '../../labels.js'
+import { CONDITION_LABELS, FAMILY_LABELS, MISSION_LABELS, RESULT_LABELS, SOURCE_LABELS, STATUS_LABELS, UNIT_LABELS, formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
 import ErrorBlock from '../../ErrorBlock.jsx'
+import ExamList from '../../ExamList.jsx'
 import CameraLive from './CameraLive.jsx'
 import HeartRateChart from './HeartRateChart.jsx'
 
@@ -125,9 +126,13 @@ export default function C07IncidentPage() {
               <Descriptions.Item label="Địa chỉ">{inc.elder.address}</Descriptions.Item>
               <Descriptions.Item label="SĐT">{inc.elder.phone ? <a href={`tel:${inc.elder.phone}`}>{inc.elder.phone}</a> : '—'}</Descriptions.Item>
               <Descriptions.Item label="Nhóm máu">{inc.elder.bloodType ?? 'Chưa rõ'}</Descriptions.Item>
-              <Descriptions.Item label="Bệnh">
-                {inc.elder.conditions.length === 0 ? '—' : inc.elder.conditions.map((c) => <Tag key={c} color="red">{CONDITION_LABELS[c]}</Tag>)}
+              <Descriptions.Item label="Tiền sử bệnh">
+                {inc.elder.conditions.length === 0 && !inc.elder.otherCondition ? '—' : null}
+                {inc.elder.conditions.map((c) => <Tag key={c} color="red">{CONDITION_LABELS[c]}</Tag>)}
+                {inc.elder.otherCondition && <Tag color="red">{inc.elder.otherCondition}</Tag>}
               </Descriptions.Item>
+              <Descriptions.Item label="Đang điều trị">{inc.elder.treatment ?? 'Không'}</Descriptions.Item>
+              {inc.elder.familyHistory && <Descriptions.Item label="Tiền sử gia đình">{inc.elder.familyHistory}</Descriptions.Item>}
               <Descriptions.Item label="Người thân">
                 {inc.family.fullName}
                 {inc.family.phone && (
@@ -141,24 +146,8 @@ export default function C07IncidentPage() {
               </Descriptions.Item>
             </Descriptions>
           </Card>
-          <Card title="Hồ sơ y tế">
-            {inc.medicalRecords.length === 0 ? (
-              <Empty description="Chưa có hồ sơ y tế" image={Empty.PRESENTED_IMAGE_SIMPLE} />
-            ) : (
-              // Thu gọn theo loại (FSD SCR-C07); dị ứng + bệnh nền mở sẵn vì cần nhất khi xử lý
-              <Collapse
-                size="small"
-                defaultActiveKey={['ALLERGY', 'CHRONIC']}
-                items={Object.keys(MEDICAL_LABELS)
-                  .map((type) => [type, inc.medicalRecords.filter((r) => r.type === type)])
-                  .filter(([, list]) => list.length > 0)
-                  .map(([type, list]) => ({
-                    key: type,
-                    label: `${MEDICAL_LABELS[type]} (${list.length})`,
-                    children: list.map((r) => <p key={r.id}>{r.medicalHistory}</p>),
-                  }))}
-              />
-            )}
+          <Card title="Các lần khám sức khỏe">
+            <ExamList records={inc.medicalRecords} />
           </Card>
         </Col>
 
