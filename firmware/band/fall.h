@@ -12,16 +12,16 @@ const uint32_t STILL_MS         = 2000;  // rồi phải nằm yên 2 s
 const float    STILL_TOL_G      = 0.3f;  // "yên" = |a| lệch 1 g ít hơn mức này
 
 struct FallDetector {
-  enum { IDLE, FALLING, IMPACT } state = IDLE;
+  enum { IDLE, FREEFALL, IMPACT } state = IDLE;
   uint32_t t = 0;  // lúc bắt đầu rơi hoặc lúc va chạm
 
   // a: độ lớn gia tốc (g), now: millis(). Trả true đúng một lần khi xác nhận ngã.
   bool step(float a, uint32_t now) {
     switch (state) {
       case IDLE:
-        if (a < FREEFALL_G) { state = FALLING; t = now; }
+        if (a < FREEFALL_G) { state = FREEFALL; t = now; }
         return false;
-      case FALLING:
+      case FREEFALL:
         if (a > IMPACT_G) { state = IMPACT; t = now; }
         else if (now - t > IMPACT_WINDOW_MS) state = IDLE;
         return false;

@@ -1,6 +1,7 @@
 // Vòng tay ElderCare — nRF52840 SuperMini + MAX30102 + MPU6050 + nút SOS (techstack §3.5, LLD §2.8, CR-05)
 //
-// Nạp: Arduino IDE 2.3.x, lõi "Adafruit nRF52" + board nice!nano (SuperMini dùng bootloader nice!nano),
+// Nạp: Arduino IDE 2.3.x, lõi "Adafruit nRF52" 1.7.x, board "Nordic nRF52840 DK" (adafruit:nrf52:pca10056, SoftDevice S140 6.1.1):
+//      lõi không có board nice!nano; board DK đánh số chân Arduino = P0.xx và nạp được qua bootloader nice!nano của SuperMini.
 //      thư viện "SparkFun MAX3010x Pulse and Proximity Sensor Library" 1.1.x. MPU6050 đọc thẳng thanh ghi, không cần thư viện.
 // Mỗi vòng đổi BAND_CODE = wearables.code in trên hộp rồi nạp lại qua USB-C (không OTA).
 // Mở Serial Monitor 115200 lúc khởi động: phải thấy "fall self-test: PASS".
@@ -89,10 +90,13 @@ void mpuWrite(uint8_t reg, uint8_t v) {
 
 bool setupMpu() {
   Wire.beginTransmission(MPU_ADDR); Wire.write(0x75);  // WHO_AM_I
-  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(MPU_ADDR, (uint8_t)1) != 1 || Wire.read() != 0x68) return false;
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(MPU_ADDR, (uint8_t)1) != 1) return false;
+  uint8_t who = Wire.read();  // 0x68 = MPU6050; 0x70 = MPU6500, nhiều bo GY-521 rẻ gắn chip này, thanh ghi gia tốc giống hệt
+  if (who != 0x68 && who != 0x70) return false;
   mpuWrite(0x6B, 0x00);  // thức dậy
   mpuWrite(0x6C, 0x07);  // tắt gyro X/Y/Z cho đỡ pin
   mpuWrite(0x1A, 0x03);  // lọc thông thấp ~44 Hz
+  if (who == 0x70) mpuWrite(0x1D, 0x03);  // MPU6500 lọc gia tốc ở thanh ghi riêng: ~44 Hz
   mpuWrite(0x19, 19);    // 1 kHz / (1 + 19) = 50 Hz
   mpuWrite(0x1C, 0x10);  // ±8 g → 4096 LSB/g
   return true;
@@ -143,6 +147,7 @@ void readMax() {
 
   int32_t spo2, hr; int8_t spo2Ok, hrOk;
   maxim_heart_rate_and_oxygen_saturation(irBuf, N, redBuf, &spo2, &spo2Ok, &hr, &hrOk);
+  Serial.printf("ir %lu worn %d hr %ld%s spo2 %ld%s\n", lastIr, worn, hr, hrOk ? "" : "?", spo2, spo2Ok ? "" : "?");  // ? = thuật toán chưa tin
   // SpO2: 0 = chưa đo được (máy NCT gửi null); chỉ để hiển thị "tham khảo" (D-56)
   notify8(spo2Chr, (worn && spo2Ok && spo2 >= 70 && spo2 <= 100) ? spo2 : 0);
   // Heart Rate SIG: byte cờ (bit 2 = có cảm biến tiếp xúc, bit 1 = đang tiếp xúc) + bpm 8 bit; chỉ gửi khi hợp lệ
@@ -163,13 +168,14 @@ void checkButton(uint32_t now) {
 
 void setup() {
   Serial.begin(115200);
-  delay(1500);  // chờ Serial Monitor (không bắt buộc)
+  while (!Serial && millis() < 6000) delay(10);  // chờ Serial Monitor mở cổng (tối đa 6 s), không có USB thì chạy tiếp
   int bad = fallSelfTest();
   if (bad) Serial.printf("fall self-test: FAIL case %d\n", bad);
   else Serial.println("fall self-test: PASS");
 
   pinMode(PIN_VCC_EN, OUTPUT); digitalWrite(PIN_VCC_EN, HIGH);  // nice!nano: bật nguồn chân VCC cho cảm biến
   pinMode(PIN_BTN, INPUT_PULLUP);
+  digitalWrite(15, LOW);  // board DK bật P0.15 lúc khởi động; trên SuperMini đó là đèn LED, để sáng là hao pin
   delay(50);
   Wire.setPins(PIN_SDA, PIN_SCL);
   Wire.begin();
