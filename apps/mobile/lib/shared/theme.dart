@@ -92,27 +92,54 @@ const genderLabels = {'MALE': 'Nam', 'FEMALE': 'Nữ', 'OTHER': 'Khác'};
 
 const bloodTypes = ['A', 'B', 'AB', 'O'];
 
-/// Danh sách bệnh tick sẵn của NCT (theo Giấy khám sức khỏe Mẫu số 03) — trùng CONDITIONS ở backend
+/// Tiền sử bản thân theo bảng "Tiền sử bệnh" của Giấy khám sức khỏe Mẫu số 03 — trùng CONDITIONS ở backend
 const conditionLabels = {
+  'INJURY_5Y': 'Bệnh hoặc bị thương trong 5 năm qua',
+  'NEURO': 'Bệnh thần kinh, chấn thương đầu',
+  'EYE': 'Bệnh mắt, giảm thị lực',
+  'EAR': 'Bệnh tai, giảm nghe, mất thăng bằng',
+  'HEART': 'Bệnh tim, nhồi máu cơ tim',
+  'PACEMAKER': 'Đã can thiệp tim (stent, máy tạo nhịp, thay van)',
   'HYPERTENSION': 'Tăng huyết áp',
-  'HEART': 'Bệnh tim mạch',
-  'PACEMAKER': 'Máy tạo nhịp, stent, mổ tim',
-  'DIABETES': 'Đái tháo đường',
-  'STROKE': 'Tai biến, liệt',
-  'FAINTING': 'Ngất, chóng mặt, mất ý thức',
-  'LUNG': 'Hen, bệnh phổi, khó thở',
+  'DYSPNEA': 'Khó thở',
+  'LUNG': 'Bệnh phổi, hen, viêm phế quản mạn',
   'KIDNEY': 'Bệnh thận, lọc máu',
-  'NEURO_MENTAL': 'Thần kinh, tâm thần, sa sút trí tuệ',
-  'SPINE': 'Bệnh cột sống',
-  'SENSORY': 'Giảm thị lực, thính lực, thăng bằng',
+  'ALCOHOL_ADDICTION': 'Nghiện rượu, bia',
+  'DIABETES': 'Đái tháo đường',
+  'MENTAL': 'Bệnh tâm thần',
+  'UNCONSCIOUS': 'Mất ý thức, rối loạn ý thức',
+  'FAINTING': 'Ngất, chóng mặt',
+  'DIGESTIVE': 'Bệnh tiêu hóa',
+  'SLEEP': 'Rối loạn giấc ngủ, ngưng thở khi ngủ',
+  'STROKE': 'Tai biến mạch máu não, liệt',
+  'SPINE': 'Bệnh, tổn thương cột sống',
+  'ALCOHOL': 'Uống rượu thường xuyên',
+  'DRUGS': 'Dùng chất gây nghiện',
 };
+
+/// Nhóm bệnh để người thân dễ tìm ở F05 (mỗi mã nằm đúng 1 nhóm)
+const conditionGroups = {
+  'Tim mạch, huyết áp': ['HYPERTENSION', 'HEART', 'PACEMAKER', 'STROKE'],
+  'Hô hấp, giấc ngủ': ['DYSPNEA', 'LUNG', 'SLEEP'],
+  'Thần kinh, tâm thần': ['NEURO', 'MENTAL', 'UNCONSCIOUS', 'FAINTING'],
+  'Mắt, tai': ['EYE', 'EAR'],
+  'Nội tiết, thận, tiêu hóa': ['DIABETES', 'KIDNEY', 'DIGESTIVE'],
+  'Cơ xương, chấn thương': ['SPINE', 'INJURY_5Y'],
+  'Rượu bia, chất gây nghiện': ['ALCOHOL', 'ALCOHOL_ADDICTION', 'DRUGS'],
+};
+
+/// Mọi bệnh đã khai (danh sách + bệnh khác), vd ['Tăng huyết áp', 'Thoái hóa khớp gối']
+List<String> conditionNames(Map elder) => [
+  for (final code in (elder['conditions'] as List?) ?? []) conditionLabels[code] ?? '$code',
+  if (elder['otherCondition'] != null) elder['otherCondition'],
+];
 
 /// "Nhóm máu O · Tăng huyết áp, Đái tháo đường"; chưa khai gì → ''
 String healthLine(Map elder) {
-  final List conditions = elder['conditions'] ?? [];
+  final names = conditionNames(elder);
   return [
     if (elder['bloodType'] != null) 'Nhóm máu ${elder['bloodType']}',
-    if (conditions.isNotEmpty) conditions.map((c) => conditionLabels[c] ?? c).join(', '),
+    if (names.isNotEmpty) names.join(', '),
   ].join(' · ');
 }
 

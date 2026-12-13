@@ -12,8 +12,6 @@ import '../shared/push.dart';
 import '../shared/theme.dart';
 import 'r01_responder_home.dart';
 
-const medicalLabels = {'ALLERGY': 'Dị ứng', 'CHRONIC': 'Bệnh nền'};
-
 class MissionScreen extends StatefulWidget {
   const MissionScreen({super.key, required this.missionId});
 
@@ -160,7 +158,6 @@ class _MissionScreenState extends State<MissionScreen> {
     }
 
     final elder = m['elder'];
-    final List notes = m['medicalNotes'];
     final running = m['status'] == 'ASSIGNED' || m['status'] == 'HANDLING';
     return Scaffold(
       appBar: AppBar(title: const Text('Nhiệm vụ cứu hộ')),
@@ -213,12 +210,12 @@ class _MissionScreenState extends State<MissionScreen> {
           ),
           const SizedBox(height: 16),
 
-          // 4. Nhóm máu, danh sách bệnh + ghi chú y tế quan trọng (tối đa 3 dòng)
-          if (notes.isNotEmpty || healthLine(elder).isNotEmpty) ...[
+          // 4. Nhóm máu, tiền sử bệnh + thuốc đang dùng (khai ở F05)
+          if (elder['treatment'] != null || healthLine(elder).isNotEmpty) ...[
             Text('Lưu ý y tế', style: Theme.of(context).textTheme.titleMedium),
             if (healthLine(elder).isNotEmpty) Text(healthLine(elder), style: const TextStyle(fontWeight: FontWeight.bold)),
-            for (final n in notes.take(3))
-              Text('• ${medicalLabels[n['type']]}: ${n['medicalHistory']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+            if (elder['treatment'] != null)
+              Text('Đang điều trị: ${elder['treatment']}', maxLines: 3, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 16),
           ],
 

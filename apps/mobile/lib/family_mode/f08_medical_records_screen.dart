@@ -1,40 +1,34 @@
-// SCR-F08 — Hồ sơ y tế (FR-11). API #18 GET /elders/:id/medical-records
-// Đầu màn: nhóm máu + bệnh đã khai khi thêm / sửa NCT (F05). Dưới: hồ sơ nhóm theo loại, mỗi mục: nội dung 2 dòng,
-// ngày ghi nhận, 📎 nếu có tệp. Chạm mục → F09 sửa, nút "+" → F09 thêm.
+// SCR-F08 — Hồ sơ y tế (FR-11), theo Giấy khám sức khỏe Mẫu số 03.
+// API #12 GET /elders/:id (tiền sử bệnh) · #18 GET /elders/:id/medical-records (các lần khám)
+//
+// Bố cục từ trên xuống:
+//   1. Thẻ "Tiền sử bệnh": nhóm máu, bệnh bản thân, tiền sử gia đình, đang điều trị / thuốc. Nút "Sửa" → F05.
+//   2. "Các lần khám sức khỏe", mới nhất trước. Mỗi thẻ: ngày, nơi khám, nhãn phân loại sức khỏe,
+//      các chỉ số chính (huyết áp — đỏ khi cao, mạch, BMI, đường máu), kết luận, 📎 nếu có ảnh giấy khám.
+//      Chạm thẻ → F09 sửa. Nút "Thêm lần khám" → F09 thêm.
 //
 // Mở từ: F06 (trang người cao tuổi) → mục "Hồ sơ y tế".
-// Gọi máy chủ: GET /elders/:id/medical-records (lấy danh sách hồ sơ).
 //
 // Luồng chính:
-//   Bước 1: Mở màn → tải danh sách hồ sơ (hiện vòng xoay trong lúc chờ).
-//   Bước 2: Lỗi → hiện câu lỗi + nút "Thử lại". Chưa có hồ sơ và chưa khai gì ở F05 → hiện lời mời + nút "Thêm".
-//   Bước 3: Hiện thẻ "Nhóm máu và bệnh đã khai" (nếu có) rồi hồ sơ theo từng nhóm (Bệnh nền, Dị ứng...). Kéo xuống để tải lại.
-//   Bước 4: Chạm một mục → mở F09 để sửa. Bấm "+" → mở F09 để thêm.
-//   Bước 5: Quay về từ F09 → tự tải lại danh sách.
+//   Bước 1: Mở màn → tải tiền sử bệnh và các lần khám cùng lúc (hiện vòng xoay trong lúc chờ).
+//   Bước 2: Lỗi → khung lỗi + nút "Thử lại".
+//   Bước 3: Hiện thẻ tiền sử rồi danh sách lần khám; chưa có lần khám → lời mời + nút thêm. Kéo xuống để tải lại.
+//   Bước 4: Quay về từ F05 / F09 → tự tải lại.
 //
 // Màn này có dữ liệu nhạy cảm nên dùng SecureScreen: chặn chụp / quay màn hình.
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
+import '../shared/error_view.dart';
 import '../shared/secure_screen.dart';
 import '../shared/theme.dart';
+import 'f05_elder_form_screen.dart';
 import 'f09_medical_record_form_screen.dart';
 
-// Thứ tự nhóm và nhãn (FSD SCR-F08)
-const medicalTypeLabels = {
-  'CHRONIC': 'Bệnh nền',
-  'HISTORY': 'Tiền sử bệnh',
-  'ALLERGY': 'Dị ứng',
-  'MEDICATION': 'Thuốc đang dùng',
-  'CHECKUP': 'Kết quả khám sức khỏe',
-  'OTHER': 'Khác',
-};
-
 class MedicalRecordsScreen extends StatefulWidget {
-  const MedicalRecordsScreen({super.key, required this.elderId, required this.elder});
+  const MedicalRecordsScreen({super.key, required this.elderId});
 
   final String elderId; // id người già đang xem
-  final Map elder; // NCT F06 đã tải: lấy bloodType, conditions (khai ở F05)
 
   @override
   State<MedicalRecordsScreen> createState() => _MedicalRecordsScreenState();
@@ -43,159 +37,262 @@ class MedicalRecordsScreen extends StatefulWidget {
 // "with SecureScreen": gắn thêm khả năng chặn chụp màn hình khi màn này đang mở.
 class _MedicalRecordsScreenState extends State<MedicalRecordsScreen> with SecureScreen {
   // ---------- Trạng thái của màn hình ----------
-  List<dynamic>? records; // danh sách hồ sơ, đã xếp ngày ghi nhận mới trước (backend). null = chưa tải xong
-  String? error; // câu lỗi khi tải thất bại. null = không có lỗi
+  Map<String, dynamic>? elder; // NCT (có tiền sử bệnh). null = chưa tải xong
+  List<dynamic>? records; // các lần khám, mới trước (backend). null = chưa tải xong
+  ApiError? error; // lỗi khi tải. null = không có lỗi
 
-  // initState: chạy 1 lần khi màn hình vừa được tạo → bắt đầu tải dữ liệu.
   @override
   void initState() {
     super.initState();
-    loadRecords();
+    load();
   }
 
   // ---------- Gọi máy chủ ----------
 
-  // Tải danh sách hồ sơ. Chạy khi mở màn, khi bấm "Thử lại", khi kéo xuống, khi quay về từ F09.
-  // async/await: chờ máy chủ trả lời mà không làm đứng app.
-  // try / on ApiError catch: nếu máy chủ báo lỗi thì nhảy vào nhánh catch.
-  Future<void> loadRecords() async {
+  // Tải NCT + các lần khám cùng lúc. Chạy khi mở màn, "Thử lại", kéo xuống, quay về từ F05 / F09.
+  Future<void> load() async {
     try {
-      final data = await callApi('GET', '/elders/${widget.elderId}/medical-records');
-      // mounted: màn hình còn đang mở không (người dùng có thể đã thoát trong lúc chờ).
+      final results = await Future.wait([
+        callApi('GET', '/elders/${widget.elderId}'),
+        callApi('GET', '/elders/${widget.elderId}/medical-records'),
+      ]);
       if (mounted) {
-        // setState: đổi dữ liệu rồi báo Flutter vẽ lại màn hình.
         setState(() {
-          records = data;
+          elder = results[0];
+          records = results[1];
           error = null;
         });
       }
     } on ApiError catch (apiError) {
-      if (mounted) setState(() => error = apiError.message);
+      if (mounted) setState(() => error = apiError);
     }
   }
 
   // ---------- Chuyển màn ----------
 
-  // Mở F09: không truyền record = thêm mới, có record = sửa mục đó. Quay về thì tải lại.
-  // Navigator.push: mở màn mới đè lên; await chờ tới khi màn đó đóng lại.
-  Future<void> openForm([Map<String, dynamic>? record]) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => MedicalRecordFormScreen(elderId: widget.elderId, record: record)),
-    );
-    loadRecords();
+  // Mở một màn (F05 / F09), quay về thì tải lại
+  Future<void> openScreen(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    load();
   }
+
+  void openExamForm([Map<String, dynamic>? record]) =>
+      openScreen(MedicalRecordFormScreen(elderId: widget.elderId, record: record));
 
   // ---------- Giao diện ----------
 
-  // Khung màn hình: thanh tiêu đề, nút "+" (ẩn khi đang tải hoặc chưa có hồ sơ), phần thân.
   @override
   Widget build(BuildContext context) {
-    final hasNoRecords = records == null || showEmptyState;
+    final elder = this.elder;
+    final records = this.records;
     return Scaffold(
       appBar: AppBar(title: const Text('Hồ sơ y tế')),
-      floatingActionButton: hasNoRecords
+      floatingActionButton: records == null || records.isEmpty
           ? null
-          : FloatingActionButton(onPressed: openForm, tooltip: 'Thêm', child: const Icon(Icons.add)),
-      body: buildBody(),
+          : FloatingActionButton.extended(
+              onPressed: openExamForm,
+              icon: const Icon(Icons.add),
+              label: const Text('Thêm lần khám'),
+            ),
+      body: elder == null || records == null
+          ? Center(child: error == null ? const CircularProgressIndicator() : ErrorView(error!, onRetry: load))
+          : RefreshIndicator(
+              onRefresh: load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                children: [
+                  historyCard(elder),
+                  const SizedBox(height: 20),
+                  sectionTitle(records.isEmpty ? 'Các lần khám sức khỏe' : 'Các lần khám sức khỏe (${records.length})'),
+                  if (records.isEmpty) emptyExams(),
+                  for (final record in records) examCard(record),
+                ],
+              ),
+            ),
     );
   }
 
-  // Chưa có hồ sơ và cũng chưa khai nhóm máu / bệnh ở F05 → màn trống có nút "Thêm"
-  bool get showEmptyState => records!.isEmpty && healthLine(widget.elder).isEmpty;
+  Widget sectionTitle(String text) => Padding(
+    padding: const EdgeInsets.only(left: 4, bottom: 8),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textMuted),
+    ),
+  );
 
-  // Phần thân: chọn vẽ đang tải / lỗi, danh sách trống, hoặc danh sách hồ sơ.
-  Widget buildBody() {
-    final recordList = records;
-    if (recordList == null) return buildLoadingOrError();
-    if (showEmptyState) return buildEmptyState();
-    return buildRecordList(recordList);
-  }
-
-  // Chưa có dữ liệu: vòng xoay khi đang tải, hoặc câu lỗi + nút "Thử lại".
-  Widget buildLoadingOrError() {
-    return Center(
-      child: error == null
-          ? const CircularProgressIndicator()
-          : Column(
-              mainAxisSize: MainAxisSize.min,
+  // 1. Thẻ tiền sử bệnh (khai ở F05)
+  Widget historyCard(Map<String, dynamic> elder) {
+    final names = conditionNames(elder);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Text(error!),
-                TextButton(onPressed: loadRecords, child: const Text('Thử lại')),
+                const Icon(Icons.healing_outlined, color: primary),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text('Tiền sử bệnh', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Sửa'),
+                  onPressed: () => openScreen(ElderFormScreen(elder: elder)),
+                ),
               ],
             ),
-    );
-  }
-
-  // Chưa có hồ sơ nào: lời giải thích + nút "Thêm".
-  Widget buildEmptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Chưa có hồ sơ y tế. Thông tin này giúp trung tâm xử lý sự cố chính xác hơn.',
-              textAlign: TextAlign.center,
+            historyRow('Nhóm máu', elder['bloodType'] ?? 'Chưa rõ'),
+            Padding(
+              padding: const EdgeInsets.only(top: 8, right: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Bản thân', style: TextStyle(color: textMuted)),
+                  const SizedBox(height: 4),
+                  if (names.isEmpty)
+                    const Text('Chưa khai bệnh nào')
+                  else
+                    Wrap(spacing: 6, runSpacing: 6, children: [for (final name in names) conditionChip(name)]),
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: openForm, child: const Text('Thêm')),
+            historyRow('Gia đình', elder['familyHistory'] ?? 'Không có'),
+            historyRow('Đang điều trị', elder['treatment'] ?? 'Không'),
           ],
         ),
       ),
     );
   }
 
-  // Danh sách hồ sơ chia nhóm theo loại (theo thứ tự trong medicalTypeLabels); nhóm trống thì bỏ qua.
-  // RefreshIndicator: kéo danh sách xuống để tải lại.
-  Widget buildRecordList(List<dynamic> recordList) {
-    return RefreshIndicator(
-      onRefresh: loadRecords,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-        children: [
-          if (healthLine(widget.elder).isNotEmpty) ...[buildGroupTitle('Nhóm máu và bệnh đã khai'), buildDeclaredCard()],
-          for (final type in medicalTypeLabels.keys)
-            if (recordList.any((record) => record['type'] == type)) ...[
-              buildGroupTitle(medicalTypeLabels[type]!),
-              for (final record in recordList.where((record) => record['type'] == type)) buildRecordCard(record),
+  // Một dòng nhãn xám + nội dung
+  Widget historyRow(String label, String value) => Padding(
+    padding: const EdgeInsets.only(top: 8, right: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(color: textMuted)),
+        const SizedBox(height: 2),
+        Text(value, style: const TextStyle(fontSize: 15)),
+      ],
+    ),
+  );
+
+  Widget conditionChip(String name) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(color: const Color(0xFFFCE8E6), borderRadius: BorderRadius.circular(16)),
+    child: Text(name, style: const TextStyle(color: danger)),
+  );
+
+  // Chưa có lần khám nào: lời giải thích + nút thêm
+  Widget emptyExams() {
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            const Icon(Icons.assignment_outlined, size: 48, color: primary),
+            const SizedBox(height: 12),
+            const Text(
+              'Chưa có lần khám nào. Chụp hoặc chép kết quả từ giấy khám sức khỏe để trung tâm '
+              'nắm rõ tình trạng của ông (bà) khi có sự cố.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(onPressed: openExamForm, icon: const Icon(Icons.add), label: const Text('Thêm lần khám')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 2. Thẻ một lần khám. Chạm → F09 sửa.
+  Widget examCard(Map<String, dynamic> record) {
+    final String? healthClass = record['healthClass'];
+    final num? bmi = record['bmi'];
+    final metrics = [
+      if (record['bpSys'] != null && record['bpDia'] != null)
+        metric('Huyết áp ${record['bpSys']}/${record['bpDia']}', alert: isHighBloodPressure(record)),
+      if (record['pulse'] != null) metric('Mạch ${formatNumber(record['pulse'])}'),
+      if (bmi != null) metric('BMI ${formatNumber(bmi)} · ${bmiCategory(bmi)}', alert: bmi < 18.5 || bmi >= 25),
+      if (record['glucose'] != null) metric('Đường máu ${record['glucose']}'),
+    ];
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openExamForm(record),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.event_note_outlined, color: primary, size: 20),
+                  const SizedBox(width: 6),
+                  Text(
+                    formatDate(record['recordDate']),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                  const Spacer(),
+                  if (healthClass != null) classBadge(healthClass),
+                ],
+              ),
+              if (record['place'] != null) ...[
+                const SizedBox(height: 2),
+                Text(record['place'], style: const TextStyle(color: textMuted)),
+              ],
+              if (metrics.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(spacing: 6, runSpacing: 6, children: metrics),
+              ],
+              if (record['conclusion'] != null) ...[
+                const SizedBox(height: 10),
+                Text(record['conclusion'], maxLines: 2, overflow: TextOverflow.ellipsis),
+              ],
+              if (record['file'] != null) ...[
+                const SizedBox(height: 8),
+                const Row(
+                  children: [
+                    Icon(Icons.attach_file, size: 16, color: textMuted),
+                    SizedBox(width: 4),
+                    Text('Có ảnh giấy khám', style: TextStyle(color: textMuted)),
+                  ],
+                ),
+              ],
             ],
-        ],
+          ),
+        ),
       ),
     );
   }
 
-  // Tiêu đề một nhóm, vd "Dị ứng".
-  Widget buildGroupTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 4),
-      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-    );
-  }
+  // Ô chỉ số nhỏ; alert = ngoài ngưỡng bình thường → nền đỏ nhạt
+  Widget metric(String text, {bool alert = false}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: alert ? const Color(0xFFFCE8E6) : const Color(0xFFEEF2F3),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      text,
+      style: TextStyle(color: alert ? danger : null, fontWeight: FontWeight.w500),
+    ),
+  );
 
-  // Thẻ nhóm máu + các bệnh tick ở F05, mỗi bệnh một dòng. Sửa bằng nút Sửa ở trang NCT (F06 → F05).
-  Widget buildDeclaredCard() {
-    final List conditions = widget.elder['conditions'] ?? [];
-    return Card(
-      child: ListTile(
-        title: Text('Nhóm máu: ${widget.elder['bloodType'] ?? 'chưa rõ'}'),
-        subtitle: conditions.isEmpty
-            ? null
-            : Text(conditions.map((condition) => '• ${conditionLabels[condition] ?? condition}').join('\n')),
-      ),
-    );
-  }
-
-  // Thẻ một hồ sơ: nội dung (tối đa 2 dòng), ngày ghi nhận, biểu tượng 📎 nếu có tệp. Chạm → sửa.
-  Widget buildRecordCard(dynamic record) {
-    final hasFile = record['file'] != null;
-    return Card(
-      child: ListTile(
-        title: Text(record['medicalHistory'], maxLines: 2, overflow: TextOverflow.ellipsis),
-        subtitle: Text(formatDate(record['recordDate']), style: const TextStyle(color: textMuted)),
-        trailing: hasFile ? const Icon(Icons.attach_file, semanticLabel: 'Có tệp đính kèm') : null,
-        onTap: () => openForm(record),
+  // Nhãn "Loại III · Trung bình" theo màu phân loại
+  Widget classBadge(String healthClass) {
+    final color = healthClassColor(healthClass);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
+      child: Text(
+        'Loại $healthClass · ${healthClassLabels[healthClass]}',
+        style: TextStyle(color: color, fontWeight: FontWeight.bold),
       ),
     );
   }

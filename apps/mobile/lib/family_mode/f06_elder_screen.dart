@@ -3,7 +3,8 @@
 // API: #12 GET /elders/:id · #30 GET /elders/:id/heart-rate/latest (chỉ khi có Advanced, mỗi 10 giây) · #17 DELETE /elders/:id/device
 //
 // Bố cục từ trên xuống:
-//   1. Đầu trang: chữ cái đầu tên, tên, tuổi, địa chỉ, nhãn gói.
+//   Thanh tiêu đề: tên người cao tuổi.
+//   1. Đầu trang: chữ cái đầu tên, tuổi · giới tính, địa chỉ, nhãn gói; tóm tắt sức khỏe (nhóm máu, bệnh, thuốc đang dùng).
 //   2. Một dòng tình trạng chung: đỏ = có sự cố đang mở (chạm → F19), cam = có thiết bị cần xem, xanh = mọi thứ bình thường.
 //   3. Lưới 4 ô "Theo dõi": Nhịp tim (F14), Vòng tay (F13), Camera (F10), Máy người cao tuổi (gắn / gỡ máy).
 //      Nhịp tim, Vòng tay khi chưa có Advanced → ô mờ + ổ khóa, chạm mở bảng "Cần gói Advanced".
@@ -191,7 +192,7 @@ class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Người cao tuổi'),
+        title: Text(elder['fullName'], overflow: TextOverflow.ellipsis),
         actions: [
           TextButton.icon(
             icon: const Icon(Icons.edit_outlined, size: 18),
@@ -251,7 +252,8 @@ class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
     ),
   );
 
-  // 1. Đầu trang: vòng tròn chữ cái đầu tên + tên, tuổi, địa chỉ + nhãn gói
+  // 1. Đầu trang: vòng tròn chữ cái đầu tên + tuổi · giới tính, địa chỉ, nhãn gói; dưới là tóm tắt sức khỏe.
+  // Tên đã ở thanh tiêu đề nên không lặp lại.
   Widget header(Map<String, dynamic> elder) {
     final String name = elder['fullName'];
     final initial = name.trim().split(' ').last.characters.first.toUpperCase(); // người Việt gọi theo tên cuối
@@ -261,45 +263,94 @@ class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
         gradient: const LinearGradient(colors: [primary, primaryStrong]),
         borderRadius: BorderRadius.circular(20),
       ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 30,
+                backgroundColor: Colors.white,
+                child: Text(
+                  initial,
+                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: primary),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      [
+                        '${elder['age']} tuổi',
+                        if (genderLabels[elder['gender']] != null) genderLabels[elder['gender']]!,
+                      ].join(' · '),
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(Icons.place_outlined, size: 16, color: Colors.white70),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            elder['address'],
+                            style: const TextStyle(color: Colors.white70),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    planChip(elder['plan']),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const Divider(color: Colors.white24, height: 24),
+          healthSummary(elder),
+        ],
+      ),
+    );
+  }
+
+  // Tóm tắt sức khỏe trong thẻ đầu trang: nhóm máu, bệnh đã khai, thuốc đang dùng. Chạm → hồ sơ y tế (F08).
+  Widget healthSummary(Map<String, dynamic> elder) {
+    final names = conditionNames(elder);
+    Widget line(IconData icon, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: Colors.white70),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(text, style: const TextStyle(color: Colors.white), maxLines: 2, overflow: TextOverflow.ellipsis),
+          ),
+        ],
+      ),
+    );
+    return InkWell(
+      onTap: () => openScreen(MedicalRecordsScreen(elderId: widget.elderId)),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 30,
-            backgroundColor: Colors.white,
-            child: Text(
-              initial,
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: primary),
-            ),
-          ),
-          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  name,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-                Text('${elder['age']} tuổi', style: const TextStyle(color: Colors.white, fontSize: 16)),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    const Icon(Icons.place_outlined, size: 16, color: Colors.white70),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        elder['address'],
-                        style: const TextStyle(color: Colors.white70),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                planChip(elder['plan']),
+                line(Icons.bloodtype_outlined, 'Nhóm máu ${elder['bloodType'] ?? 'chưa rõ'}'),
+                line(Icons.healing_outlined, names.isEmpty ? 'Chưa khai tiền sử bệnh' : names.join(', ')),
+                if (elder['treatment'] != null) line(Icons.medication_outlined, elder['treatment']),
+                if (names.isEmpty && elder['treatment'] == null)
+                  const Text(
+                    'Chạm để khai tiền sử bệnh, giúp trung tâm cứu hộ chính xác hơn',
+                    style: TextStyle(color: Colors.white70),
+                  ),
               ],
             ),
           ),
+          const Icon(Icons.chevron_right, color: Colors.white70),
         ],
       ),
     );
@@ -554,8 +605,8 @@ class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
           row(
             Icons.medical_information_outlined,
             'Hồ sơ y tế',
-            'Nhóm máu, bệnh nền, kết quả khám',
-            () => openScreen(MedicalRecordsScreen(elderId: widget.elderId, elder: elder)),
+            'Tiền sử bệnh, các lần khám sức khỏe',
+            () => openScreen(MedicalRecordsScreen(elderId: widget.elderId)),
           ),
           const Divider(height: 1, indent: 56),
           row(
