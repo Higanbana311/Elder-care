@@ -9,6 +9,7 @@ const Subscription = require('../models/Subscription.model');
 const Payment = require('../models/Payment.model');
 const PackageHistory = require('../models/PackageHistory.model');
 const Profile = require('../models/Profile.model');
+const User = require('../models/User.model');
 const { AppError } = require('../utils/errors');
 const { PROVIDERS, TIERS } = require('../utils/enums');
 const { canAccessElder } = require('../utils/access');
@@ -103,19 +104,49 @@ function readPackageInput({ name, tier, durationDays, price, description, active
 
 // ---------- API Admin (FR-62) ----------
 
+// Đơn "đang dùng" = đã kích hoạt và đang trong hạn lúc này (đơn cộng dồn chưa tới ngày bắt đầu thì chưa tính).
+// Dùng chung cho cột "Đang dùng" (#66) và danh sách NCT (#66b) để số đếm và danh sách luôn khớp.
+const inUseFilter = (now) => ({ status: 'ACTIVE', startDate: { $lte: now }, endDate: { $gt: now } });
+
 // #66 GET /admin/packages → Package[] + activeCount (số NCT đang dùng gói, C11)
 async function adminListPackages(user) {
   requireAdmin(user);
-  const now = new Date();
   const [packages, counts] = await Promise.all([
     ServicePackage.find().sort({ active: -1, tier: 1, price: 1 }),
-    Subscription.aggregate([
-      { $match: { status: 'ACTIVE', startDate: { $lte: now }, endDate: { $gt: now } } },
-      { $group: { _id: '$packageId', n: { $sum: 1 } } },
-    ]),
+    Subscription.aggregate([{ $match: inUseFilter(new Date()) }, { $group: { _id: '$packageId', n: { $sum: 1 } } }]),
   ]);
   const countOf = new Map(counts.map((c) => [c._id.toString(), c.n]));
   return packages.map((p) => ({ ...toPackage(p), activeCount: countOf.get(p.id) || 0 }));
+}
+
+// #66b GET /admin/packages/:id/subscribers → NCT đang dùng gói (bấm "N NCT" ở C11), sắp hết hạn trước.
+// Mỗi dòng: NCT (tên, SĐT), người thân đã mua (tên, SĐT), ngày bắt đầu / hết hạn, số tiền đã trả.
+async function adminPackageSubscribers(user, packageId) {
+  requireAdmin(user);
+  if (!mongoose.isValidObjectId(packageId) || !(await ServicePackage.exists({ _id: packageId }))) throw new AppError('NOT_FOUND');
+  const subs = await Subscription.find({ packageId, ...inUseFilter(new Date()) }).sort({ endDate: 1, _id: 1 });
+  const elderIds = subs.map((s) => s.elderId);
+  const buyerIds = [...new Set(subs.map((s) => s.purchasedBy.toString()))];
+  const [elders, buyers, profiles] = await Promise.all([
+    Elder.find({ _id: { $in: elderIds } }),
+    User.find({ _id: { $in: buyerIds } }),
+    Profile.find({ userId: { $in: buyerIds } }),
+  ]);
+  const elderOf = new Map(elders.map((e) => [e.id, e]));
+  const phoneOf = new Map(buyers.map((u) => [u.id, u.phone]));
+  const nameOf = new Map(profiles.map((p) => [p.userId.toString(), p.fullName]));
+  return subs.map((s) => {
+    const elder = elderOf.get(s.elderId.toString());
+    const buyerId = s.purchasedBy.toString();
+    return {
+      subscriptionId: s.id,
+      elder: elder ? { id: elder.id, fullName: elder.fullName, phone: elder.phone ?? null, deleted: !!elder.deletedAt } : null,
+      buyer: { id: buyerId, fullName: nameOf.get(buyerId) ?? null, phone: phoneOf.get(buyerId) ?? null },
+      startDate: s.startDate,
+      endDate: s.endDate,
+      amount: s.amount,
+    };
+  });
 }
 
 // Các trường gói được ghi vào lịch sử (thứ tự = thứ tự hiện trên C11)
@@ -386,4 +417,5 @@ module.exports = {
   adminCreatePackage,
   adminUpdatePackage,
   adminPackageHistory,
+  adminPackageSubscribers,
 };
