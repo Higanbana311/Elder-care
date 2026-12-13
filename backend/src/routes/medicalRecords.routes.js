@@ -10,7 +10,7 @@ router.put(
   '/:id',
   uploadOne('file'),
   // #swagger.tags = ['Medical records']
-  /* #swagger.requestBody = { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['type', 'medicalHistory'], properties: { type: { type: 'string', enum: ['CHRONIC', 'HISTORY', 'ALLERGY', 'MEDICATION', 'CHECKUP', 'OTHER'], example: 'ALLERGY' }, medicalHistory: { type: 'string', example: 'Dị ứng penicillin' }, recordDate: { type: 'string', example: '2026-12-01' }, removeFile: { type: 'string', example: 'false' }, file: { type: 'string', format: 'binary' } } } } } } */
+  /* #swagger.requestBody = { required: true, content: { 'multipart/form-data': { schema: { type: 'object', properties: { recordDate: { type: 'string', example: '2026-11-20' }, place: { type: 'string', example: 'BV Nhân dân 115' }, height: { type: 'string', example: '155' }, weight: { type: 'string', example: '56,5' }, pulse: { type: 'string', example: '82' }, bpSys: { type: 'string', example: '150' }, bpDia: { type: 'string', example: '90' }, glucose: { type: 'string', example: '8,2 mmol/L' }, conclusion: { type: 'string', example: 'Tăng huyết áp, đái tháo đường type 2' }, healthClass: { type: 'string', enum: ['I', 'II', 'III', 'IV', 'V'], example: 'III' }, file: { type: 'string', format: 'binary' } } } } } } */
   controller.update,
 );
 

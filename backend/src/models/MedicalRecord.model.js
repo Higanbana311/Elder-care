@@ -1,14 +1,14 @@
-// Collection medical_records — hồ sơ y tế của NCT, nhiều bản ghi / NCT (LLD §1.5)
+// Collection medical_records — hồ sơ y tế của NCT: mỗi bản ghi là một lần khám sức khỏe theo Giấy khám sức khỏe
+// Mẫu số 03 (thể lực, lâm sàng, cận lâm sàng, kết luận). Nhiều bản ghi / NCT (LLD §1.5)
 const mongoose = require('mongoose');
-const { MEDICAL_TYPES } = require('../utils/enums');
 
 const medicalRecordSchema = new mongoose.Schema(
   {
     elderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Elder', required: true },
-    type: { type: String, enum: MEDICAL_TYPES, required: true },
-    medicalHistory: { type: String, required: true }, // nội dung, đã mã hóa AES (NFR-13) — đọc bằng decrypt()
-    recordDate: { type: Date, required: true }, // ngày ghi nhận
-    // Tệp đính kèm trên Cloudinary (authenticated); null = không có tệp
+    recordDate: { type: Date, required: true }, // ngày khám
+    // Kết quả khám: JSON các trường ở medicalRecords.service (EXAM_NUMBERS, EXAM_TEXTS), đã mã hóa AES (NFR-13)
+    exam: { type: String, required: true },
+    // Ảnh / PDF giấy khám trên Cloudinary (authenticated); null = không có tệp
     file: {
       type: { publicId: String, resourceType: String, format: String, bytes: Number, originalName: String },
       default: null,
@@ -18,6 +18,6 @@ const medicalRecordSchema = new mongoose.Schema(
   { timestamps: true, collection: 'medical_records' },
 );
 
-medicalRecordSchema.index({ elderId: 1, type: 1, recordDate: -1 });
+medicalRecordSchema.index({ elderId: 1, recordDate: -1 });
 
 module.exports = mongoose.model('MedicalRecord', medicalRecordSchema);

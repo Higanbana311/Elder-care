@@ -52,36 +52,53 @@ function toElder(elder, plan, cameras = [], openIncident = null, wearable = null
     address: elder.address,
     phone: elder.phone || null,
     note: elder.note || null,
+    idNumber: elder.idNumber(),
     bloodType: elder.bloodType || null,
-    conditions: elder.conditionList(),
+    ...elder.history(),
     device: d ? { pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt, state: deviceState(d.lastSeenAt) } : null,
     wearable,
     cameras,
   };
 }
 
+// Chữ không bắt buộc: bỏ khoảng trắng 2 đầu, rỗng → null, có chữ → mã hóa AES (NFR-13)
+function encryptText(v) {
+  return typeof v === 'string' && v.trim() ? encrypt(v.trim()) : null;
+}
+
 // Kiểm và làm sạch dữ liệu form F05 (dùng cho cả thêm và sửa). Ô không bắt buộc gửi "" coi như bỏ trống.
-function readElderInput({ fullName, dob, gender, address, phone, note, bloodType, conditions } = {}) {
-  phone = phone ? check.normalizePhone(phone) : null;
+// Các ô theo Giấy khám sức khỏe Mẫu số 03: phần hành chính + tiền sử bệnh.
+function readElderInput(body = {}) {
+  const { fullName, dob, gender, address, note, bloodType, conditions, otherCondition, familyHistory, treatment } = body;
+  const phone = body.phone ? check.normalizePhone(body.phone) : null;
+  const idNumber = typeof body.idNumber === 'string' ? body.idNumber.replace(/\s/g, '') : body.idNumber;
   check.throwIfInvalid({
     fullName: check.fullName(fullName),
     dob: check.elderDob(dob),
     gender: check.oneOf(gender || null, GENDERS),
+    idNumber: idNumber ? check.idNumber(idNumber) : null,
     address: check.address(address),
     phone: phone ? check.phone(phone) : null,
     note: check.text(note),
     bloodType: check.oneOf(bloodType || null, BLOOD_TYPES),
     conditions: check.listOf(conditions, CONDITIONS),
+    otherCondition: check.text(otherCondition),
+    familyHistory: check.text(familyHistory),
+    treatment: check.text(treatment),
   });
   return {
     fullName: fullName.trim(),
     dob,
     gender: gender || null,
+    idNumberEnc: idNumber ? encrypt(idNumber) : null,
     address: address.trim(),
     phone,
     note: note && note.trim() ? note.trim() : null,
     bloodType: bloodType || null,
     conditions: conditions && conditions.length ? encrypt(conditions.join(',')) : null,
+    otherCondition: encryptText(otherCondition),
+    familyHistory: encryptText(familyHistory),
+    treatment: encryptText(treatment),
   };
 }
 

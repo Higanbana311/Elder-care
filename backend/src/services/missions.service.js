@@ -8,12 +8,10 @@ const Incident = require('../models/Incident.model');
 const Elder = require('../models/Elder.model');
 const User = require('../models/User.model');
 const Profile = require('../models/Profile.model');
-const MedicalRecord = require('../models/MedicalRecord.model');
 const Media = require('../models/Media.model');
 const { AppError } = require('../utils/errors');
 const { AVAILABILITY } = require('../utils/enums');
 const { canAccessIncident } = require('../utils/access');
-const { decrypt } = require('../utils/crypto');
 const media = require('../utils/media');
 const check = require('../utils/validators');
 const C = require('../config/constants');
@@ -54,13 +52,12 @@ async function toMissions(missions) {
   }));
 }
 
-// MissionDetail: + NCT (kèm nhóm máu, danh sách bệnh), vị trí, nguồn sự cố, ghi chú y tế quan trọng (dị ứng, bệnh nền) cho R02
+// MissionDetail: + NCT (kèm nhóm máu, tiền sử bệnh, thuốc đang dùng), vị trí, nguồn sự cố cho R02
 async function toDetail(mission) {
-  const [[base], elder, incident, notes] = await Promise.all([
+  const [[base], elder, incident] = await Promise.all([
     toMissions([mission]),
     Elder.findById(mission.elderId),
     Incident.findById(mission.incidentId),
-    MedicalRecord.find({ elderId: mission.elderId, type: { $in: ['ALLERGY', 'CHRONIC'] } }).sort({ recordDate: -1 }),
   ]);
   return {
     ...base,
@@ -71,11 +68,10 @@ async function toDetail(mission) {
       address: elder.address,
       phone: elder.phone || null,
       bloodType: elder.bloodType || null,
-      conditions: elder.conditionList(),
+      ...elder.history(),
     },
     location: incident.location || null,
     incidentSource: incident.source,
-    medicalNotes: notes.map((r) => ({ type: r.type, medicalHistory: decrypt(r.medicalHistory) })),
   };
 }
 

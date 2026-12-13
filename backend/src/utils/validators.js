@@ -60,6 +60,11 @@ function address(v) {
   return ok ? null : 'Địa chỉ bắt buộc, tối đa 300 ký tự';
 }
 
+// Số CCCD (12 số) / hộ chiếu / mã định danh: 6–20 chữ hoặc số (gọi sau khi bỏ khoảng trắng)
+function idNumber(v) {
+  return typeof v === 'string' && /^[A-Za-z0-9]{6,20}$/.test(v) ? null : 'Số CCCD / hộ chiếu không hợp lệ';
+}
+
 // V-TEXT (không bắt buộc): ≤ 1000 ký tự
 function text(v) {
   if (v === undefined || v === null) return null;
@@ -164,6 +169,7 @@ module.exports = {
   elderDob,
   ageFromDob,
   address,
+  idNumber,
   text,
   requiredText,
   pastDate,

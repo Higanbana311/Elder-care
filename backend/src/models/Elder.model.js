@@ -1,6 +1,6 @@
 // Collection elders — hồ sơ NCT + máy NCT đã gắn (LLD §1.4)
 const mongoose = require('mongoose');
-const { GENDERS, ELDER_STATUS, BLOOD_TYPES } = require('../utils/enums');
+const { GENDERS, ELDER_STATUS, BLOOD_TYPES, LEGACY_CONDITIONS } = require('../utils/enums');
 const { decrypt } = require('../utils/crypto');
 
 const elderSchema = new mongoose.Schema(
@@ -12,7 +12,13 @@ const elderSchema = new mongoose.Schema(
     phone: { type: String },
     note: { type: String }, // ghi chú người thân để lại cho trung tâm
     bloodType: { type: String, enum: BLOOD_TYPES }, // trống = chưa rõ
-    conditions: { type: String }, // danh sách bệnh (CONDITIONS) nối bằng dấu phẩy, đã mã hóa AES (NFR-13) — đọc bằng conditionList()
+    // Các trường dưới đây đã mã hóa AES (NFR-13) — đọc bằng idNumber() / history()
+    idNumberEnc: { type: String }, // số CCCD / hộ chiếu / mã định danh
+    // Tiền sử bệnh theo Giấy khám sức khỏe Mẫu số 03
+    conditions: { type: String }, // tiền sử bản thân: mã bệnh (CONDITIONS) nối bằng dấu phẩy
+    otherCondition: { type: String }, // mục 22 "Bệnh khác (ghi rõ)"
+    familyHistory: { type: String }, // tiền sử gia đình; trống = không có
+    treatment: { type: String }, // đang điều trị bệnh gì, thuốc đang dùng, liều lượng; trống = không
 
     familyId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }, // người thân quản lý
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // NV theo dõi được giao (FR-64)
@@ -39,9 +45,21 @@ const elderSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-// Danh sách bệnh đã giải mã, vd ['HYPERTENSION', 'DIABETES']; chưa khai thì []
-elderSchema.methods.conditionList = function () {
-  return this.conditions ? decrypt(this.conditions).split(',') : [];
+const plain = (v) => (v ? decrypt(v) : null);
+
+elderSchema.methods.idNumber = function () {
+  return plain(this.idNumberEnc);
+};
+
+// Tiền sử bệnh đã giải mã: { conditions: ['HYPERTENSION', …], otherCondition, familyHistory, treatment }
+elderSchema.methods.history = function () {
+  const codes = this.conditions ? decrypt(this.conditions).split(',') : [];
+  return {
+    conditions: [...new Set(codes.flatMap((c) => LEGACY_CONDITIONS[c] || [c]))],
+    otherCondition: plain(this.otherCondition),
+    familyHistory: plain(this.familyHistory),
+    treatment: plain(this.treatment),
+  };
 };
 
 elderSchema.index({ familyId: 1, status: 1 });

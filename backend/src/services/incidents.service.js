@@ -76,7 +76,7 @@ async function toIncident(user, incident, elder) {
       address: elder.address,
       phone: elder.phone || null,
       bloodType: elder.bloodType || null,
-      conditions: elder.conditionList(),
+      ...elder.history(),
     },
     location: incident.location || null,
     heartRateSeries: incident.heartRateSeries,

@@ -15,7 +15,7 @@ router.get('/', /* #swagger.tags = ['Elders'] */ controller.list);
 router.post(
   '/',
   // #swagger.tags = ['Elders']
-  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { fullName: 'Nguyễn Thị Hoa', dob: '1948-03-15', gender: 'FEMALE', address: '12 Lê Lợi, Quận 1, TP.HCM', phone: '0912000009', note: 'Hay quên, đi lại chậm', bloodType: 'O', conditions: ['HYPERTENSION', 'DIABETES'] } } } } */
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { fullName: 'Nguyễn Thị Hoa', dob: '1948-03-15', gender: 'FEMALE', address: '12 Lê Lợi, Quận 1, TP.HCM', phone: '0912000009', note: 'Hay quên, đi lại chậm', bloodType: 'O', idNumber: '079148000123', conditions: ['HYPERTENSION', 'DIABETES'], otherCondition: 'Thoái hóa khớp gối', familyHistory: 'Mẹ bị tai biến', treatment: 'Amlodipin 5 mg, 1 viên sáng' } } } } */
   controller.create,
 );
 
@@ -26,7 +26,7 @@ router.get('/:id', /* #swagger.tags = ['Elders'] */ controller.get);
 router.put(
   '/:id',
   // #swagger.tags = ['Elders']
-  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { fullName: 'Nguyễn Thị Hoa', dob: '1948-03-15', gender: 'FEMALE', address: '12 Lê Lợi, Quận 1, TP.HCM', phone: '0912000009', note: 'Hay quên, đi lại chậm', bloodType: 'O', conditions: ['HYPERTENSION', 'DIABETES'] } } } } */
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { fullName: 'Nguyễn Thị Hoa', dob: '1948-03-15', gender: 'FEMALE', address: '12 Lê Lợi, Quận 1, TP.HCM', phone: '0912000009', note: 'Hay quên, đi lại chậm', bloodType: 'O', idNumber: '079148000123', conditions: ['HYPERTENSION', 'DIABETES'], otherCondition: 'Thoái hóa khớp gối', familyHistory: 'Mẹ bị tai biến', treatment: 'Amlodipin 5 mg, 1 viên sáng' } } } } */
   controller.update,
 );
 
@@ -50,7 +50,7 @@ router.post(
   '/:id/medical-records',
   uploadOne('file'),
   // #swagger.tags = ['Medical records']
-  /* #swagger.requestBody = { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['type', 'medicalHistory'], properties: { type: { type: 'string', enum: ['CHRONIC', 'HISTORY', 'ALLERGY', 'MEDICATION', 'CHECKUP', 'OTHER'], example: 'ALLERGY' }, medicalHistory: { type: 'string', example: 'Dị ứng penicillin' }, recordDate: { type: 'string', example: '2026-12-01' }, file: { type: 'string', format: 'binary' } } } } } } */
+  /* #swagger.requestBody = { required: true, content: { 'multipart/form-data': { schema: { type: 'object', properties: { recordDate: { type: 'string', example: '2026-11-20' }, place: { type: 'string', example: 'BV Nhân dân 115' }, height: { type: 'string', example: '155' }, weight: { type: 'string', example: '56,5' }, pulse: { type: 'string', example: '82' }, bpSys: { type: 'string', example: '150' }, bpDia: { type: 'string', example: '90' }, glucose: { type: 'string', example: '8,2 mmol/L' }, conclusion: { type: 'string', example: 'Tăng huyết áp, đái tháo đường type 2' }, healthClass: { type: 'string', enum: ['I', 'II', 'III', 'IV', 'V'], example: 'III' }, file: { type: 'string', format: 'binary' } } } } } } */
   medicalRecords.create,
 );
 
