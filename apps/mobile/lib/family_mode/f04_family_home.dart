@@ -64,7 +64,8 @@ class _FamilyHomeState extends State<FamilyHome> {
 //   Bước 1: Mở tab → gọi GET /elders để lấy danh sách.
 //   Bước 2: Đang tải → vòng xoay. Lỗi → câu lỗi + nút "Thử lại".
 //   Bước 3: Chưa có ai → "Chưa có người cao tuổi nào" + nút "Thêm người cao tuổi" (FSD SCR-F02).
-//   Bước 4: Có người → hiện từng thẻ. Chạm thẻ → mở F06. Nút "+" → mở F05 để thêm.
+//   Bước 4: Có người → dòng tóm tắt, nhóm "Cần chú ý" (đang có sự cố) rồi nhóm còn lại. Chạm thẻ → mở F06.
+//           Nút "Thêm" ở góc → mở F05.
 //   Bước 5: Quay về từ F05 / F06 → tải lại danh sách. Kéo xuống cũng tải lại.
 class ElderListTab extends StatefulWidget {
   const ElderListTab({super.key});
@@ -128,35 +129,77 @@ class _ElderListTabState extends State<ElderListTab> with RefreshOnPush {
       appBar: AppBar(title: const Text('Người cao tuổi')),
       body: buildBody(),
       floatingActionButton: hasElders
-          ? FloatingActionButton(
+          ? FloatingActionButton.extended(
               onPressed: () => openScreen(const ElderFormScreen()),
-              tooltip: 'Thêm người cao tuổi',
-              child: const Icon(Icons.add),
+              icon: const Icon(Icons.person_add_alt_1),
+              label: const Text('Thêm'),
             )
           : null,
     );
   }
 
-  // Phần giữa màn: lỗi, đang tải, danh sách trống, hoặc danh sách thẻ
+  // Phần giữa màn: lỗi, đang tải, danh sách trống, hoặc danh sách
   Widget buildBody() {
     if (error != null) return errorMessage();
     if (elders == null) return const Center(child: CircularProgressIndicator());
     if (elders!.isEmpty) return emptyMessage();
+    // Máy chủ đã xếp người có sự cố lên đầu; tách thành 2 nhóm cho dễ thấy
+    final urgent = elders!.where((elder) => elder['openIncident'] != null).toList();
+    final others = elders!.where((elder) => elder['openIncident'] == null).toList();
     return RefreshIndicator(
       onRefresh: load,
-      child: ListView(padding: const EdgeInsets.all(12), children: [for (final elder in elders!) elderCard(elder)]),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), // chừa chỗ cho nút "Thêm" ở góc dưới
+        children: [
+          summary(urgent.length),
+          if (urgent.isNotEmpty) ...[sectionTitle('Cần chú ý'), for (final elder in urgent) elderCard(elder)],
+          if (others.isNotEmpty) ...[sectionTitle(urgent.isEmpty ? 'Tất cả' : 'Khác'), for (final elder in others) elderCard(elder)],
+        ],
+      ),
     );
   }
+
+  // Dòng tóm tắt đầu danh sách: bao nhiêu người, bao nhiêu người đang có sự cố
+  Widget summary(int urgentCount) {
+    final ok = urgentCount == 0;
+    final color = ok ? const Color(0xFF2E9E5B) : danger;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(16)),
+      child: Row(children: [
+        Icon(ok ? Icons.verified_user_outlined : Icons.warning_amber_rounded, color: color, size: 28),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            ok ? 'Bạn đang theo dõi ${elders!.length} người. Hiện không có sự cố nào.' : '$urgentCount người đang có sự cố. Chạm vào thẻ để xem chi tiết.',
+            style: TextStyle(color: color, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget sectionTitle(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+        child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textMuted)),
+      );
 
   // Câu lỗi + nút "Thử lại"
   Widget errorMessage() {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(error!),
-          TextButton(onPressed: load, child: const Text('Thử lại')),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off, size: 48, color: textMuted),
+            const SizedBox(height: 12),
+            Text(error!, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            FilledButton.tonal(onPressed: load, child: const Text('Thử lại')),
+          ],
+        ),
       ),
     );
   }
@@ -165,39 +208,72 @@ class _ElderListTabState extends State<ElderListTab> with RefreshOnPush {
   Widget emptyMessage() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Chưa có người cao tuổi nào'),
+            CircleAvatar(radius: 44, backgroundColor: primary.withValues(alpha: 0.1), child: const Icon(Icons.elderly, size: 48, color: primary)),
             const SizedBox(height: 16),
-            FilledButton(onPressed: () => openScreen(const ElderFormScreen()), child: const Text('Thêm người cao tuổi')),
+            const Text('Chưa có người cao tuổi nào', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            const Text('Thêm ông bà, cha mẹ để bắt đầu theo dõi và nhận cảnh báo khi có sự cố.',
+                textAlign: TextAlign.center, style: TextStyle(color: textMuted)),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () => openScreen(const ElderFormScreen()),
+              icon: const Icon(Icons.person_add_alt_1),
+              label: const Text('Thêm người cao tuổi'),
+            ),
           ],
         ),
       ),
     );
   }
 
-  // Thẻ 1 người cao tuổi: tên, tuổi, nhãn gói, máy NCT đã gắn chưa, chấm đỏ nếu có sự cố đang mở
+  // Thẻ 1 người cao tuổi: chữ cái đầu tên, tên, tuổi, nhãn gói, một dòng tình trạng có biểu tượng. Chạm → F06.
   Widget elderCard(dynamic elder) {
+    final String name = elder['fullName'];
+    final initial = name.trim().split(' ').last.characters.first.toUpperCase(); // người Việt gọi theo tên cuối
     final hasOpenIncident = elder['openIncident'] != null;
+    final (IconData icon, String text, Color color) = hasOpenIncident
+        ? (Icons.warning_amber_rounded, 'Đang có sự cố', danger)
+        : elder['devicePaired']
+        ? (Icons.check_circle_outline, 'Đã gắn máy · đang được theo dõi', const Color(0xFF2E9E5B))
+        : (Icons.phone_android, 'Chưa gắn máy người cao tuổi', const Color(0xFFB26A00));
     return Card(
-      child: ListTile(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: hasOpenIncident ? const BorderSide(color: danger, width: 1.5) : BorderSide.none,
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
         onTap: () => openScreen(ElderScreen(elderId: elder['id'])),
-        title: Row(
-          children: [
-            Expanded(child: Text('${elder['fullName']} · ${elder['age']} tuổi')),
-            if (hasOpenIncident) const Icon(Icons.circle, color: danger, size: 12),
-          ],
-        ),
-        subtitle: Wrap(
-          spacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            planChip(elder['plan']),
-            Text(elder['devicePaired'] ? 'Máy NCT: đã gắn' : 'Máy NCT: chưa gắn'),
-            if (hasOpenIncident) const Text('Có sự cố đang xử lý', style: TextStyle(color: danger)),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            CircleAvatar(
+              radius: 26,
+              backgroundColor: hasOpenIncident ? danger : primary,
+              child: Text(initial, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text('${elder['age']} tuổi', style: const TextStyle(color: textMuted)),
+                const SizedBox(height: 6),
+                planChip(elder['plan']),
+                const SizedBox(height: 6),
+                Row(children: [
+                  Icon(icon, size: 18, color: color),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w600))),
+                ]),
+              ]),
+            ),
+            const Icon(Icons.chevron_right, color: textMuted),
+          ]),
         ),
       ),
     );

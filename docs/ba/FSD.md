@@ -206,14 +206,18 @@ vòng tay được ghép / gỡ (không cần push riêng).
 - **Ngoại lệ:** `AUTH_PHONE_EXISTS` → lỗi dưới ô SĐT + link "Đăng nhập".
 
 ### SCR-F03 — Tài khoản *(FR-04, FR-05, FR-02)*
-- **Element:** Hồ sơ cá nhân (Họ tên, Ngày sinh — sửa được; SĐT, vai trò — chỉ xem) + nút Lưu (`PUT /me/profile` #7) ·
-  "Đổi mật khẩu" (mở form 3 ô — `PUT /me/password` #8) · "Đăng xuất" (xác nhận → `POST /auth/logout` #5; hiện trường: tự
-  chuyển Bận) · phiên bản app.
+- **Element:** **đầu trang** nền xanh đậm (chữ cái đầu tên, họ tên, SĐT, nhãn vai trò — chỉ xem) · thẻ **Thông tin cá nhân**
+  (Họ tên, Ngày sinh — sửa được, nút **"Lưu thay đổi"** `PUT /me/profile` #7) · thẻ **Bảo mật**: dòng "Đổi mật khẩu" (chạm để
+  mở form 3 ô ngay trong thẻ — `PUT /me/password` #8) · thẻ **"Đăng xuất"** chữ đỏ (xác nhận → `POST /auth/logout` #5; hiện
+  trường: tự chuyển Bận) · dòng phiên bản app.
 - **Bắt buộc đổi mật khẩu:** màn chỉ hiện form đổi mật khẩu, không có nút quay lại.
 
 ### SCR-F04 — Trang chủ — danh sách NCT *(FR-10)*
-- **API:** `GET /elders` (#10). **Element:** thẻ mỗi NCT: tên, tuổi, nhãn gói (§2.3), "Máy NCT: đã gắn / chưa gắn", chấm đỏ
-  "Có sự cố đang xử lý" nếu có sự cố mở; nút nổi **"+"** → F05. Chạm thẻ → F06. Empty: §F02.
+- **API:** `GET /elders` (#10). **Element:** dòng **tóm tắt** đầu danh sách (xanh "Bạn đang theo dõi {n} người. Hiện không có
+  sự cố nào." / đỏ "{n} người đang có sự cố…") · nhóm **"Cần chú ý"** (NCT có sự cố mở, thẻ viền đỏ) rồi nhóm còn lại · thẻ mỗi
+  NCT: vòng tròn chữ cái đầu tên (đỏ khi có sự cố), tên, tuổi, nhãn gói (§2.3), một dòng tình trạng có biểu tượng ("Đang có sự
+  cố" đỏ / "Đã gắn máy · đang được theo dõi" xanh / "Chưa gắn máy người cao tuổi" cam); nút nổi **"Thêm"** → F05. Chạm thẻ → F06.
+  Empty: biểu tượng + "Chưa có người cao tuổi nào" + câu giải thích + nút "Thêm người cao tuổi" (§F02).
 
 ### SCR-F05 — Thêm / sửa NCT *(FR-10)*
 - **Element:** Họ tên*, Ngày sinh*, Giới tính, Địa chỉ*, SĐT NCT, Ghi chú, Nhóm máu (Chưa rõ / A / B / AB / O), Bệnh đang
@@ -313,8 +317,12 @@ vòng tay được ghép / gỡ (không cần push riêng).
   - `INCIDENT_CLOSED` khi bấm → toast "Sự cố đã đóng", tải lại.
 
 ### SCR-F20 — Thông báo *(FR-55)*
-- **API:** `GET /notifications` (#40), `PUT /notifications/:id/read` (#41). **Element:** danh sách mới nhất trước, chưa đọc
-  in đậm; chạm → đánh dấu đã đọc + mở màn theo §2.5. Empty: "Chưa có thông báo".
+- **API:** `GET /notifications` (#40), `PUT /notifications/:id/read` (#41). **Element:** nút **"Đọc hết"** (chỉ hiện khi còn
+  thông báo chưa đọc) · dòng "Bạn có {unreadCount} thông báo chưa đọc" · danh sách mới nhất trước, chia nhóm **Hôm nay / Hôm qua /
+  dd/MM/yyyy**; mỗi thông báo một thẻ: biểu tượng tròn màu theo loại (sự cố, SOS chưa có gói: đỏ · đã điều người, nhiệm vụ: xanh
+  dương · sự cố đã đóng: xanh lá · gói kích hoạt: tím · mất kết nối, pin yếu: cam · hủy nhiệm vụ: xám), nội dung, "HH:mm · {n} phút
+  trước"; chưa đọc: chữ đậm + nền xanh nhạt + chấm. Chạm → đánh dấu đã đọc + mở màn theo §2.5. Empty: biểu tượng chuông +
+  "Chưa có thông báo nào" + câu giải thích.
 
 ## 6. Đặc tả màn hình — Chế độ nhân viên hiện trường
 
