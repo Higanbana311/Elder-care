@@ -89,7 +89,7 @@ async function ingest(elder, { readings } = {}) {
   const lowBattery = last.battery < C.LOW_BATTERY_PERCENT && (!band.lowBatteryNotifiedAt || vnDay(band.lowBatteryNotifiedAt) !== vnDay(new Date()));
   if (lowBattery) set.lowBatteryNotifiedAt = new Date();
   await Wearable.updateOne({ _id: band._id }, { $set: set });
-  if (lowBattery) await notifications.notify([elder.familyId], 'WEARABLE_LOW_BATTERY', elder._id);
+  if (lowBattery) await notifications.notify([elder.familyId], 'WEARABLE_LOW_BATTERY', elder._id, { elderId: elder._id, battery: last.battery });
 
   // 3. Phát hiện: mọi bản ghi đang đeo trong CFG-03 tính tới bản mới nhất của lần gửi này
   if (worn.length) {

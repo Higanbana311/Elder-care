@@ -108,7 +108,7 @@ async function sos(elder, { location, cause = 'SOS' } = {}) {
     if (!plan || plan.tier !== 'ADVANCED') throw new AppError('PLAN_REQUIRED');
   }
   const { incident, noPlan } = await incidentsService.raise(elder._id, cause === 'FALL' ? 'WEARABLE_FALL' : 'SOS', { location: loc });
-  if (noPlan) await notifications.notify([elder.familyId], 'SOS_NO_PLAN', elder._id);
+  if (noPlan) await notifications.notify([elder.familyId], 'SOS_NO_PLAN', elder._id, { elderId: elder._id });
   return { incidentId: incident ? incident.id : null, noPlan: !!noPlan };
 }
 

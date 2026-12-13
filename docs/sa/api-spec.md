@@ -378,6 +378,8 @@ Một hàm gửi (`utils/push.js`, D-50). Mọi tin:
 | `DEVICE_OFFLINE` | elderId | Người thân | "Một thiết bị đã mất kết nối." |
 | `WEARABLE_LOW_BATTERY` | elderId | Người thân | "Vòng tay sắp hết pin." |
 
+Bản ghi lưu cho #40 (`content`, chỉ xem được sau khi đăng nhập) **ghi rõ NCT và thiết bị**, ví dụ "Vòng tay của Trần Thị Bình đã mất kết nối.", "Camera \"Phòng khách\" của … đã mất kết nối.", "Vòng tay của … sắp hết pin (còn 15%)." — câu ở `notifications.service.js` (CONTENTS). Push vẫn dùng câu chung ở bảng trên (hiện trên màn khóa, đi qua máy chủ Google).
+
 Điều hướng khi chạm: FSD §2.5.
 
 ---

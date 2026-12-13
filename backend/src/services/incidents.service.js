@@ -169,7 +169,7 @@ async function uploadWithRetry(doc, buffer, incident) {
 
 // Sự cố đóng → báo người thân + máy NCT (máy NCT về E03)
 async function notifyClosed(incident) {
-  await notifications.notify(await notifications.familyOf(incident.elderId), 'INCIDENT_CLOSED', incident._id);
+  await notifications.notify(await notifications.familyOf(incident.elderId), 'INCIDENT_CLOSED', incident._id, { elderId: incident.elderId });
   await notifications.notifyDevice(incident.elderId, 'INCIDENT_CLOSED', incident._id);
 }
 
@@ -214,7 +214,7 @@ async function raise(elderId, source, { at = new Date(), cameraId, confidence, l
         timeline: [{ at: new Date(), action: 'CREATED', detail: source }],
       });
       socket.emitIncidentNew(incident);
-      await notifications.notify([elder.familyId], 'INCIDENT_NEW', incident._id); // chỉ khi tạo mới (SRS §3.4)
+      await notifications.notify([elder.familyId], 'INCIDENT_NEW', incident._id, { elderId }); // chỉ khi tạo mới (SRS §3.4)
       return { incident, created: true };
     } catch (err) {
       if (err.code !== 11000) throw err;
@@ -345,7 +345,7 @@ async function createManual(user, { elderId, note } = {}) {
       timeline: [{ at: now, actorId: user._id, action: 'CREATED', detail: note.trim() }],
     });
     socket.emitIncidentUpdated(incident);
-    await notifications.notify([elder.familyId], 'INCIDENT_NEW', incident._id);
+    await notifications.notify([elder.familyId], 'INCIDENT_NEW', incident._id, { elderId: elder._id });
     return toIncident(user, incident, elder);
   } catch (err) {
     if (err.code !== 11000) throw err;
@@ -431,7 +431,7 @@ async function familyRespond(user, incidentId, { response } = {}) {
   });
   if (!updated) throw new AppError('INCIDENT_CLOSED');
   socket.emitIncidentUpdated(updated);
-  if (mission) await notifications.notify([mission.responderId], 'MISSION_CANCELLED', mission._id);
+  if (mission) await notifications.notify([mission.responderId], 'MISSION_CANCELLED', mission._id, { elderId: updated.elderId });
   await notifications.notifyDevice(updated.elderId, 'INCIDENT_CLOSED', updated._id);
   return toIncident(user, updated, elder);
 }

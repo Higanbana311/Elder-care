@@ -188,7 +188,7 @@ async function setStatus(cameraId, { status } = {}) {
   if (!changed) return;
   const elder = await Elder.findById(cam.elderId);
   socket.emitElderUpdated(elder); // dòng C04 đổi trạng thái camera
-  if (status === 'OFFLINE') await notifications.notify([elder.familyId], 'DEVICE_OFFLINE', elder._id);
+  if (status === 'OFFLINE') await notifications.notify([elder.familyId], 'DEVICE_OFFLINE', elder._id, { elderId: elder._id, device: `Camera "${cam.name}"` });
 }
 
 // #72 GET /admin/cameras?q=&state= [P] — Admin chỉ xem (FR-63, QT-02: không có luồng hình). q tìm theo tên NCT / tên camera.

@@ -329,7 +329,7 @@ async function applyIpn({ orderId, amount, success, txnId }) {
   });
   if (result === 'PAID') {
     const sub = await Subscription.findById(payment.subscriptionId);
-    await notifications.notify(await notifications.familyOf(sub.elderId), 'SUBSCRIPTION_ACTIVE', sub.elderId);
+    await notifications.notify(await notifications.familyOf(sub.elderId), 'SUBSCRIPTION_ACTIVE', sub.elderId, { elderId: sub.elderId });
     socket.emitElderUpdated(await Elder.findById(sub.elderId)); // NCT có gói → có thể hiện ở C13 / C04
   }
   return result;

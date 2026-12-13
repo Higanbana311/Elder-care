@@ -223,7 +223,7 @@ async function updateStatus(user, missionId, { status, note } = {}, photo) {
   if (status === 'COMPLETED') {
     const doc = await Media.create({ incidentId: incident._id, elderId: incident.elderId, type: 'IMAGE', capturedAt: now, source: 'RESPONDER' });
     uploadEvidencePhoto(doc, photo.buffer, incident); // cố ý không await
-    await notifications.notify(await notifications.familyOf(incident.elderId), 'INCIDENT_CLOSED', incident._id);
+    await notifications.notify(await notifications.familyOf(incident.elderId), 'INCIDENT_CLOSED', incident._id, { elderId: incident.elderId });
     await notifications.notifyDevice(incident.elderId, 'INCIDENT_CLOSED', incident._id);
   }
   return toDetail(updated);
@@ -274,8 +274,8 @@ async function dispatch(user, incidentId, { responderId } = {}) {
     throw err;
   }
   socket.emitIncidentUpdated(incident);
-  await notifications.notify([mission.responderId], 'MISSION_ASSIGNED', mission._id);
-  await notifications.notify(await notifications.familyOf(incident.elderId), 'INCIDENT_DISPATCHED', incident._id);
+  await notifications.notify([mission.responderId], 'MISSION_ASSIGNED', mission._id, { elderId: incident.elderId });
+  await notifications.notify(await notifications.familyOf(incident.elderId), 'INCIDENT_DISPATCHED', incident._id, { elderId: incident.elderId });
   await notifications.notifyDevice(incident.elderId, 'INCIDENT_DISPATCHED', incident._id);
   return (await toMissions([mission]))[0];
 }
@@ -303,7 +303,7 @@ async function cancel(user, missionId, { reason } = {}) {
   });
   if (!updated) throw new AppError('MISSION_INVALID_TRANSITION', { details: { current: (await RescueMission.findById(mission._id)).status } });
   socket.emitIncidentUpdated(incident);
-  await notifications.notify([updated.responderId], 'MISSION_CANCELLED', updated._id);
+  await notifications.notify([updated.responderId], 'MISSION_CANCELLED', updated._id, { elderId: incident.elderId });
   return (await toMissions([updated]))[0];
 }
 

@@ -98,6 +98,9 @@ test('#45 không gói → không tạo sự cố, noPlan, người thân nhận 
   expect(push.send).toHaveBeenCalledWith(['token-nguoi-than', 'token-hong'], expect.objectContaining({ type: 'SOS_NO_PLAN', id: expect.anything() }));
   const list = await api('GET', '/notifications', { token: fam });
   expect(list.body.data.items[0]).toMatchObject({ type: 'SOS_NO_PLAN', refId: elderId, readAt: null });
+  // Trong app ghi rõ NCT nào; push ra màn khóa vẫn là câu chung, không tên (api-spec §5)
+  expect(list.body.data.items[0].content).toContain('Không Gói vừa bấm SOS');
+  expect(push.send.mock.calls.at(-1)[1].body).toBe('Người thân của bạn vừa bấm SOS.');
 });
 
 test('#45 sai vị trí / cause → VALIDATION_ERROR; thiếu khóa thiết bị → DEVICE_KEY_INVALID', async () => {
