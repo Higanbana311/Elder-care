@@ -84,6 +84,13 @@ function medicalFile(f) {
   return ok ? null : 'Tệp phải là JPG, PNG hoặc PDF và không quá 5 MB';
 }
 
+// V-EVIDENCE: NV hiện trường hoàn tất nhiệm vụ phải chụp 1 ảnh JPG / PNG ≤ 5 MB làm bằng chứng (FR-51)
+function evidencePhoto(f) {
+  if (!f) return 'Vui lòng chụp ảnh bằng chứng trước khi hoàn tất';
+  const ok = ['image/jpeg', 'image/png'].includes(f.mimetype) && f.size <= C.MEDICAL_FILE_MAX_BYTES;
+  return ok ? null : 'Ảnh phải là JPG hoặc PNG và không quá 5 MB';
+}
+
 // Tên camera: 2–50 ký tự (FR-13)
 function cameraName(v) {
   return typeof v === 'string' && v.trim().length >= 2 && v.trim().length <= 50 ? null : 'Tên camera từ 2–50 ký tự';
@@ -161,6 +168,7 @@ module.exports = {
   requiredText,
   pastDate,
   medicalFile,
+  evidencePhoto,
   cameraName,
   roomLocation,
   rtspUrl,

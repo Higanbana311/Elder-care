@@ -19,7 +19,7 @@ async function get(req, res) {
 
 async function updateStatus(req, res) {
   const { user } = await authService.checkLogin(req);
-  res.json({ data: await missionsService.updateStatus(user, req.params.id, req.body) });
+  res.json({ data: await missionsService.updateStatus(user, req.params.id, req.body, req.file) });
 }
 
 async function listAvailable(req, res) {
