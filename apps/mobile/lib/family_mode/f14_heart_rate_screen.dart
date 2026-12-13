@@ -1,6 +1,6 @@
 // SCR-F14 — Nhịp tim (FR-42). API #30 GET /elders/:id/heart-rate/latest (mỗi 5 giây khi màn mở; máy NCT gửi mỗi CFG-04 = 10 giây)
 // · #29 GET /elders/:id/heart-rate?range=1h|24h|7d (biểu đồ trung bình theo phút / 10 phút / giờ + dải ngưỡng; tải lại mỗi phút).
-// Phần số lớn theo trạng thái vòng (_Live): Trực tiếp (tim đập theo nhịp, đỏ khi ngoài ngưỡng CFG-02) · Đang đo · Chưa đeo vòng ·
+// Phần số lớn theo trạng thái vòng (HeartLive): Trực tiếp (tim đập theo nhịp, đỏ khi ngoài ngưỡng CFG-02) · Đang đo · Chưa đeo vòng ·
 // Mất kết nối · Chưa ghép vòng. Không bao giờ hiện số cũ như số đang đo. SpO2 chữ nhỏ, không tô đỏ (D-56; bỏ chữ "tham khảo" theo chủ dự án 2026-12-14).
 // Biểu đồ vẽ tay bằng CustomPainter (một đường, không cần chú thích); số liệu đọc được ở dòng "thấp nhất / cao nhất" bên dưới.
 import 'dart:async';
@@ -26,18 +26,18 @@ class HeartRateScreen extends StatefulWidget {
 }
 
 // Trạng thái phần số lớn, xét theo thứ tự
-enum _Live { noBand, offline, notWorn, measuring, live }
+enum HeartLive { noBand, offline, notWorn, measuring, live }
 
 // Số đo "còn mới" khi bản ghi mới nhất cách lần cuối máy NCT gửi ≤ 30 giây. So hai mốc giờ của server nên đồng hồ
 // điện thoại người thân lệch cũng không sai.
-_Live _liveState(Map<String, dynamic> l) {
+HeartLive heartLiveOf(Map<String, dynamic> l) {
   final w = l['wearable'];
-  if (w == null) return _Live.noBand;
-  if (w['state'] != 'ONLINE') return _Live.offline;
-  if (w['worn'] != true) return _Live.notWorn;
-  if (l['bpm'] == null || l['time'] == null || w['lastSeenAt'] == null) return _Live.measuring;
+  if (w == null) return HeartLive.noBand;
+  if (w['state'] != 'ONLINE') return HeartLive.offline;
+  if (w['worn'] != true) return HeartLive.notWorn;
+  if (l['bpm'] == null || l['time'] == null || w['lastSeenAt'] == null) return HeartLive.measuring;
   final gap = DateTime.parse(w['lastSeenAt']).difference(DateTime.parse(l['time']));
-  return gap.inSeconds <= 30 ? _Live.live : _Live.measuring;
+  return gap.inSeconds <= 30 ? HeartLive.live : HeartLive.measuring;
 }
 
 class _HeartRateScreenState extends State<HeartRateScreen> with SecureScreen, SingleTickerProviderStateMixin {
@@ -71,8 +71,8 @@ class _HeartRateScreenState extends State<HeartRateScreen> with SecureScreen, Si
   }
 
   // Tim đập đúng theo nhịp đang đo; tắt khi không có số trực tiếp hoặc máy bật giảm chuyển động
-  void syncBeat(_Live s, int? bpm) {
-    if (s == _Live.live && bpm != null && !MediaQuery.of(context).disableAnimations) {
+  void syncBeat(HeartLive s, int? bpm) {
+    if (s == HeartLive.live && bpm != null && !MediaQuery.of(context).disableAnimations) {
       final d = Duration(milliseconds: 60000 ~/ bpm);
       if (beat.duration != d || !beat.isAnimating) {
         beat.duration = d;
@@ -85,7 +85,7 @@ class _HeartRateScreenState extends State<HeartRateScreen> with SecureScreen, Si
   }
 
   Widget hero(Map<String, dynamic> l, Map<String, dynamic> c) {
-    final s = _liveState(l);
+    final s = heartLiveOf(l);
     final w = l['wearable'];
     final battery = w?['battery'] == null ? null : Text('Pin vòng ${w['battery']} %', style: const TextStyle(color: textMuted));
     final lastMeasured = l['bpm'] == null
@@ -104,25 +104,25 @@ class _HeartRateScreenState extends State<HeartRateScreen> with SecureScreen, Si
         );
 
     switch (s) {
-      case _Live.noBand:
+      case HeartLive.noBand:
         return status(Icons.watch_outlined, 'Chưa ghép vòng tay', [const Text('Ghép vòng ở mục Vòng tay', style: TextStyle(color: textMuted))]);
-      case _Live.offline:
+      case HeartLive.offline:
         return status(Icons.bluetooth_disabled, 'Vòng mất kết nối', [
           if (w['lastSeenAt'] != null) Text('Lần cuối có tín hiệu: ${formatDateTime(w['lastSeenAt'])}', style: const TextStyle(color: textMuted)),
           lastMeasured,
         ]);
-      case _Live.notWorn:
+      case HeartLive.notWorn:
         return status(Icons.back_hand_outlined, 'Chưa đeo vòng', [
           const Text('Đeo vòng sát cổ tay để đo nhịp tim', style: TextStyle(color: textMuted)),
           lastMeasured,
           battery,
         ]);
-      case _Live.measuring:
+      case HeartLive.measuring:
         return status(Icons.favorite_border, 'Đang đo…', [
           const Text('Giữ yên tay, khoảng 10 giây sẽ có số', style: TextStyle(color: textMuted)),
           battery,
         ]);
-      case _Live.live:
+      case HeartLive.live:
         final abnormal = l['abnormal'] == true;
         final ago = DateTime.now().difference(DateTime.parse(w['lastSeenAt'])).inSeconds.clamp(0, 999);
         return Column(children: [
@@ -282,7 +282,7 @@ class _HeartRateScreenState extends State<HeartRateScreen> with SecureScreen, Si
       final data = await callApi('GET', '/elders/${widget.elderId}/heart-rate/latest');
       if (!mounted) return;
       setState(() => latest = data);
-      syncBeat(_liveState(data), data['bpm']);
+      syncBeat(heartLiveOf(data), data['bpm']);
     } on ApiError catch (e) {
       if (mounted) setState(() => error = e);
     }

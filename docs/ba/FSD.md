@@ -222,14 +222,14 @@ vòng tay được ghép / gỡ (không cần push riêng).
 - **Ngoại lệ:** `ELDER_HAS_ACTIVE_SUBSCRIPTION` → dialog.
 
 ### SCR-F06 — Trang NCT *(FR-10, FR-12, FR-33)*
-- **API:** `GET /elders/:id` (#12). **Element:**
+- **API:** `GET /elders/:id` (#12); có Advanced thì thêm `GET /elders/:id/heart-rate/latest` (#30) mỗi 10 giây. **Element:**
 
   | # | Element | Hành vi |
   |---|---------|---------|
-  | 1 | Tên, tuổi, địa chỉ, dòng "Nhóm máu … · bệnh …" (nếu đã khai), nhãn gói | Nút "Sửa" → F05 |
-  | 2 | Thẻ **Sự cố đang mở** (nếu có): nguồn, thời gian, trạng thái, nhiệm vụ cứu hộ | → F19 |
-  | 3 | Thẻ **Máy NCT**: "Đã gắn lúc … · hoạt động … trước" / "Chưa gắn" | Nút **"Gắn máy người cao tuổi"** → F07; "Gỡ máy" (xác nhận → `DELETE /elders/:id/device` #17) |
-  | 4 | Lưới mục: **Hồ sơ y tế** (F08) · **Camera** (F10, số camera + số mất kết nối) · **Vòng tay** (F13, khóa nếu không Advanced) · **Nhịp tim** (F14, khóa nếu không Advanced) · **Gói dịch vụ** (F15) · **Lịch sử sự cố** (F18) | |
+  | 1 | **Đầu trang** nền xanh đậm: vòng tròn chữ cái đầu tên (tên cuối), tên, tuổi, địa chỉ, nhãn gói | Nút "Sửa" (app bar) → F05 |
+  | 2 | **Dòng tình trạng chung** (khung màu, viền trái đậm): đỏ **"Có sự cố đang mở"** (nguồn · giờ, trạng thái, nhiệm vụ cứu hộ) · cam **"Cần kiểm tra"** (chưa gắn / mất kết nối máy NCT, vòng tay mất kết nối / pin < 20 %, camera mất kết nối — liệt kê từng dòng) · xanh **"Mọi thứ đang bình thường"** | Đỏ → F19 |
+  | 3 | **Theo dõi** — lưới 2 × 2 ô (biểu tượng tròn màu, tên, giá trị chính tô màu theo trạng thái, dòng phụ): **Nhịp tim** (số trực tiếp / Đang đo / Chưa đeo vòng / Mất kết nối / Chưa ghép vòng — cùng cách tính F14) · **Vòng tay** (trạng thái + pin) · **Camera** (số camera + số mất kết nối) · **Máy người cao tuổi** (Đang hoạt động / Mất kết nối / Chưa gắn). Nhịp tim, Vòng tay không có Advanced → ô mờ + ổ khóa | Nhịp tim → F14 · Vòng tay → F13 · Camera → F10 · Máy NCT: chưa gắn → F07; đã gắn → bảng dưới (giờ gắn, hoạt động, **"Gắn máy khác"** → F07, **"Gỡ máy"** → xác nhận → `DELETE /elders/:id/device` #17) · ô khóa → bảng "Cần gói Advanced" |
+  | 4 | **Khác** — một thẻ, các dòng có đường kẻ: **Hồ sơ y tế** (F08) · **Gói dịch vụ** (F15, dòng phụ "{gói} · còn {n} ngày") · **Lịch sử sự cố** (F18) | |
 
 ### SCR-F07 — Gắn máy NCT (hiện QR) *(FR-12)*
 - **Vào:** `POST /elders/:id/pair-code` (#15). **Element:** QR lớn, đồng hồ đếm ngược CFG-01, hướng dẫn "Trên điện thoại
