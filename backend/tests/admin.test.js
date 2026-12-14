@@ -344,7 +344,7 @@ describe('FR-63 thiết bị', () => {
     const elder = await Elder.findOne();
     await Camera.create({ elderId: elder._id, name: 'Cam khách', roomLocation: 'Phòng khách', rtspUrl: 'enc', enabled: false });
     const res = (await api('GET', '/admin/cameras?state=DISABLED&q=hoa', { token: admin })).body.data;
-    expect(res.items).toEqual([{ id: expect.any(String), name: 'Cam khách', roomLocation: 'Phòng khách', state: 'DISABLED', lastSeenAt: null, elder: { id: elder.id, fullName: 'Bà Hoa' } }]);
+    expect(res.items).toEqual([{ id: expect.any(String), provider: 'RTSP', serial: null, name: 'Cam khách', roomLocation: 'Phòng khách', state: 'DISABLED', lastSeenAt: null, elder: { id: elder.id, fullName: 'Bà Hoa' } }]);
     expect((await api('GET', '/admin/cameras?state=ONLINE', { token: admin })).body.data.total).toBe(0);
   });
 });

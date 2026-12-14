@@ -38,7 +38,9 @@ function adminToken(user) {
   return jwt.sign({ sub: user.id, role: 'ADMIN', tv: 0, ch: 'CMS' }, process.env.JWT_SECRET);
 }
 
-const cam = (name, extra = {}) => ({ name, roomLocation: 'Phòng khách', rtspUrl: 'rtsp://admin:mk@192.168.1.10:554/s1', ...extra });
+// serial suy từ tên → mỗi tên một serial, sửa cùng tên giữ serial cũ
+const serialOf = (name) => 'SN' + Buffer.from(name).toString('hex').slice(0, 20).toUpperCase();
+const cam = (name, extra = {}) => ({ serial: serialOf(name), name, roomLocation: 'Phòng khách', rtspUrl: 'rtsp://admin:mk@192.168.1.10:554/s1', ...extra });
 
 let familyA;
 let familyB;
@@ -66,9 +68,13 @@ afterAll(async () => {
 // ---------- FR-13 camera ----------
 
 test('FR-13: thêm camera sai từng ô → VALIDATION_ERROR', async () => {
-  const res = await api('POST', `/elders/${elderId}/cameras`, { token: familyA, body: { name: 'A', roomLocation: '', rtspUrl: 'http://x', enabled: 'có' } });
+  const res = await api('POST', `/elders/${elderId}/cameras`, { token: familyA, body: { serial: 'AB', name: 'A', roomLocation: '', rtspUrl: 'http://x', enabled: 'có' } });
   expect(res.status).toBe(400);
-  expect(res.body.error.details.map((d) => d.field).sort()).toEqual(['enabled', 'name', 'roomLocation', 'rtspUrl']);
+  expect(res.body.error.details.map((d) => d.field).sort()).toEqual(['enabled', 'name', 'roomLocation', 'rtspUrl', 'serial']);
+
+  const noSerial = await api('POST', `/elders/${elderId}/cameras`, { token: familyA, body: { ...cam('Không serial'), serial: undefined } });
+  expect(noSerial.status).toBe(400);
+  expect(noSerial.body.error.details.map((d) => d.field)).toEqual(['serial']);
 });
 
 test('FR-13: thêm camera → không trả rtspUrl, RTSP lưu mã hóa, trạng thái OFFLINE; trùng tên bị chặn', async () => {
@@ -79,9 +85,22 @@ test('FR-13: thêm camera → không trả rtspUrl, RTSP lưu mã hóa, trạng 
   const saved = await Camera.findById(res.body.data.id);
   expect(saved.rtspUrl).toMatch(/^v1:/);
 
-  const dup = await api('POST', `/elders/${elderId}/cameras`, { token: familyA, body: cam('Camera khách') });
+  const dup = await api('POST', `/elders/${elderId}/cameras`, { token: familyA, body: cam('Camera khách', { serial: 'KHAC-0001' }) });
   expect(dup.status).toBe(400);
-  expect(dup.body.error.details[0].field).toBe('name');
+  expect(dup.body.error.details.map((d) => d.field)).toEqual(['name']);
+});
+
+test('Serial: bỏ khoảng trắng + viết hoa khi lưu; trùng serial (kể cả NCT khác) bị chặn ở ô serial', async () => {
+  const res = await api('POST', `/elders/${elderId}/cameras`, { token: familyA, body: cam('Cam serial', { serial: ' 9e0a bc12 ' }) });
+  expect(res.status).toBe(201);
+  expect(res.body.data.serial).toBe('9E0ABC12');
+
+  const other = await api('POST', '/elders', { token: familyB, body: { fullName: 'Ngô Văn Năm', dob: '1945-05-05', address: '1 Lý Thường Kiệt' } });
+  const dup = await api('POST', `/elders/${other.body.data.id}/cameras`, { token: familyB, body: cam('Cam nhà B', { serial: '9E0ABC12' }) });
+  expect(dup.status).toBe(400);
+  expect(dup.body.error.details).toEqual([{ field: 'serial', message: 'Số serial đã gắn với camera khác' }]);
+
+  expect((await api('DELETE', `/cameras/${res.body.data.id}`, { token: familyA })).status).toBe(204);
 });
 
 test('FR-13: sửa bỏ trống rtspUrl giữ địa chỉ cũ; tắt giám sát → DISABLED; trang NCT có thẻ camera', async () => {
@@ -89,13 +108,13 @@ test('FR-13: sửa bỏ trống rtspUrl giữ địa chỉ cũ; tắt giám sát
   const id = list.body.data[0].id;
   const before = (await Camera.findById(id)).rtspUrl;
 
-  const res = await api('PUT', `/cameras/${id}`, { token: familyA, body: { name: 'Camera khách', roomLocation: 'Phòng ngủ', rtspUrl: '', enabled: false } });
+  const res = await api('PUT', `/cameras/${id}`, { token: familyA, body: { serial: serialOf('Camera khách'), name: 'Camera khách', roomLocation: 'Phòng ngủ', rtspUrl: '', enabled: false } });
   expect(res.status).toBe(200);
   expect(res.body.data).toMatchObject({ roomLocation: 'Phòng ngủ', enabled: false, state: 'DISABLED' });
   expect((await Camera.findById(id)).rtspUrl).toBe(before);
 
   const elder = await api('GET', `/elders/${elderId}`, { token: familyA });
-  expect(elder.body.data.cameras).toEqual([{ id, name: 'Camera khách', state: 'DISABLED' }]);
+  expect(elder.body.data.cameras).toEqual([{ id, serial: serialOf('Camera khách'), name: 'Camera khách', state: 'DISABLED' }]);
 });
 
 test('FR-13: tối đa 4 camera → CAMERA_LIMIT', async () => {

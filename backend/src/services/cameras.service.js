@@ -1,4 +1,5 @@
 // Nghiệp vụ camera: FR-13 (người thân thêm / sửa / xóa; NV theo dõi được giao chỉ xem), FR-41 xem trực tiếp.
+// Hai loại camera: RTSP (cùng mạng máy chủ) và IMOU (camera Wi-Fi qua cloud Imou, mạng nào cũng được — imou.service).
 // api-spec #22–#26, #80. Địa chỉ RTSP có tài khoản camera nên mã hóa AES khi lưu và không bao giờ trả ra API.
 // Xem trực tiếp: mỗi camera bật giám sát là một đường "cam_<id>" trên MediaMTX (khai khi thêm / sửa / xóa và lúc khởi động);
 // #26 cấp token xem 5 phút; MediaMTX hỏi #80 mỗi lần có người đọc luồng.
@@ -15,6 +16,7 @@ const { encrypt, decrypt } = require('../utils/crypto');
 const Subscription = require('../models/Subscription.model');
 const socket = require('../socket');
 const notifications = require('./notifications.service');
+const imou = require('./imou.service');
 const check = require('../utils/validators');
 
 // ---------- Hàm phụ ----------
@@ -28,11 +30,13 @@ function cameraState(cam) {
   return cam.enabled ? cam.status : 'DISABLED';
 }
 
-// Camera (api-spec §1.5) — không có rtspUrl
+// Camera (api-spec §1.5) — không có rtspUrl. serial = số in trên camera (mã quản lí), camera cũ có thể null.
 function toCamera(cam) {
   return {
     id: cam.id,
     elderId: cam.elderId.toString(),
+    provider: cam.provider || 'RTSP',
+    serial: cam.serial || null,
     name: cam.name,
     roomLocation: cam.roomLocation,
     enabled: cam.enabled,
@@ -41,22 +45,50 @@ function toCamera(cam) {
   };
 }
 
-// Kiểm form F11. keepRtsp = đang sửa: rtspUrl bỏ trống thì giữ địa chỉ cũ.
-// Trùng tên trong cùng NCT → lỗi ở ô name (api-spec #23).
-async function readInput({ name, roomLocation, rtspUrl, enabled } = {}, elderId, { cameraId, keepRtsp } = {}) {
+// Số serial: bỏ khoảng trắng, viết hoa (tem dán có thể in cách quãng)
+function normalizeSerial(v) {
+  return typeof v === 'string' ? v.replace(/\s/g, '').toUpperCase() : v;
+}
+
+// Kiểm form F11. cam = camera đang sửa (null khi thêm). Loại camera chọn lúc thêm, không đổi được.
+// RTSP: rtspUrl bắt buộc khi thêm, sửa bỏ trống = giữ địa chỉ cũ. IMOU: không có rtspUrl; serial không đổi được (đã gắn cloud).
+// Trùng tên trong cùng NCT → lỗi ở ô name; serial đã gắn với camera khác (của bất kỳ NCT nào) → lỗi ở ô serial (api-spec #23).
+// Trả { data, deviceCode } — deviceCode (Safety Code của camera Imou) chỉ dùng để gắn, không lưu.
+async function readInput({ provider, serial, deviceCode, name, roomLocation, rtspUrl, enabled } = {}, elderId, cam = null) {
+  serial = normalizeSerial(serial);
+  const kind = cam ? cam.provider || 'RTSP' : provider || 'RTSP';
   const sameName =
     typeof name === 'string' &&
-    (await Camera.exists({ elderId, name: name.trim(), _id: { $ne: cameraId } }));
+    (await Camera.exists({ elderId, name: name.trim(), _id: { $ne: cam?._id } }));
+  const badSerial = check.cameraSerial(serial);
+  const sameSerial = !badSerial && (await Camera.exists({ serial, _id: { $ne: cam?._id } }));
+  let providerError = check.oneOf(kind, ['RTSP', 'IMOU']);
+  if (!providerError && cam && provider && provider !== kind) providerError = 'Không đổi được loại camera. Hãy xóa và thêm lại.';
+  if (!providerError && !cam && kind === 'IMOU' && !imou.configured()) providerError = 'Máy chủ chưa cấu hình camera Imou';
+  let serialError = badSerial || (sameSerial ? 'Số serial đã gắn với camera khác' : null);
+  if (!serialError && cam && kind === 'IMOU' && serial !== cam.serial) serialError = 'Không đổi được serial của camera Imou. Hãy xóa và thêm lại.';
   check.throwIfInvalid({
+    provider: providerError,
+    serial: serialError,
     name: check.cameraName(name) || (sameName ? 'Tên camera đã có' : null),
     roomLocation: check.roomLocation(roomLocation),
-    rtspUrl: keepRtsp && !rtspUrl ? null : check.rtspUrl(rtspUrl),
+    rtspUrl: kind === 'IMOU' || (cam && !rtspUrl) ? null : check.rtspUrl(rtspUrl),
     enabled: enabled === undefined || typeof enabled === 'boolean' ? null : 'Giá trị không hợp lệ',
   });
-  const data = { name: name.trim(), roomLocation: roomLocation.trim() };
-  if (rtspUrl) data.rtspUrl = encrypt(rtspUrl.trim());
+  const data = { provider: kind, serial, name: name.trim(), roomLocation: roomLocation.trim() };
+  if (kind === 'RTSP' && rtspUrl) data.rtspUrl = encrypt(rtspUrl.trim());
   if (enabled !== undefined) data.enabled = enabled;
-  return data;
+  return { data, deviceCode: typeof deviceCode === 'string' ? deviceCode.trim() : '' };
+}
+
+// Hai người thêm cùng serial cùng lúc: index unique chặn bản thứ hai → báo như trùng serial
+async function saveCamera(cam) {
+  try {
+    await cam.save();
+  } catch (err) {
+    if (err.code === 11000) check.throwIfInvalid({ serial: 'Số serial đã gắn với camera khác' });
+    throw err;
+  }
 }
 
 // Camera + kiểm quyền theo NCT của camera
@@ -82,18 +114,23 @@ async function create(user, elderId, body) {
   requireFamily(user);
   const elder = await canAccessElder(user, elderId);
   if ((await Camera.countDocuments({ elderId: elder._id })) >= C.MAX_CAMERAS) throw new AppError('CAMERA_LIMIT');
-  const data = await readInput(body, elder._id);
-  const cam = await Camera.create({ ...data, elderId: elder._id });
+  const { data, deviceCode } = await readInput(body, elder._id);
+  const cam = new Camera({ ...data, elderId: elder._id });
+  if (cam.provider === 'IMOU') {
+    await imou.bind(cam.serial, deviceCode); // gắn vào tài khoản ElderCare trên cloud Imou
+    if (await imou.isOnline(cam.serial).catch(() => false)) Object.assign(cam, { status: 'ONLINE', lastSeenAt: new Date(), statusChangedAt: new Date() });
+  }
+  await saveCamera(cam);
   await syncPath(cam);
   return toCamera(cam);
 }
 
-// #24 PUT /cameras/:id — như #23, rtspUrl bỏ trống = giữ địa chỉ cũ, enabled bỏ trống = giữ
+// #24 PUT /cameras/:id — như #23 (serial bắt buộc), rtspUrl bỏ trống = giữ địa chỉ cũ, enabled bỏ trống = giữ
 async function update(user, cameraId, body) {
   requireFamily(user);
   const cam = await findCamera(user, cameraId);
-  cam.set(await readInput(body, cam.elderId, { cameraId: cam._id, keepRtsp: true }));
-  await cam.save();
+  cam.set((await readInput(body, cam.elderId, cam)).data);
+  await saveCamera(cam);
   await syncPath(cam);
   return toCamera(cam);
 }
@@ -104,26 +141,41 @@ async function remove(user, cameraId) {
   const cam = await findCamera(user, cameraId);
   await cam.deleteOne();
   await mediamtx.removePath(cam.id);
+  if (cam.provider === 'IMOU') await imou.unbind(cam.serial); // người nhà gắn lại vào Imou Life được
 }
 
 // Thẻ camera trong trang NCT (Elder.cameras ở api-spec §1.5)
 async function briefOfElder(elderId) {
   const cams = await Camera.find({ elderId }).sort({ createdAt: 1 });
-  return cams.map((c) => ({ id: c.id, name: c.name, state: cameraState(c) }));
+  return cams.map((c) => ({ id: c.id, serial: c.serial || null, name: c.name, state: cameraState(c) }));
 }
 
 // QT-12: xóa hồ sơ NCT thì xóa luôn camera (gọi từ elders.service)
 async function removeAllOfElder(elderId) {
   const cams = await Camera.find({ elderId });
   await Camera.deleteMany({ elderId });
-  for (const c of cams) await mediamtx.removePath(c.id);
+  for (const c of cams) {
+    await mediamtx.removePath(c.id);
+    if (c.provider === 'IMOU') await imou.unbind(c.serial);
+  }
 }
 
 // ---------- Xem trực tiếp (FR-41) ----------
 
-// Camera bật giám sát → khai đường trên MediaMTX; tắt → gỡ (không ai xem được camera đã tắt)
-function syncPath(cam) {
-  return cam.enabled ? mediamtx.setPath(cam.id, decrypt(cam.rtspUrl)) : mediamtx.removePath(cam.id);
+// Nguồn hình của camera: RTSP → địa chỉ đã lưu; IMOU → link HLS của cloud Imou (lấy mới mỗi lần, link có hạn dùng)
+async function streamUrl(cam) {
+  return cam.provider === 'IMOU' ? imou.liveUrl(cam.serial) : decrypt(cam.rtspUrl);
+}
+
+// Camera bật giám sát → khai đường trên MediaMTX; tắt → gỡ (không ai xem được camera đã tắt).
+// Không lấy được link cloud Imou thì chỉ ghi log (lúc xem trực tiếp sẽ thử lại).
+async function syncPath(cam) {
+  if (!cam.enabled) return mediamtx.removePath(cam.id);
+  try {
+    await mediamtx.setPath(cam.id, await streamUrl(cam));
+  } catch (err) {
+    console.error(`Không khai được đường xem camera ${cam.id}:`, err.message);
+  }
 }
 
 // Lúc khởi động backend: khai lại mọi camera (MediaMTX không lưu cấu hình qua API khi khởi động lại)
@@ -135,9 +187,19 @@ async function syncLivePaths() {
 // #26 POST /cameras/:id/live → { hlsUrl, token, expiresAt } (LLD §4.7, CFG-11).
 // Người thân của NCT hoặc NV theo dõi được giao (canAccessElder chặn Admin — QT-02). Camera phải bật và ONLINE.
 // Trình phát gửi token ở header "Authorization: Bearer" cho mọi yêu cầu HLS (URL đoạn video không mang theo ?token).
+// Camera Imou: hỏi cloud xem camera có online không (cập nhật trạng thái luôn) rồi khai lại đường với link HLS mới.
 async function startLive(user, cameraId) {
   const cam = await findCamera(user, cameraId);
-  if (!env.MEDIAMTX_HLS || !cam.enabled || cam.status !== 'ONLINE') throw new AppError('LIVE_NOT_AVAILABLE');
+  if (!env.MEDIAMTX_HLS || !cam.enabled) throw new AppError('LIVE_NOT_AVAILABLE');
+  if (cam.provider === 'IMOU') {
+    const online = await imou.isOnline(cam.serial).catch(() => false);
+    await setStatus(cam.id, { status: online ? 'ONLINE' : 'OFFLINE' });
+    if (!online) throw new AppError('LIVE_NOT_AVAILABLE');
+    const url = await imou.liveUrl(cam.serial).catch(() => null);
+    if (!url) throw new AppError('LIVE_NOT_AVAILABLE');
+    await imou.warmUp(url); // bật luồng trên cloud trước, trình phát không bị hết giờ chờ
+    await mediamtx.setPath(cam.id, url);
+  } else if (cam.status !== 'ONLINE') throw new AppError('LIVE_NOT_AVAILABLE');
   const token = jwt.sign({ purpose: 'live', cam: cam.id }, env.JWT_SECRET, { expiresIn: C.LIVE_MINUTES * 60 });
   return {
     hlsUrl: `${env.PUBLIC_URL}/live/cam_${cam.id}/index.m3u8?token=${token}`,
@@ -167,7 +229,23 @@ async function listForAi() {
   const now = new Date();
   const paid = await Subscription.find({ status: 'ACTIVE', startDate: { $lte: now }, endDate: { $gt: now } }).distinct('elderId');
   const cams = await Camera.find({ enabled: true, elderId: { $in: paid } });
-  return cams.map((c) => ({ id: c.id, elderId: c.elderId.toString(), rtspUrl: decrypt(c.rtspUrl) }));
+  // rtspUrl = địa chỉ đọc hình (camera Imou: link HLS của cloud, OpenCV đọc được như RTSP). Không lấy được link → bỏ qua lượt này.
+  const items = await Promise.all(
+    cams.map(async (c) => {
+      const url = await streamUrl(c).catch((err) => console.error(err.message));
+      return url && { id: c.id, elderId: c.elderId.toString(), serial: c.serial || null, rtspUrl: url };
+    }),
+  );
+  return items.filter(Boolean);
+}
+
+// Camera Imou không cần dịch vụ AI để biết online: deviceMonitor gọi mỗi 60 giây, hỏi cloud Imou rồi báo như #79
+async function refreshImouStatus() {
+  if (!imou.configured()) return;
+  for (const cam of await Camera.find({ provider: 'IMOU', enabled: true })) {
+    const online = await imou.isOnline(cam.serial).catch(() => null);
+    if (online !== null) await setStatus(cam.id, { status: online ? 'ONLINE' : 'OFFLINE' });
+  }
 }
 
 // #79 PUT /internal/cameras/:id/status { status } — AI báo đọc được / mất luồng RTSP (FR-33)
@@ -191,7 +269,7 @@ async function setStatus(cameraId, { status } = {}) {
   if (status === 'OFFLINE') await notifications.notify([elder.familyId], 'DEVICE_OFFLINE', elder._id, { elderId: elder._id, device: `Camera "${cam.name}"` });
 }
 
-// #72 GET /admin/cameras?q=&state= [P] — Admin chỉ xem (FR-63, QT-02: không có luồng hình). q tìm theo tên NCT / tên camera.
+// #72 GET /admin/cameras?q=&state= [P] — Admin chỉ xem (FR-63, QT-02: không có luồng hình). q tìm theo tên NCT / tên camera / serial.
 async function adminList(user, query = {}) {
   if (user.role !== 'ADMIN') throw new AppError('FORBIDDEN');
   const { q, state } = query;
@@ -202,13 +280,15 @@ async function adminList(user, query = {}) {
   else if (state) conds.push({ enabled: true, status: state });
   if (q && q.trim()) {
     const re = new RegExp(check.escapeRegex(q.trim()), 'i');
-    conds.push({ $or: [{ name: re }, { elderId: { $in: await Elder.find({ fullName: re }).distinct('_id') } }] });
+    conds.push({ $or: [{ name: re }, { serial: re }, { elderId: { $in: await Elder.find({ fullName: re }).distinct('_id') } }] });
   }
   const filter = conds.length ? { $and: conds } : {};
   const [cams, total] = await Promise.all([Camera.find(filter).sort({ createdAt: -1 }).skip(skip).limit(size), Camera.countDocuments(filter)]);
   const name = new Map((await Elder.find({ _id: { $in: cams.map((c) => c.elderId) } })).map((e) => [e.id, e.fullName]));
   const items = cams.map((c) => ({
     id: c.id,
+    provider: c.provider || 'RTSP',
+    serial: c.serial || null,
     name: c.name,
     roomLocation: c.roomLocation,
     state: cameraState(c),
@@ -218,4 +298,4 @@ async function adminList(user, query = {}) {
   return { items, page, size, total };
 }
 
-module.exports = { list, create, update, remove, briefOfElder, removeAllOfElder, syncLivePaths, startLive, liveAuth, listForAi, setStatus, adminList };
+module.exports = { list, create, update, remove, briefOfElder, removeAllOfElder, syncLivePaths, startLive, liveAuth, listForAi, setStatus, refreshImouStatus, adminList };
