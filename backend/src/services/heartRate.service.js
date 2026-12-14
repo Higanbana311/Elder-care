@@ -86,9 +86,21 @@ async function ingest(elder, { readings } = {}) {
   // 2. Trạng thái vòng theo bản ghi mới nhất; pin yếu → báo người thân 1 lần / ngày
   const last = rows[rows.length - 1];
   const set = { battery: last.battery, worn: last.worn, lastSeenAt: last.time, offlineNotified: false };
+  const unset = {};
+  // Mốc bắt đầu tháo vòng: lần tháo tiếp diễn từ lần gửi trước thì giữ mốc cũ, ngược lại = bản ghi tháo đầu tiên
+  // sau bản ghi đang đeo cuối cùng của lần gửi này. Đang đeo → xóa mốc (hết cảnh báo không đeo).
+  if (last.worn) {
+    Object.assign(unset, { notWornSince: 1, notWornAlertedAt: 1, notWornAlertCount: 1 });
+  } else {
+    const lastWornIdx = rows.map((r) => r.worn).lastIndexOf(true);
+    if (lastWornIdx >= 0 || !band.notWornSince) {
+      set.notWornSince = rows[lastWornIdx + 1].time;
+      Object.assign(unset, { notWornAlertedAt: 1, notWornAlertCount: 1 });
+    }
+  }
   const lowBattery = last.battery < C.LOW_BATTERY_PERCENT && (!band.lowBatteryNotifiedAt || vnDay(band.lowBatteryNotifiedAt) !== vnDay(new Date()));
   if (lowBattery) set.lowBatteryNotifiedAt = new Date();
-  await Wearable.updateOne({ _id: band._id }, { $set: set });
+  await Wearable.updateOne({ _id: band._id }, { $set: set, $unset: unset });
   if (lowBattery) await notifications.notify([elder.familyId], 'WEARABLE_LOW_BATTERY', elder._id, { elderId: elder._id, battery: last.battery });
 
   // 3. Phát hiện: mọi bản ghi đang đeo trong CFG-03 tính tới bản mới nhất của lần gửi này
@@ -111,8 +123,14 @@ async function ingest(elder, { readings } = {}) {
 async function series(user, elderId, { range = '1h' } = {}) {
   check.throwIfInvalid({ range: check.oneOf(range, Object.keys(RANGES)) });
   const elder = await elderWithAdvanced(user, elderId);
+  return seriesOf(elder._id, range);
+}
+
+// Biểu đồ của một NCT trong khoảng range tính lùi từ end (mặc định bây giờ) — không kiểm quyền, nơi gọi tự kiểm.
+// Trang "Thiết bị vòng tay" dùng end = lúc tháo vòng (lúc không đeo không có bản ghi).
+async function seriesOf(elderId, range, end = new Date()) {
   const { ms, unit, binSize } = RANGES[range];
-  const match = { 'meta.elderId': elder._id, time: { $gte: new Date(Date.now() - ms) } };
+  const match = { 'meta.elderId': elderId, time: { $gte: new Date(end.getTime() - ms), $lte: end } };
   const [points, outOfRangeCount] = await Promise.all([
     HeartRateReading.aggregate([
       { $match: match },
@@ -137,4 +155,4 @@ async function latest(user, elderId) {
   return { ...((await latestOf(elder._id)) || { bpm: null }), wearable };
 }
 
-module.exports = { isAbnormal, latestOf, ingest, series, latest };
+module.exports = { isAbnormal, latestOf, ingest, series, seriesOf, latest };

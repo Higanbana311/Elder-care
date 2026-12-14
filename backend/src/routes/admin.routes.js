@@ -18,7 +18,7 @@ router.put(
   controller.assign,
 );
 
-// #65 Chi tiết tài khoản (người thân kèm danh sách NCT)
+// #65 Chi tiết tài khoản (người thân kèm NCT đang quản lý, gói dịch vụ, thiết bị: máy NCT, vòng tay, camera)
 router.get('/users/:id', /* #swagger.tags = ['Admin'] */ controller.getUser);
 
 // #60 Tạo nhân viên → mật khẩu tạm (hiện 1 lần)
@@ -70,7 +70,9 @@ router.get('/packages/:id/history', /* #swagger.tags = ['Admin'] */ controller.p
 // #66b NCT đang dùng gói (bấm "N NCT" ở C11), sắp hết hạn trước
 router.get('/packages/:id/subscribers', /* #swagger.tags = ['Admin'] */ controller.packageSubscribers);
 
-// #69 Kho vòng tay (?status=IN_STOCK|ASSIGNED|BROKEN&q=) · #70 nhập vòng · #71 hỏng / thu hồi / nhập lại kho
+// #69 Kho vòng tay (?status=IN_STOCK|ASSIGNED|PENDING_CHECK|BROKEN|LOST&q=) · #70 nhập vòng
+// #71 báo hỏng / báo mất / thu hồi / sửa xong / tìm thấy (vòng "Chờ kiểm tra" không đổi ở đây — nhân viên cập nhật)
+// · #71c chi tiết + lịch sử trạng thái
 router.get('/wearables', /* #swagger.tags = ['Admin'] */ controller.listWearables);
 router.post(
   '/wearables',
@@ -81,9 +83,21 @@ router.post(
 router.put(
   '/wearables/:id',
   // #swagger.tags = ['Admin']
-  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { action: 'MARK_BROKEN' } } } } */
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { action: 'MARK_LOST', note: 'Người thân báo rơi mất khi đi chợ 12/12' } } } } */
   controller.updateWearable,
 );
+router.get('/wearables/:id', /* #swagger.tags = ['Admin'] */ controller.wearableDetail);
+
+// Vòng tay đang dùng (Thiết bị → Vòng tay → Đang dùng): mọi NCT có vòng, trạng thái đeo, tháo quá 12 giờ, NV phụ trách
+router.get('/not-worn', /* #swagger.tags = ['Admin'] */ controller.listNotWorn);
+// Biểu đồ nhịp tim 24 giờ (Thiết bị → Vòng tay → Đang dùng — chủ dự án cho Admin xem, ngoại lệ NFR-16)
+router.get('/not-worn/:elderId/heart-rate', /* #swagger.tags = ['Admin'] */ controller.notWornHeartRate);
+
+// Báo nhân viên trực (NV theo dõi được phân công cho NCT) về vòng đang "Chờ kiểm tra"; không báo lại khi chưa xử lý xong
+router.post('/wearables/:id/report', /* #swagger.tags = ['Admin'] */ controller.reportWearable);
+// Các lần đã báo nhân viên của một vòng (?wearableId=)
+router.get('/wearable-reports', /* #swagger.tags = ['Admin'] */ controller.listWearableReports);
+
 // #71b Sửa model vòng (mã vòng không đổi được)
 router.patch(
   '/wearables/:id',

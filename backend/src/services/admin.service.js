@@ -15,6 +15,9 @@ const { ROLES, USER_STATUS } = require('../utils/enums');
 const check = require('../utils/validators');
 const billingService = require('./billing.service');
 const incidentsService = require('./incidents.service');
+const wearablesService = require('./wearables.service');
+const camerasService = require('./cameras.service');
+const C = require('../config/constants');
 const socket = require('../socket');
 
 // ---------- Hàm phụ ----------
@@ -41,7 +44,7 @@ function tempPassword() {
   }
 }
 
-// AdminUser (api-spec §1.5). assignedCount: số NCT đang giao (NV theo dõi), availability: Rảnh / Bận (NV hiện trường)
+// AdminUser (api-spec §1.5). assignedCount: số NCT đang giao (NV theo dõi), availability: Rảnh / Bận + onMission (NV hiện trường)
 async function toAdminUser(u, profile) {
   const item = {
     id: u.id,
@@ -54,8 +57,18 @@ async function toAdminUser(u, profile) {
     createdAt: u.createdAt,
   };
   if (u.role === 'MONITOR') item.assignedCount = await Elder.countDocuments({ assignedTo: u._id, status: 'ACTIVE' });
-  if (u.role === 'RESPONDER') item.availability = u.availability || null;
-  if (u.role === 'FAMILY') item.elderCount = await Elder.countDocuments({ familyId: u._id, status: 'ACTIVE' });
+  if (u.role === 'RESPONDER') {
+    // availability BUSY gộp 2 nghĩa: đang làm nhiệm vụ, hoặc chưa bật Rảnh (mới tạo / đã đăng xuất — FR-50).
+    // onMission tách nghĩa đầu để C10 không ghi "Bận" cho người vừa được tạo.
+    item.availability = u.availability || null;
+    item.onMission = !!(await RescueMission.exists({ responderId: u._id, status: { $in: ['ASSIGNED', 'HANDLING'] } }));
+  }
+  if (u.role === 'FAMILY') {
+    // Tên NCT người thân đang quản lý — hiện ngay trên bảng C09
+    const elders = await Elder.find({ familyId: u._id, status: 'ACTIVE' }).sort({ fullName: 1 }).select('fullName');
+    item.elderCount = elders.length;
+    item.elders = elders.map((e) => ({ id: e.id, fullName: e.fullName }));
+  }
   return item;
 }
 
@@ -139,14 +152,58 @@ async function listUsers(user, query = {}) {
   return { items, page, size, total };
 }
 
-// #65 GET /admin/users/:id → AdminUser; người thân kèm elders: [{id, fullName, plan}] (không có dữ liệu sức khỏe — FR-60)
+// Máy NCT (điện thoại đã quét QR): null = chưa gắn
+function phoneOf(elder) {
+  const d = elder.device;
+  if (!d) return null;
+  const online = d.lastSeenAt && d.lastSeenAt.getTime() > Date.now() - C.OFFLINE_AFTER_MINUTES * 60000;
+  return { pairedAt: d.pairedAt || null, lastSeenAt: d.lastSeenAt || null, state: online ? 'ONLINE' : 'OFFLINE' };
+}
+
+// Dịch vụ + thiết bị của một NCT cho C09 — không có dữ liệu sức khỏe (FR-60):
+//   plan (gói đang chạy), subscriptions (5 lần mua gần nhất: gói, loại, số tiền, trạng thái, hạn),
+//   monitor (NV theo dõi phụ trách), devices: phone (máy NCT), wearable (vòng đang gán), cameras.
+async function elderServices(e, names) {
+  const [plan, subs, band, cameras] = await Promise.all([
+    billingService.activePlan(e._id),
+    Subscription.find({ elderId: e._id }).sort({ createdAt: -1 }).limit(5).populate('packageId', 'name'),
+    wearablesService.assignedOf(e._id),
+    camerasService.briefOfElder(e._id),
+  ]);
+  return {
+    id: e.id,
+    fullName: e.fullName,
+    address: e.address,
+    monitor: e.assignedTo ? { id: e.assignedTo.toString(), fullName: names.get(e.assignedTo.toString())?.fullName || null } : null,
+    plan,
+    subscriptions: subs.map((s) => ({
+      id: s.id,
+      packageName: s.packageId ? s.packageId.name : null,
+      tier: s.tier,
+      amount: s.amount,
+      status: s.status,
+      startDate: s.startDate || null,
+      endDate: s.endDate || null,
+      createdAt: s.createdAt,
+    })),
+    devices: {
+      phone: phoneOf(e),
+      wearable: band ? { ...wearablesService.toWearable(band) } : null,
+      cameras,
+    },
+  };
+}
+
+// #65 GET /admin/users/:id → AdminUser; người thân kèm elders: NCT đang quản lý + gói dịch vụ + thiết bị
+// (elderServices ở trên — không có dữ liệu sức khỏe, FR-60)
 async function getUser(user, userId) {
   requireAdmin(user);
   const target = await findUser(userId);
   const out = await adminUserOf(target);
   if (target.role === 'FAMILY') {
     const elders = await Elder.find({ familyId: target._id, status: 'ACTIVE' }).sort({ fullName: 1 });
-    out.elders = await Promise.all(elders.map(async (e) => ({ id: e.id, fullName: e.fullName, plan: await billingService.activePlan(e._id) })));
+    const names = await namesOf(elders.map((e) => e.assignedTo).filter(Boolean));
+    out.elders = await Promise.all(elders.map((e) => elderServices(e, names)));
   }
   return out;
 }

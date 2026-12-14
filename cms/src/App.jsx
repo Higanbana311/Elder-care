@@ -7,6 +7,7 @@ import C09UsersPage from './pages/admin/C09UsersPage.jsx'
 import C10StaffPage from './pages/admin/C10StaffPage.jsx'
 import C11PackagesPage from './pages/admin/C11PackagesPage.jsx'
 import C12DevicesPage from './pages/admin/C12DevicesPage.jsx'
+import WearableAlert from './pages/admin/WearableAlert.jsx'
 import C14StatsPage from './pages/admin/C14StatsPage.jsx'
 import C13AssignPage from './pages/admin/C13AssignPage.jsx'
 import C01LoginPage from './pages/auth/C01LoginPage.jsx'
@@ -72,16 +73,24 @@ const MENU = {
 }
 
 // Số đếm đỏ trên menu (FSD §3.2): NV theo dõi — sự cố đang mở (C06) · Admin — NCT chưa phân công (C13)
+// + NCT không đeo vòng quá 12 giờ (Thiết bị). field = trường số đếm trong kết quả API.
 const COUNTED = {
-  MONITOR: { key: '/alerts', path: '/incidents?status=open&size=1' },
-  ADMIN: { key: '/admin/assign', path: '/admin/elders?assigned=false&size=1' },
+  MONITOR: [{ key: '/alerts', path: '/incidents?status=open&size=1', field: 'total' }],
+  ADMIN: [
+    { key: '/admin/assign', path: '/admin/elders?assigned=false&size=1', field: 'total' },
+    { key: '/admin/devices', path: '/admin/not-worn', field: 'badge' }, // tháo quá 12 giờ + lâu không hoạt động → số đỏ ở "Thiết bị"
+  ],
 }
 
-// Đếm lại khi đổi trang (vừa nhận / giao xong) và mỗi 30 giây (như C06)
+// Đếm lại khi đổi trang (vừa nhận / giao xong) và mỗi 30 giây (như C06) → { [key menu]: số }
 function useMenuCount(role, pathname) {
-  const [count, setCount] = useState(0)
+  const [count, setCount] = useState({})
   const load = useCallback(() => {
-    if (COUNTED[role]) callApi('GET', COUNTED[role].path).then((d) => setCount(d.total)).catch(() => {})
+    for (const c of COUNTED[role] ?? []) {
+      callApi('GET', c.path)
+        .then((d) => setCount((old) => ({ ...old, [c.key]: d[c.field] })))
+        .catch(() => {})
+    }
   }, [role])
   useEffect(load, [load, pathname])
   useEffect(() => {
@@ -106,14 +115,16 @@ function MainLayout() {
     <Layout style={{ minHeight: '100vh' }}>
       {/* NV theo dõi: âm báo + thông báo nổi khi có sự cố ở mọi trang (FR-43) */}
       {me.role === 'MONITOR' && <IncidentAlert />}
+      {/* Admin: thông báo nổi khi NCT không đeo vòng quá 12 giờ */}
+      {me.role === 'ADMIN' && <WearableAlert />}
       <Layout.Sider theme="light" width={220}>
         <div style={{ padding: 16, fontWeight: 'bold', fontSize: 18 }}>ElderCare</div>
         <Menu
           mode="inline"
           selectedKeys={[location.pathname]}
           items={MENU[me.role].map((item) =>
-            item.key === COUNTED[me.role]?.key
-              ? { ...item, label: <span>{item.label} <Badge count={count} size="small" /></span> }
+            count[item.key]
+              ? { ...item, label: <span>{item.label} <Badge count={count[item.key]} size="small" /></span> }
               : item,
           )}
           onClick={(item) => navigate(item.key)}

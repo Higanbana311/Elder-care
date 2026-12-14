@@ -194,7 +194,7 @@ async function remove(user, elderId) {
   await elder.save();
   await camerasService.removeAllOfElder(elder._id);
   await medicalRecordsService.removeAllOfElder(elder._id);
-  await wearablesService.release(elder._id); // vòng về kho
+  await wearablesService.release(elder._id, user); // vòng về kho
 }
 
 // #15 POST /elders/:id/pair-code — tạo mã QR mới, mã cũ mất hiệu lực (LLD §4.1 bước 1)

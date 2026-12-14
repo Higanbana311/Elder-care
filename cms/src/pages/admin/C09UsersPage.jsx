@@ -1,10 +1,12 @@
 // SCR-C09 — Người dùng (FR-60) — Admin
 // API: #59 GET /admin/users?role=FAMILY&q=&status= · #65 GET /admin/users/:id · #62–#64 (UserActions)
-// Bảng người thân; chạm dòng → ngăn kéo phải: hồ sơ, danh sách NCT (tên, gói — không có dữ liệu sức khỏe).
-import { App, Descriptions, Drawer, Input, List, Select, Space, Table, Tag, Typography } from 'antd'
+// Bảng người thân (kèm tên NCT đang quản lý); chạm dòng → ngăn kéo phải: hồ sơ, rồi mỗi NCT một thẻ — NV phụ trách,
+// gói dịch vụ, thiết bị (máy NCT, vòng tay, camera) — FamilyElderCard. Không có dữ liệu sức khỏe.
+import { App, Descriptions, Drawer, Input, Select, Space, Table, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { callApi } from '../../api.js'
-import { TIER_LABELS, formatTime } from '../../labels.js'
+import { formatTime } from '../../labels.js'
+import FamilyElderCard from './FamilyElderCard.jsx'
 import UserActions, { statusTag } from './UserActions.jsx'
 
 export default function C09UsersPage() {
@@ -46,7 +48,20 @@ export default function C09UsersPage() {
     { title: 'Họ tên', dataIndex: 'fullName' },
     { title: 'SĐT', dataIndex: 'phone' },
     { title: 'Ngày đăng ký', dataIndex: 'createdAt', render: (d) => new Date(d).toLocaleDateString('vi-VN') },
-    { title: 'Số NCT', dataIndex: 'elderCount', width: 90 },
+    {
+      title: 'NCT đang quản lý',
+      dataIndex: 'elders',
+      render: (elders) =>
+        elders?.length ? (
+          <Space size={[0, 4]} wrap>
+            {elders.map((e) => (
+              <Tag key={e.id}>{e.fullName}</Tag>
+            ))}
+          </Space>
+        ) : (
+          <Typography.Text type="secondary">Chưa có</Typography.Text>
+        ),
+    },
     { title: 'Trạng thái', dataIndex: 'status', render: statusTag },
   ]
 
@@ -87,7 +102,7 @@ export default function C09UsersPage() {
         locale={{ emptyText: 'Chưa có người dùng' }}
       />
 
-      <Drawer title={detail?.fullName} open={!!detail} width={420} onClose={() => setDetail(null)}>
+      <Drawer title={detail?.fullName} open={!!detail} width={720} onClose={() => setDetail(null)}>
         {detail && (
           <>
             <Descriptions column={1} size="small" style={{ marginBottom: 16 }}>
@@ -99,18 +114,13 @@ export default function C09UsersPage() {
             </Descriptions>
             <UserActions user={detail} onChanged={changed} />
             <Typography.Title level={5} style={{ marginTop: 24 }}>
-              Người cao tuổi
+              Người cao tuổi đang quản lý ({detail.elders.length})
             </Typography.Title>
-            <List
-              size="small"
-              dataSource={detail.elders}
-              locale={{ emptyText: 'Chưa có người cao tuổi' }}
-              renderItem={(e) => (
-                <List.Item>
-                  {e.fullName} {e.plan ? <Tag color="blue">{TIER_LABELS[e.plan.tier]}</Tag> : <Tag>Chưa có gói</Tag>}
-                </List.Item>
-              )}
-            />
+            {detail.elders.length === 0 ? (
+              <Typography.Text type="secondary">Chưa có người cao tuổi</Typography.Text>
+            ) : (
+              detail.elders.map((e) => <FamilyElderCard key={e.id} elder={e} />)
+            )}
           </>
         )}
       </Drawer>

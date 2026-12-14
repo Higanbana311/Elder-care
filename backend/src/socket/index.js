@@ -1,5 +1,6 @@
 // Socket.IO cho CMS (LLD §2.5, api-spec §4). Sự kiện chỉ báo "có thay đổi" — CMS gọi REST lấy chi tiết.
-// Phòng: 'user:<id>' (mỗi tài khoản), 'monitors' (mọi NV theo dõi đang mở CMS — nhận sự cố NCT chưa phân công).
+// Phòng: 'user:<id>' (mỗi tài khoản), 'monitors' (mọi NV theo dõi đang mở CMS — nhận sự cố NCT chưa phân công),
+// 'admins' (mọi Admin — nhận cảnh báo NCT không đeo vòng).
 const { Server } = require('socket.io');
 const authService = require('../services/auth.service');
 
@@ -26,6 +27,7 @@ function init(httpServer) {
     const user = socket.data.user;
     socket.join('user:' + user.id);
     if (user.role === 'MONITOR') socket.join('monitors');
+    if (user.role === 'ADMIN') socket.join('admins');
   });
 }
 
@@ -56,4 +58,20 @@ function emitElderUpdated(elder, oldAssignedTo) {
   cms.to(rooms).emit('elder.updated', { elderId: elder.id });
 }
 
-module.exports = { init, emitIncidentNew, emitIncidentUpdated, emitElderUpdated };
+// NCT không đeo vòng quá NOT_WORN_ALERT_HOURS → mọi Admin đang mở CMS hiện cảnh báo
+function emitNotWorn(elder) {
+  if (cms) cms.to('admins').emit('wearable.notWorn', { elderId: elder.id });
+}
+
+// Admin báo nhân viên trực về vòng "Chờ kiểm tra" → NV theo dõi được phân công (CMS của NV chưa có màn hiển thị):
+// gửi kèm nội dung (mã vòng, tên NCT, lần cuối có tín hiệu)
+function emitWearableReport(report) {
+  if (cms) cms.to('user:' + report.monitorId).emit('wearable.report', { reportId: report.id, wearableId: report.wearableId.toString(), message: report.message });
+}
+
+// Trạng thái vòng đổi (job chờ kiểm tra, Admin, nhân viên, người thân ghép / gỡ) → mọi CMS Admin tải lại bảng / chi tiết
+function emitWearableUpdated(wearableId) {
+  if (cms) cms.to('admins').emit('wearable.updated', { wearableId: wearableId.toString() });
+}
+
+module.exports = { init, emitIncidentNew, emitIncidentUpdated, emitElderUpdated, emitNotWorn, emitWearableReport, emitWearableUpdated };

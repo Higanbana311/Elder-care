@@ -1,14 +1,21 @@
 // SCR-C12 — Thiết bị (FR-63, FR-33) — Admin
-// Tab Vòng tay: #69 GET /admin/wearables?status=&q= · #70 POST (nhập vòng) · #71 PUT { action } (hỏng / thu hồi / nhập lại kho)
-//   · #71b PATCH { model } (sửa model, mã vòng không đổi)
+// Tab Vòng tay: #69 GET /admin/wearables?status=&q= (kèm counts theo trạng thái) · #70 POST (nhập vòng)
+//   · #71 PUT { action, note } (thu hồi / báo hỏng / báo mất / sửa xong / tìm thấy — menu Xử lý chỉ hiện thao tác hợp lệ)
+//   · POST /admin/wearables/:id/report — "Báo nhân viên trực" cho vòng Chờ kiểm tra (người nhận = NV theo dõi được phân công,
+//     chưa phân công → khoá + đường dẫn tới Phân công; đã báo chưa xử lý → khoá). Tự tải lại khi socket báo 'wearable.updated'.
+//   · #71b PATCH { model } (sửa model, mã vòng không đổi) · #71c GET /:id (chi tiết + nhật ký + cách xử lý — WearableDetail)
 // Tab Camera: #72 GET /admin/cameras?q=&state= — chỉ xem, không có hình (QT-02).
-import { App, Button, Form, Input, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
+// Tab Vòng tay có 2 tab con: Kho vòng tay (bảng ở trên) · Đang dùng (WearablesInUse: giám sát đeo vòng, biểu đồ nhịp tim khi
+// mở rộng dòng). ?view=bands mở thẳng tab Đang dùng (từ thông báo nổi WearableAlert).
+import { App, Badge, Button, Dropdown, Form, Input, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import WearablesInUse from './WearablesInUse.jsx'
 import { callApi } from '../../api.js'
 import { formatTime } from '../../labels.js'
+import { useSocketEvent } from '../../socket.js'
+import WearableDetail, { BAND_STATE, WEARABLE_STATUS, actionsOf, useWearableAction } from './WearableDetail.jsx'
 
-const WEARABLE_STATUS = { IN_STOCK: ['Trong kho', 'blue'], ASSIGNED: ['Đang dùng', 'green'], BROKEN: ['Hỏng', 'red'] }
-const BAND_STATE = { ONLINE: ['Đang kết nối', 'green'], OFFLINE: ['Mất kết nối', 'red'], NEVER: ['Chưa kết nối', 'default'] }
 const CAMERA_STATE = { ONLINE: ['Hoạt động', 'green'], OFFLINE: ['Mất kết nối', 'red'], DISABLED: ['Tắt giám sát', 'default'] }
 const tag = (map) => (v) => <Tag color={map[v][1]}>{map[v][0]}</Tag>
 const options = (map) => Object.entries(map).map(([value, [label]]) => ({ value, label }))
@@ -39,11 +46,14 @@ function useList(path, filterKey) {
     dataSource: data?.items ?? [],
     pagination: { current: query.page, pageSize: 20, total: data?.total ?? 0, onChange: (page) => setQuery((q) => ({ ...q, page })), showSizeChanger: false },
   }
-  return { load, set, tableProps }
+  return { load, set, tableProps, query, data }
 }
 
 function WearablesTab() {
-  const { load, set, tableProps } = useList('/admin/wearables', 'status')
+  const { load, set, tableProps, query, data } = useList('/admin/wearables', 'status')
+  const [detailId, setDetailId] = useState(null) // vòng đang xem chi tiết (null = đóng)
+  const action = useWearableAction(load)
+  useSocketEvent('wearable.updated', load) // job chờ kiểm tra / nhân viên cập nhật / Admin khác → bảng tự cập nhật
   const [adding, setAdding] = useState(false)
   const [saving, setSaving] = useState(false)
   const [form] = Form.useForm()
@@ -51,6 +61,35 @@ function WearablesTab() {
   const [savingEdit, setSavingEdit] = useState(false)
   const [editForm] = Form.useForm()
   const { message, modal } = App.useApp()
+
+  // "Báo nhân viên trực" cho vòng Chờ kiểm tra — người nhận là NV theo dõi được phân công cho NCT (w.monitor)
+  function reportStaff(w) {
+    modal.confirm({
+      title: `Báo nhân viên trực — vòng ${w.code}?`,
+      content: `Gửi tới ${w.monitor.fullName}: vòng ${w.code} của ${w.elder?.fullName ?? ''}, lần cuối có tín hiệu ${w.lastSeenAt ? formatTime(w.lastSeenAt) : 'chưa có'}.`,
+      okText: 'Báo nhân viên',
+      cancelText: 'Hủy',
+      onOk: () =>
+        callApi('POST', `/admin/wearables/${w.id}/report`)
+          .then(() => {
+            message.success(`Đã báo ${w.monitor.fullName}`)
+            load()
+          })
+          .catch((e) => message.error(e.details?.[0]?.message || e.message)),
+    })
+  }
+
+  // Menu Xử lý: thao tác hợp lệ với trạng thái hiện tại; vòng Chờ kiểm tra chỉ có "Báo nhân viên trực"
+  function menuItems(w) {
+    if (w.status === 'PENDING_CHECK') {
+      if (!w.monitor) {
+        return [{ key: 'report', disabled: true, label: <span>Chưa phân công nhân viên theo dõi — <Link to="/admin/assign">Phân công</Link></span> }]
+      }
+      if (w.openReport) return [{ key: 'report', disabled: true, label: `Đã báo ${w.openReport.monitor?.fullName ?? ''}, chờ xử lý` }]
+      return [{ key: 'report', label: 'Báo nhân viên trực' }]
+    }
+    return actionsOf(w.status).map(([key, a]) => ({ key, label: a.label, danger: a.danger }))
+  }
 
   // Sửa model (#71b PATCH) — mã vòng chỉ hiện, không sửa được
   function openEdit(w) {
@@ -88,29 +127,37 @@ function WearablesTab() {
     setSaving(false)
   }
 
-  function act(w, action, title) {
-    modal.confirm({
-      title: `${title} vòng ${w.code}?`,
-      content: w.elder ? `Vòng sẽ được gỡ khỏi ${w.elder.fullName}.` : undefined,
-      okText: title,
-      cancelText: 'Hủy',
-      okButtonProps: { danger: action === 'MARK_BROKEN' },
-      onOk: () =>
-        callApi('PUT', `/admin/wearables/${w.id}`, { action })
-          .then(load)
-          .catch((e) => message.error(e.details?.[0]?.message || e.message)),
-    })
-  }
-
   const columns = [
-    { title: 'Mã vòng', dataIndex: 'code' },
+    {
+      title: 'Mã vòng',
+      dataIndex: 'code',
+      render: (code, w) => (
+        <Typography.Link onClick={() => setDetailId(w.id)}>{code}</Typography.Link>
+      ),
+    },
     { title: 'Model', dataIndex: 'model' },
-    { title: 'Trạng thái', dataIndex: 'status', render: tag(WEARABLE_STATUS) },
+    {
+      title: 'Trạng thái',
+      render: (_, w) => (
+        <>
+          {tag(WEARABLE_STATUS)(w.status)}
+          {w.openReport && (
+            <div>
+              <Typography.Text type="secondary">Đã báo NV · {formatTime(w.openReport.createdAt)}</Typography.Text>
+            </div>
+          )}
+        </>
+      ),
+    },
     { title: 'Người cao tuổi', dataIndex: 'elder', render: (e) => e?.fullName ?? '—' },
+    {
+      title: 'Nhân viên phụ trách', // NV theo dõi được phân công cho NCT — người sẽ nhận "Báo nhân viên trực"
+      render: (_, w) => (!w.elder ? '—' : w.monitor ? w.monitor.fullName : <Tag color="orange">Chưa phân công</Tag>),
+    },
     {
       title: 'Kết nối', // FR-33: trạng thái vòng + đang đeo
       render: (_, w) =>
-        w.status !== 'ASSIGNED' ? (
+        !['ASSIGNED', 'PENDING_CHECK'].includes(w.status) ? (
           '—'
         ) : (
           <>
@@ -125,38 +172,54 @@ function WearablesTab() {
       title: '',
       render: (_, w) => (
         <Space>
+          <Button size="small" onClick={() => setDetailId(w.id)}>
+            Chi tiết
+          </Button>
           <Button size="small" onClick={() => openEdit(w)}>
             Sửa
           </Button>
-          {w.status === 'ASSIGNED' && (
-            <Button size="small" onClick={() => act(w, 'RECALL', 'Thu hồi')}>
-              Thu hồi
-            </Button>
-          )}
-          {w.status !== 'BROKEN' ? (
-            <Button size="small" danger onClick={() => act(w, 'MARK_BROKEN', 'Đánh dấu hỏng')}>
-              Đánh dấu hỏng
-            </Button>
-          ) : (
-            <Button size="small" onClick={() => act(w, 'RESTOCK', 'Nhập lại kho')}>
-              Nhập lại kho
-            </Button>
+          {menuItems(w).length > 0 && (
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                items: menuItems(w),
+                onClick: ({ key }) => (key === 'report' ? reportStaff(w) : action.open(w, key)),
+              }}
+            >
+              <Button size="small">Xử lý ▾</Button>
+            </Dropdown>
           )}
         </Space>
       ),
     },
   ]
 
+  const counts = data?.counts
   return (
     <>
+      {/* Số vòng theo trạng thái (cả kho) — bấm để lọc; Hỏng / Mất là việc cần xử lý */}
+      {counts && (
+        <Space wrap style={{ marginBottom: 12 }}>
+          {Object.entries(WEARABLE_STATUS).map(([s, [label, color]]) => (
+            <Tag.CheckableTag key={s} checked={query.filter === s} onChange={(on) => set('filter')(on ? s : null)}>
+              <Badge color={color === 'default' ? '#999' : color} text={`${label}: ${counts[s] ?? 0}`} />
+            </Tag.CheckableTag>
+          ))}
+          {counts.BROKEN + counts.LOST > 0 && (
+            <Typography.Text type="danger">{counts.BROKEN + counts.LOST} vòng hỏng / mất đang chờ xử lý</Typography.Text>
+          )}
+        </Space>
+      )}
       <Space style={{ marginBottom: 16 }}>
         <Input.Search allowClear placeholder="Tìm mã vòng" style={{ width: 220 }} onSearch={(v) => set('q')(v.trim())} />
-        <Select allowClear placeholder="Trạng thái" style={{ width: 160 }} options={options(WEARABLE_STATUS)} onChange={set('filter')} />
+        <Select allowClear placeholder="Trạng thái" style={{ width: 160 }} options={options(WEARABLE_STATUS)} value={query.filter} onChange={set('filter')} />
         <Button type="primary" onClick={() => setAdding(true)}>
           Nhập vòng tay
         </Button>
       </Space>
       <Table columns={columns} {...tableProps} locale={{ emptyText: 'Kho chưa có vòng tay' }} />
+      {action.modal}
+      <WearableDetail wearableId={detailId} onClose={() => setDetailId(null)} onChanged={load} />
 
       <Modal title="Nhập vòng tay" open={adding} okText="Lưu" cancelText="Hủy" okButtonProps={{ loading: saving }} onOk={() => form.submit()} onCancel={() => setAdding(false)}>
         <Form form={form} layout="vertical" onFinish={add}>
@@ -213,13 +276,28 @@ function CamerasTab() {
 }
 
 export default function C12DevicesPage() {
+  const [params] = useSearchParams()
+  const view = params.get('view') // bands = mở thẳng tab con Đang dùng (từ thông báo nổi); còn lại = Kho vòng tay
   return (
     <>
       <Typography.Title level={3}>Thiết bị</Typography.Title>
       <Tabs
         destroyOnHidden
         items={[
-          { key: 'wearables', label: 'Vòng tay', children: <WearablesTab /> },
+          {
+            key: 'wearables',
+            label: 'Vòng tay',
+            children: (
+              <Tabs
+                key={view || 'stock'} // đổi ?view= khi đang ở trang → mở lại đúng tab con
+                defaultActiveKey={view === 'bands' ? 'bands' : 'stock'}
+                items={[
+                  { key: 'stock', label: 'Kho vòng tay', children: <WearablesTab /> },
+                  { key: 'bands', label: 'Đang dùng', children: <WearablesInUse /> },
+                ]}
+              />
+            ),
+          },
           { key: 'cameras', label: 'Camera', children: <CamerasTab /> },
         ]}
       />

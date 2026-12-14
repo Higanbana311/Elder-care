@@ -5,6 +5,9 @@ const C = require('../config/constants');
 const Wearable = require('../models/Wearable.model');
 const Elder = require('../models/Elder.model');
 const notifications = require('../services/notifications.service');
+const notWornService = require('../services/notWorn.service');
+const wearablesService = require('../services/wearables.service');
+const socket = require('../socket');
 
 async function checkOnce() {
   const cutoff = new Date(Date.now() - C.OFFLINE_AFTER_MINUTES * 60000);
@@ -20,6 +23,15 @@ async function checkOnce() {
   for (const e of elders) {
     const r = await Elder.updateOne({ _id: e._id, 'device.offlineNotified': { $ne: true } }, { 'device.offlineNotified': true });
     if (r.modifiedCount) await notifications.notify([e.familyId], 'DEVICE_OFFLINE', e._id, { elderId: e._id, device: 'Điện thoại' });
+  }
+
+  // Vòng đang dùng không có tín hiệu quá PENDING_CHECK_AFTER_HOURS → "Chờ kiểm tra" (vẫn gắn NCT)
+  await wearablesService.autoPendingCheck();
+
+  // NCT tháo vòng quá NOT_WORN_ALERT_HOURS → tự cảnh báo Admin trên CMS, chưa đeo thì nhắc lại mỗi chừng ấy giờ
+  for (const b of await notWornService.dueAlerts()) {
+    const elder = await Elder.findById(b.elderId);
+    if (elder && elder.status === 'ACTIVE') socket.emitNotWorn(elder);
   }
 }
 

@@ -154,7 +154,7 @@ Chỉ mục: `{elderId:1}`. Giới hạn CFG-14 kiểm trong service (`countDocu
 |--------|------|:---:|---------|
 | code | string | Y | **unique**, `EC-0001`…; in QR trên hộp; = tên quảng bá BLE |
 | model | string | Y | vd `nRF52840-MAX30102-MPU6050 v2` (CR-05) |
-| status | enum | Y | `IN_STOCK` · `ASSIGNED` · `BROKEN` |
+| status | enum | Y | `IN_STOCK` · `ASSIGNED` · `PENDING_CHECK` (chờ kiểm tra, vẫn gắn NCT) · `BROKEN` · `LOST` (2026-12-14: bỏ `RETIRED`) |
 | elderId | ObjectId | N | Có khi `ASSIGNED` — "Wears" |
 | battery | int | N | 0–100 |
 | worn | bool | N | |
@@ -557,7 +557,7 @@ Lỗi không lường trước → `INTERNAL_ERROR` 500, log stack (không PII).
 | `users` | `ACTIVE` ⇄ `LOCKED` | khóa / mở | Admin (FR-60, FR-61) |
 | `users.availability` | `AVAILABLE` ⇄ `BUSY` | công tắc; giao → `BUSY`; xong / hủy → `AVAILABLE`; đăng xuất → `BUSY` | NV hiện trường, `missions` |
 | `elders` | `ACTIVE` → `DELETED` | xóa (QT-12) | Người thân |
-| `wearables` | `IN_STOCK` → `ASSIGNED` → `IN_STOCK`; mọi trạng thái → `BROKEN` | ghép / gỡ / thu hồi / đánh dấu hỏng | Người thân, Admin |
+| `wearables` | `IN_STOCK` → `ASSIGNED` → `IN_STOCK`; `ASSIGNED` quá 24 giờ không tín hiệu → `PENDING_CHECK` (job) → `ASSIGNED` / `BROKEN` / `LOST` (nhân viên); `IN_STOCK` / `ASSIGNED` → `BROKEN` / `LOST` → `IN_STOCK` | ghép / gỡ / thu hồi / báo hỏng / mất / tự chuyển chờ kiểm tra / nhân viên cập nhật | Người thân, Admin, hệ thống, NV theo dõi / NV hiện trường |
 | `subscriptions` | `PENDING` → `ACTIVE` \| `FAILED` | IPN | Cổng |
 | `payments` | `PENDING` → `PAID` \| `FAILED` | IPN / lỗi tạo giao dịch | Cổng, `billing` |
 | `incidents` | `NEW` → `IN_PROGRESS` → `CLOSED`; `NEW` → `CLOSED` (`NO_ACTION`, `FAMILY_HANDLED`) | QT-09, QT-17 | NV theo dõi, `missions` (`RESCUED`), người thân (`FAMILY_HANDLED`) |
