@@ -594,7 +594,7 @@ async function staffUpdate(user, wearableId, { status, reason, note } = {}) {
   if (report && user.role === 'MONITOR') await notifyCancelled(report, before.elderId);
   const elder = await Elder.findById(before.elderId);
   if (elder?.familyId) {
-    await notifications.notify([elder.familyId], 'WEARABLE_CHECK_DONE', before._id, { elderId: elder._id, result: status });
+    await notifications.notify([elder.familyId], 'WEARABLE_CHECK_DONE', elder._id, { elderId: elder._id, result: status }); // refId = NCT → F06
   }
   emitUpdated(before._id, before.elderId);
   return toWearable(await Wearable.findById(before._id));

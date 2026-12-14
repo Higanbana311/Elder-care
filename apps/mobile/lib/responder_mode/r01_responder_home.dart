@@ -1,5 +1,6 @@
 // Chế độ nhân viên hiện trường: thanh dưới 3 tab (FSD §3.2) — Nhiệm vụ (R01) · Lịch sử (R03) · Tài khoản (F03)
 // SCR-R01 (FR-50, FR-51). API #6 GET /me · #47 PUT /responder/availability · #48 GET /responder/missions?status=active
+// · GET /wearable-checks (vòng tay được điều đi kiểm tra — không khẩn, không đổi Rảnh / Bận; thẻ mở R04)
 // Push MISSION_ASSIGNED / MISSION_CANCELLED lúc đang mở → tải lại ngay; vẫn tự hỏi lại mỗi 10 giây phòng push chậm.
 import 'dart:async';
 
@@ -12,6 +13,7 @@ import '../shared/push.dart';
 import '../shared/theme.dart';
 import 'r02_mission_screen.dart';
 import 'r03_history_screen.dart';
+import 'r04_wearable_check_screen.dart';
 
 // Nhãn trạng thái nhiệm vụ (dùng chung R01–R03)
 const missionStatusLabels = {'ASSIGNED': 'Đã giao', 'HANDLING': 'Đang xử lý', 'COMPLETED': 'Hoàn tất', 'CANCELLED': 'Đã hủy'};
@@ -55,6 +57,7 @@ class MissionsTab extends StatefulWidget {
 class _MissionsTabState extends State<MissionsTab> {
   String? availability; // AVAILABLE | BUSY
   Map<String, dynamic>? mission; // nhiệm vụ đang chạy (null = không có)
+  List checks = []; // vòng tay được điều đi kiểm tra
   bool loaded = false;
   bool switching = false;
   String? error;
@@ -78,12 +81,17 @@ class _MissionsTabState extends State<MissionsTab> {
 
   Future<void> load() async {
     try {
-      final results = await Future.wait([callApi('GET', '/me'), callApi('GET', '/responder/missions?status=active')]);
+      final results = await Future.wait([
+        callApi('GET', '/me'),
+        callApi('GET', '/responder/missions?status=active'),
+        callApi('GET', '/wearable-checks'),
+      ]);
       if (!mounted) return;
       final List active = results[1];
       setState(() {
         availability = results[0]['availability'];
         mission = active.isEmpty ? null : active.first;
+        checks = results[2];
         loaded = true;
         error = null;
       });
@@ -102,6 +110,11 @@ class _MissionsTabState extends State<MissionsTab> {
       if (mounted) showToast(context, e.message);
     }
     if (mounted) setState(() => switching = false);
+  }
+
+  Future<void> openCheck(Map check) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => WearableCheckScreen(reportId: check['report']['id'])));
+    load();
   }
 
   Future<void> openMission() async {
@@ -146,12 +159,12 @@ class _MissionsTabState extends State<MissionsTab> {
                   const SizedBox(height: 16),
 
                   // 2. Thẻ nhiệm vụ đang chạy / 3. trạng thái trống
-                  if (mission == null)
+                  if (mission == null && checks.isEmpty)
                     const Padding(
                       padding: EdgeInsets.only(top: 48),
                       child: Text('Chưa có nhiệm vụ. Bật Rảnh để nhận nhiệm vụ.', textAlign: TextAlign.center),
                     )
-                  else
+                  else if (mission != null)
                     Card(
                       color: const Color(0xFFFDECEA),
                       child: ListTile(
@@ -167,6 +180,27 @@ class _MissionsTabState extends State<MissionsTab> {
                         onTap: openMission,
                       ),
                     ),
+
+                  // 4. Vòng tay cần kiểm tra (không khẩn — cứu hộ ở trên luôn ưu tiên)
+                  if (checks.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text('Kiểm tra vòng tay (${checks.length})', style: Theme.of(context).textTheme.titleMedium),
+                    for (final c in checks)
+                      Card(
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.all(16),
+                          leading: const Icon(Icons.watch_outlined, size: 32),
+                          title: Text(c['elder']?['fullName'] ?? '—', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: Text(
+                            '${c['elder']?['address'] ?? ''}\n'
+                            'Vòng ${c['code']} · điều lúc ${formatDateTime(c['report']?['dispatchedAt'])}',
+                          ),
+                          isThreeLine: true,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => openCheck(c),
+                        ),
+                      ),
+                  ],
                 ],
               ),
             ),
