@@ -182,6 +182,53 @@ describe('FR-62 gói dịch vụ', () => {
     expect((await api('GET', `/admin/packages/${missing}/history`, { token: admin })).body.error.code).toBe('NOT_FOUND');
     expect((await api('GET', `/admin/packages/${pkgId}/history`, { token: fam })).body.error.code).toBe('FORBIDDEN');
   });
+
+  test('#66b NCT đang dùng gói: chỉ đơn đang trong hạn, khớp activeCount, sắp hết hạn trước; sai id → NOT_FOUND; chỉ Admin', async () => {
+    const hoa = await Elder.findOne({ fullName: 'Bà Hoa' });
+    const lan = await Elder.create({ fullName: 'Ông Lan', dob: new Date('1940-05-05'), address: '2 Lê Lợi', phone: '0912600009', familyId: famUser._id });
+    const now = Date.now();
+    const day = 86400e3;
+    const mk = (elder, status, startOffsetDays, endOffsetDays, packageId = pkgId) =>
+      Subscription.create({
+        elderId: elder._id, packageId, purchasedBy: famUser._id, tier: 'BASIC', durationDays: 30, amount: 109000, status,
+        startDate: new Date(now + startOffsetDays * day), endDate: new Date(now + endOffsetDays * day), consent: { termsAt: new Date(), cameraAt: new Date() },
+      });
+    const subs = await Promise.all([
+      mk(hoa, 'ACTIVE', -5, 25), // đang dùng, hết hạn sau 25 ngày
+      mk(lan, 'ACTIVE', -20, 10), // đang dùng, hết hạn sau 10 ngày → đứng đầu
+      mk(hoa, 'ACTIVE', 25, 55), // cộng dồn, chưa tới ngày bắt đầu → không tính
+      mk(lan, 'ACTIVE', -60, -30), // đã hết hạn → không tính
+      mk(lan, 'PENDING', -1, 29), // chưa thanh toán → không tính
+      mk(lan, 'ACTIVE', -1, 29, new mongoose.Types.ObjectId()), // gói khác → không tính
+    ]);
+
+    const res = await api('GET', `/admin/packages/${pkgId}/subscribers`, { token: admin });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([
+      {
+        subscriptionId: subs[1].id,
+        elder: { id: lan.id, fullName: 'Ông Lan', phone: '0912600009', deleted: false },
+        buyer: { id: famUser.id, fullName: 'Người Thân', phone: '0912600002' },
+        startDate: subs[1].startDate.toISOString(),
+        endDate: subs[1].endDate.toISOString(),
+        amount: 109000,
+      },
+      expect.objectContaining({ subscriptionId: subs[0].id, elder: expect.objectContaining({ fullName: 'Bà Hoa', phone: null }) }),
+    ]);
+    // Số "N NCT" ở bảng gói khớp với danh sách
+    const pkg = (await api('GET', '/admin/packages', { token: admin })).body.data.find((p) => p.id === pkgId);
+    expect(pkg.activeCount).toBe(2);
+
+    // Sai id / không tồn tại → NOT_FOUND; không phải Admin → FORBIDDEN
+    expect((await api('GET', '/admin/packages/abc/subscribers', { token: admin })).body.error.code).toBe('NOT_FOUND');
+    const missing = new mongoose.Types.ObjectId().toString();
+    expect((await api('GET', `/admin/packages/${missing}/subscribers`, { token: admin })).body.error.code).toBe('NOT_FOUND');
+    expect((await api('GET', `/admin/packages/${pkgId}/subscribers`, { token: fam })).body.error.code).toBe('FORBIDDEN');
+
+    // Dọn dữ liệu để các test sau (thống kê, thiết bị) không bị ảnh hưởng
+    await Subscription.deleteMany({ _id: { $in: subs.map((s) => s._id) } });
+    await Elder.deleteOne({ _id: lan._id });
+  });
 });
 
 describe('FR-63 thiết bị', () => {

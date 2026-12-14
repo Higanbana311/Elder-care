@@ -67,6 +67,8 @@ router.put(
 );
 // #68b Lịch sử tạo / sửa một gói (ai sửa, lúc nào, trường nào cũ → mới), mới nhất trước
 router.get('/packages/:id/history', /* #swagger.tags = ['Admin'] */ controller.packageHistory);
+// #66b NCT đang dùng gói (bấm "N NCT" ở C11), sắp hết hạn trước
+router.get('/packages/:id/subscribers', /* #swagger.tags = ['Admin'] */ controller.packageSubscribers);
 
 // #69 Kho vòng tay (?status=IN_STOCK|ASSIGNED|BROKEN&q=) · #70 nhập vòng · #71 hỏng / thu hồi / nhập lại kho
 router.get('/wearables', /* #swagger.tags = ['Admin'] */ controller.listWearables);
