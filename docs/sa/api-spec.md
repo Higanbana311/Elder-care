@@ -280,7 +280,7 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 - **#45 `POST /device/sos`** `{ location: {lat, lng, accuracyM, at}|null, cause?: "SOS"|"FALL" }` → `201 { incidentId|null, noPlan: bool }`.
   `noPlan = true` → E04 đọc "Đã báo người thân". `cause` mặc định `SOS` (nút trên E03 hoặc trên vòng). `FALL` (vòng tay phát hiện
   ngã — FR-34) → nguồn `WEARABLE_FALL`; cần Advanced còn hiệu lực, không có → `PLAN_REQUIRED` (máy NCT bỏ, không mở E04).
-- **#46 `POST /device/heart-rate`** Ⓐ `{ readings: [{bpm (20–250), spo2 (70–100)|null, worn: bool, battery (0–100), time}] }` (≤ 360, `time` trong
+- **#46 `POST /device/heart-rate`** Ⓐ `{ readings: [{bpm (20–250 \| `null` = vòng chưa đo được; chỉ lưu bản ghi đang đeo có bpm), spo2 (70–100)|null, worn: bool, battery (0–100), time}] }` (≤ 360, `time` trong
   1 giờ qua) → `{ accepted: n }`. Lỗi: `WEARABLE_NOT_AVAILABLE` (không có vòng đã ghép). Máy NCT gặp `PLAN_REQUIRED` → bỏ đệm, ngừng gửi tới lần `GET /device/me` kế.
 
 ### 3.9 Nhân viên hiện trường
@@ -385,6 +385,8 @@ Một hàm gửi (`utils/push.js`, D-50). Mọi tin:
 | `SUBSCRIPTION_ACTIVE` | elderId | Người thân | "Gói dịch vụ đã được kích hoạt." |
 | `DEVICE_OFFLINE` | elderId | Người thân | "Một thiết bị đã mất kết nối." |
 | `WEARABLE_LOW_BATTERY` | elderId | Người thân | "Vòng tay sắp hết pin." |
+
+Bản ghi lưu cho #40 (`content`, chỉ xem được sau khi đăng nhập) **ghi rõ NCT và thiết bị**, ví dụ "Vòng tay của Trần Thị Bình đã mất kết nối.", "Camera \"Phòng khách\" của … đã mất kết nối.", "Vòng tay của … sắp hết pin (còn 15%)." — câu ở `notifications.service.js` (CONTENTS). Push vẫn dùng câu chung ở bảng trên (hiện trên màn khóa, đi qua máy chủ Google).
 
 Điều hướng khi chạm: FSD §2.5.
 

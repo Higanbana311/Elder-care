@@ -3,7 +3,9 @@
 // Nhiệm vụ bị hủy (NV theo dõi hủy / người thân tự xử lý) → hộp "Nhiệm vụ đã bị hủy: {lý do}" → về R01.
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../shared/api_client.dart';
@@ -12,7 +14,12 @@ import '../shared/push.dart';
 import '../shared/theme.dart';
 import 'r01_responder_home.dart';
 
-const medicalLabels = {'ALLERGY': 'Dị ứng', 'CHRONIC': 'Bệnh nền'};
+// Kết quả hộp "Hoàn tất nhiệm vụ?": ghi chú tùy chọn + ảnh bằng chứng bắt buộc (FR-51)
+class _CompleteResult {
+  _CompleteResult(this.note, this.photoBytes);
+  final String note;
+  final List<int> photoBytes;
+}
 
 class MissionScreen extends StatefulWidget {
   const MissionScreen({super.key, required this.missionId});
@@ -89,22 +96,31 @@ class _MissionScreenState extends State<MissionScreen> {
   }
 
   // LUỒNG CẬP NHẬT (R02):
-  // Bước 1: ASSIGNED → "Bắt đầu xử lý" (HANDLING); HANDLING → "Hoàn tất" hỏi ghi chú + xác nhận (COMPLETED)
-  // Bước 2: PUT /missions/:id/status → hiện trạng thái mới; Hoàn tất → về R01 (backend đã đóng sự cố, chuyển mình về Rảnh)
+  // Bước 1: ASSIGNED → "Bắt đầu xử lý" (HANDLING); HANDLING → "Hoàn tất" hỏi ghi chú + ảnh bằng chứng (COMPLETED)
+  // Bước 2: PUT /missions/:id/status (multipart kèm ảnh khi Hoàn tất, FR-51) → hiện trạng thái mới;
+  //         Hoàn tất → về R01 (backend đã đóng sự cố, chuyển mình về Rảnh)
   // Lỗi:   MISSION_INVALID_TRANSITION + current CANCELLED → hộp "Nhiệm vụ đã bị hủy"
   Future<void> nextStep() async {
     final completing = mission!['status'] == 'HANDLING';
-    String? note;
+    _CompleteResult? complete;
     if (completing) {
-      note = await askCompleteNote();
-      if (note == null) return; // bấm Hủy
+      complete = await askCompleteNote();
+      if (complete == null) return; // bấm Hủy
     }
     setState(() => busy = true);
     try {
-      final data = await callApi('PUT', '/missions/${widget.missionId}/status', {
-        'status': completing ? 'COMPLETED' : 'HANDLING',
-        if (note != null && note.isNotEmpty) 'note': note,
-      });
+      final body = completing
+          ? FormData.fromMap({
+              'status': 'COMPLETED',
+              if (complete!.note.isNotEmpty) 'note': complete.note,
+              'photo': MultipartFile.fromBytes(
+                complete.photoBytes,
+                filename: 'evidence.jpg',
+                contentType: DioMediaType('image', 'jpeg'),
+              ),
+            })
+          : {'status': 'HANDLING'};
+      final data = await callApi('PUT', '/missions/${widget.missionId}/status', body);
       if (!mounted) return;
       if (completing) {
         showToast(context, 'Đã hoàn tất nhiệm vụ', success: true);
@@ -124,23 +140,57 @@ class _MissionScreenState extends State<MissionScreen> {
     if (mounted) setState(() => busy = false);
   }
 
-  // Hộp xác nhận Hoàn tất kèm ghi chú tùy chọn. Trả null nếu bấm Hủy.
-  Future<String?> askCompleteNote() {
+  // Hộp xác nhận Hoàn tất: bắt buộc chụp 1 ảnh bằng chứng (FR-51) + ghi chú tùy chọn. Trả null nếu bấm Hủy.
+  Future<_CompleteResult?> askCompleteNote() {
     final controller = TextEditingController();
-    return showDialog<String>(
+    List<int>? photoBytes;
+    return showDialog<_CompleteResult>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Hoàn tất nhiệm vụ?'),
-        content: TextField(
-          controller: controller,
-          maxLines: 3,
-          maxLength: 1000,
-          decoration: const InputDecoration(labelText: 'Ghi chú (không bắt buộc)'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Hủy')),
-          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('Hoàn tất')),
-        ],
+      builder: (_) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          Future<void> takePhoto() async {
+            // imageQuality nén ảnh camera cho nhẹ (ảnh gốc dễ vượt 5 MB)
+            final photo = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80);
+            if (photo == null) return;
+            final bytes = await photo.readAsBytes();
+            setDialogState(() => photoBytes = bytes);
+          }
+
+          return AlertDialog(
+            title: const Text('Hoàn tất nhiệm vụ?'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: controller,
+                  maxLines: 3,
+                  maxLength: 1000,
+                  decoration: const InputDecoration(labelText: 'Ghi chú (không bắt buộc)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: takePhoto,
+                  icon: const Icon(Icons.camera_alt),
+                  label: Text(photoBytes == null ? 'Chụp ảnh bằng chứng' : 'Chụp lại ảnh bằng chứng'),
+                ),
+                if (photoBytes != null) ...[
+                  const SizedBox(height: 8),
+                  const Text('Đã chụp ảnh bằng chứng', style: TextStyle(color: Colors.green)),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Hủy')),
+              FilledButton(
+                onPressed: photoBytes == null
+                    ? null
+                    : () => Navigator.pop(context, _CompleteResult(controller.text.trim(), photoBytes!)),
+                child: const Text('Hoàn tất'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -160,7 +210,6 @@ class _MissionScreenState extends State<MissionScreen> {
     }
 
     final elder = m['elder'];
-    final List notes = m['medicalNotes'];
     final running = m['status'] == 'ASSIGNED' || m['status'] == 'HANDLING';
     return Scaffold(
       appBar: AppBar(title: const Text('Nhiệm vụ cứu hộ')),
@@ -213,12 +262,12 @@ class _MissionScreenState extends State<MissionScreen> {
           ),
           const SizedBox(height: 16),
 
-          // 4. Nhóm máu, danh sách bệnh + ghi chú y tế quan trọng (tối đa 3 dòng)
-          if (notes.isNotEmpty || healthLine(elder).isNotEmpty) ...[
+          // 4. Nhóm máu, tiền sử bệnh + thuốc đang dùng (khai ở F05)
+          if (elder['treatment'] != null || healthLine(elder).isNotEmpty) ...[
             Text('Lưu ý y tế', style: Theme.of(context).textTheme.titleMedium),
             if (healthLine(elder).isNotEmpty) Text(healthLine(elder), style: const TextStyle(fontWeight: FontWeight.bold)),
-            for (final n in notes.take(3))
-              Text('• ${medicalLabels[n['type']]}: ${n['medicalHistory']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+            if (elder['treatment'] != null)
+              Text('Đang điều trị: ${elder['treatment']}', maxLines: 3, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 16),
           ],
 

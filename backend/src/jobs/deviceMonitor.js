@@ -16,13 +16,13 @@ async function checkOnce() {
   const bands = await Wearable.find({ status: 'ASSIGNED', lastSeenAt: { $lt: cutoff }, offlineNotified: { $ne: true } });
   for (const b of bands) {
     const r = await Wearable.updateOne({ _id: b._id, offlineNotified: { $ne: true } }, { offlineNotified: true });
-    if (r.modifiedCount) await notifications.notify(await notifications.familyOf(b.elderId), 'DEVICE_OFFLINE', b.elderId);
+    if (r.modifiedCount) await notifications.notify(await notifications.familyOf(b.elderId), 'DEVICE_OFFLINE', b.elderId, { elderId: b.elderId, device: 'Vòng tay' });
   }
 
   const elders = await Elder.find({ status: 'ACTIVE', 'device.lastSeenAt': { $lt: cutoff }, 'device.offlineNotified': { $ne: true } });
   for (const e of elders) {
     const r = await Elder.updateOne({ _id: e._id, 'device.offlineNotified': { $ne: true } }, { 'device.offlineNotified': true });
-    if (r.modifiedCount) await notifications.notify([e.familyId], 'DEVICE_OFFLINE', e._id);
+    if (r.modifiedCount) await notifications.notify([e.familyId], 'DEVICE_OFFLINE', e._id, { elderId: e._id, device: 'Điện thoại' });
   }
 
   // Vòng đang dùng không có tín hiệu quá PENDING_CHECK_AFTER_HOURS → "Chờ kiểm tra" (vẫn gắn NCT)

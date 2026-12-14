@@ -206,14 +206,18 @@ vòng tay được ghép / gỡ (không cần push riêng).
 - **Ngoại lệ:** `AUTH_PHONE_EXISTS` → lỗi dưới ô SĐT + link "Đăng nhập".
 
 ### SCR-F03 — Tài khoản *(FR-04, FR-05, FR-02)*
-- **Element:** Hồ sơ cá nhân (Họ tên, Ngày sinh — sửa được; SĐT, vai trò — chỉ xem) + nút Lưu (`PUT /me/profile` #7) ·
-  "Đổi mật khẩu" (mở form 3 ô — `PUT /me/password` #8) · "Đăng xuất" (xác nhận → `POST /auth/logout` #5; hiện trường: tự
-  chuyển Bận) · phiên bản app.
+- **Element:** **đầu trang** nền xanh đậm (chữ cái đầu tên, họ tên, SĐT, nhãn vai trò — chỉ xem) · thẻ **Thông tin cá nhân**
+  (Họ tên, Ngày sinh — sửa được, nút **"Lưu thay đổi"** `PUT /me/profile` #7) · thẻ **Bảo mật**: dòng "Đổi mật khẩu" (chạm để
+  mở form 3 ô ngay trong thẻ — `PUT /me/password` #8) · thẻ **"Đăng xuất"** chữ đỏ (xác nhận → `POST /auth/logout` #5; hiện
+  trường: tự chuyển Bận) · dòng phiên bản app.
 - **Bắt buộc đổi mật khẩu:** màn chỉ hiện form đổi mật khẩu, không có nút quay lại.
 
 ### SCR-F04 — Trang chủ — danh sách NCT *(FR-10)*
-- **API:** `GET /elders` (#10). **Element:** thẻ mỗi NCT: tên, tuổi, nhãn gói (§2.3), "Máy NCT: đã gắn / chưa gắn", chấm đỏ
-  "Có sự cố đang xử lý" nếu có sự cố mở; nút nổi **"+"** → F05. Chạm thẻ → F06. Empty: §F02.
+- **API:** `GET /elders` (#10). **Element:** dòng **tóm tắt** đầu danh sách (xanh "Bạn đang theo dõi {n} người. Hiện không có
+  sự cố nào." / đỏ "{n} người đang có sự cố…") · nhóm **"Cần chú ý"** (NCT có sự cố mở, thẻ viền đỏ) rồi nhóm còn lại · thẻ mỗi
+  NCT: vòng tròn chữ cái đầu tên (đỏ khi có sự cố), tên, tuổi, nhãn gói (§2.3), một dòng tình trạng có biểu tượng ("Đang có sự
+  cố" đỏ / "Đã gắn máy · đang được theo dõi" xanh / "Chưa gắn máy người cao tuổi" cam); nút nổi **"Thêm"** → F05. Chạm thẻ → F06.
+  Empty: biểu tượng + "Chưa có người cao tuổi nào" + câu giải thích + nút "Thêm người cao tuổi" (§F02).
 
 ### SCR-F05 — Thêm / sửa NCT *(FR-10)*
 - **Element:** Họ tên*, Ngày sinh*, Giới tính, Địa chỉ*, SĐT NCT, Ghi chú, Nhóm máu (Chưa rõ / A / B / AB / O), Bệnh đang
@@ -222,14 +226,14 @@ vòng tay được ghép / gỡ (không cần push riêng).
 - **Ngoại lệ:** `ELDER_HAS_ACTIVE_SUBSCRIPTION` → dialog.
 
 ### SCR-F06 — Trang NCT *(FR-10, FR-12, FR-33)*
-- **API:** `GET /elders/:id` (#12). **Element:**
+- **API:** `GET /elders/:id` (#12); có Advanced thì thêm `GET /elders/:id/heart-rate/latest` (#30) mỗi 10 giây. **Element:**
 
   | # | Element | Hành vi |
   |---|---------|---------|
-  | 1 | Tên, tuổi, địa chỉ, dòng "Nhóm máu … · bệnh …" (nếu đã khai), nhãn gói | Nút "Sửa" → F05 |
-  | 2 | Thẻ **Sự cố đang mở** (nếu có): nguồn, thời gian, trạng thái, nhiệm vụ cứu hộ | → F19 |
-  | 3 | Thẻ **Máy NCT**: "Đã gắn lúc … · hoạt động … trước" / "Chưa gắn" | Nút **"Gắn máy người cao tuổi"** → F07; "Gỡ máy" (xác nhận → `DELETE /elders/:id/device` #17) |
-  | 4 | Lưới mục: **Hồ sơ y tế** (F08) · **Camera** (F10, số camera + số mất kết nối) · **Vòng tay** (F13, khóa nếu không Advanced) · **Nhịp tim** (F14, khóa nếu không Advanced) · **Gói dịch vụ** (F15) · **Lịch sử sự cố** (F18) | |
+  | 1 | **Đầu trang** nền xanh đậm: vòng tròn chữ cái đầu tên (tên cuối), tên, tuổi, địa chỉ, nhãn gói | Nút "Sửa" (app bar) → F05 |
+  | 2 | **Dòng tình trạng chung** (khung màu, viền trái đậm): đỏ **"Có sự cố đang mở"** (nguồn · giờ, trạng thái, nhiệm vụ cứu hộ) · cam **"Cần kiểm tra"** (chưa gắn / mất kết nối máy NCT, vòng tay mất kết nối / pin < 20 %, camera mất kết nối — liệt kê từng dòng) · xanh **"Mọi thứ đang bình thường"** | Đỏ → F19 |
+  | 3 | **Theo dõi** — lưới 2 × 2 ô (biểu tượng tròn màu, tên, giá trị chính tô màu theo trạng thái, dòng phụ): **Nhịp tim** (số trực tiếp / Đang đo / Chưa đeo vòng / Mất kết nối / Chưa ghép vòng — cùng cách tính F14) · **Vòng tay** (trạng thái + pin) · **Camera** (số camera + số mất kết nối) · **Máy người cao tuổi** (Đang hoạt động / Mất kết nối / Chưa gắn). Nhịp tim, Vòng tay không có Advanced → ô mờ + ổ khóa | Nhịp tim → F14 · Vòng tay → F13 · Camera → F10 · Máy NCT: chưa gắn → F07; đã gắn → bảng dưới (giờ gắn, hoạt động, **"Gắn máy khác"** → F07, **"Gỡ máy"** → xác nhận → `DELETE /elders/:id/device` #17) · ô khóa → bảng "Cần gói Advanced" |
+  | 4 | **Khác** — một thẻ, các dòng có đường kẻ: **Hồ sơ y tế** (F08) · **Gói dịch vụ** (F15, dòng phụ "{gói} · còn {n} ngày") · **Lịch sử sự cố** (F18) | |
 
 ### SCR-F07 — Gắn máy NCT (hiện QR) *(FR-12)*
 - **Vào:** `POST /elders/:id/pair-code` (#15). **Element:** QR lớn, đồng hồ đếm ngược CFG-01, hướng dẫn "Trên điện thoại
@@ -270,9 +274,11 @@ vòng tay được ghép / gỡ (không cần push riêng).
 - Không có Advanced → §2.3.
 
 ### SCR-F14 — Nhịp tim *(FR-42)*
-- **API:** `GET /elders/:id/heart-rate/latest` (#30) mỗi CFG-04 khi màn mở; `GET /elders/:id/heart-rate?range=` (#29).
-- **Element:** số lớn **{bpm} lần/phút** + thời điểm đo (đỏ nếu ngoài ngưỡng CFG-02; xám "Chưa có dữ liệu" nếu vòng mất kết
-  nối); dưới đó chữ nhỏ **"SpO2 {n} % · tham khảo"** (ẩn khi `spo2` rỗng, không tô đỏ — D-56); tab **1 giờ / 24 giờ / 7 ngày** (biểu đồ đường + dải ngưỡng), số lần ngoài ngưỡng trong khoảng.
+- **API:** `GET /elders/:id/heart-rate/latest` (#30) mỗi 5 giây khi màn mở (máy NCT gửi mỗi CFG-04); `GET /elders/:id/heart-rate?range=` (#29), tải lại mỗi phút.
+- **Phần số lớn theo trạng thái vòng** (không bao giờ hiện số cũ như số đang đo): **Trực tiếp** — chấm xanh "Trực tiếp · cập nhật {n}
+  giây trước", tim đập theo nhịp, **{bpm} lần/phút** (đỏ nếu ngoài ngưỡng CFG-02), pin vòng; **Đang đo…** — đang đeo nhưng số mới
+  nhất cũ hơn 30 giây so với lần cuối máy NCT gửi; **Chưa đeo vòng** — kèm "Lần đo gần nhất: {bpm} lúc …"; **Vòng mất kết nối** —
+  kèm lần cuối có tín hiệu; **Chưa ghép vòng tay**. Dưới số lớn chữ nhỏ **"SpO2 {n} %"** (ẩn khi `spo2` rỗng, không tô đỏ — D-56; bỏ chữ "tham khảo" theo chủ dự án 2026-12-14); phần **Diễn biến**: tab **1 giờ / 24 giờ / 7 ngày** → 3 ô **Trung bình / Thấp nhất / Cao nhất** (đỏ khi ngoài ngưỡng) → biểu đồ (trục số mỗi 20, trục giờ theo thời gian thật, vùng bình thường xanh nhạt, vạch thấp–cao mỗi điểm, đường trung bình ngắt ở chỗ không đeo vòng, chấm đỏ ở số ngoài ngưỡng; chạm để xem giờ + số của điểm) → chú thích → khung kết luận "Có {n} lần đo ngoài khoảng bình thường" (đỏ) hoặc "Mọi lần đo đều trong khoảng bình thường" (xanh).
 
 ### SCR-F15 — Gói dịch vụ *(FR-20, FR-22)*
 - **API:** `GET /packages` (#31), `GET /elders/:id/subscriptions` (#32).
@@ -311,8 +317,12 @@ vòng tay được ghép / gỡ (không cần push riêng).
   - `INCIDENT_CLOSED` khi bấm → toast "Sự cố đã đóng", tải lại.
 
 ### SCR-F20 — Thông báo *(FR-55)*
-- **API:** `GET /notifications` (#40), `PUT /notifications/:id/read` (#41). **Element:** danh sách mới nhất trước, chưa đọc
-  in đậm; chạm → đánh dấu đã đọc + mở màn theo §2.5. Empty: "Chưa có thông báo".
+- **API:** `GET /notifications` (#40), `PUT /notifications/:id/read` (#41). **Element:** nút **"Đọc hết"** (chỉ hiện khi còn
+  thông báo chưa đọc) · dòng "Bạn có {unreadCount} thông báo chưa đọc" · danh sách mới nhất trước, chia nhóm **Hôm nay / Hôm qua /
+  dd/MM/yyyy**; mỗi thông báo một thẻ: biểu tượng tròn màu theo loại (sự cố, SOS chưa có gói: đỏ · đã điều người, nhiệm vụ: xanh
+  dương · sự cố đã đóng: xanh lá · gói kích hoạt: tím · mất kết nối, pin yếu: cam · hủy nhiệm vụ: xám), nội dung, "HH:mm · {n} phút
+  trước"; chưa đọc: chữ đậm + nền xanh nhạt + chấm. Chạm → đánh dấu đã đọc + mở màn theo §2.5. Empty: biểu tượng chuông +
+  "Chưa có thông báo nào" + câu giải thích.
 
 ## 6. Đặc tả màn hình — Chế độ nhân viên hiện trường
 
@@ -366,7 +376,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
   `GET /incidents?elderId=` (#38).
 - **Bố cục:** cột trái: thông tin NCT (địa chỉ, SĐT — nút gọi, nhóm máu, danh sách bệnh), người thân (tên, SĐT — nút gọi), gói, **hồ sơ y tế**; cột phải:
   **lưới camera** (mỗi camera nút "Xem trực tiếp" → phát trong khung, `POST /cameras/:id/live` #26), **nhịp tim** (số mới nhất +
-  "SpO2 {n} % · tham khảo" + biểu đồ 1 giờ / 24 giờ), sự cố gần đây.
+  "SpO2 {n} %" + biểu đồ 1 giờ / 24 giờ), sự cố gần đây.
 - **Nút "Tạo sự cố"** (BP: *Real emergency? → Create incident*): ẩn khi NCT đang có sự cố mở; mở hộp nhập ghi chú* →
   `POST /incidents` (#52) → C07.
 

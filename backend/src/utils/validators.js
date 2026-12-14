@@ -60,6 +60,11 @@ function address(v) {
   return ok ? null : 'Địa chỉ bắt buộc, tối đa 300 ký tự';
 }
 
+// Số CCCD (12 số) / hộ chiếu / mã định danh: 6–20 chữ hoặc số (gọi sau khi bỏ khoảng trắng)
+function idNumber(v) {
+  return typeof v === 'string' && /^[A-Za-z0-9]{6,20}$/.test(v) ? null : 'Số CCCD / hộ chiếu không hợp lệ';
+}
+
 // V-TEXT (không bắt buộc): ≤ 1000 ký tự
 function text(v) {
   if (v === undefined || v === null) return null;
@@ -82,6 +87,13 @@ function medicalFile(f) {
   if (!f) return null;
   const ok = C.MEDICAL_FILE_TYPES.includes(f.mimetype) && f.size <= C.MEDICAL_FILE_MAX_BYTES;
   return ok ? null : 'Tệp phải là JPG, PNG hoặc PDF và không quá 5 MB';
+}
+
+// V-EVIDENCE: NV hiện trường hoàn tất nhiệm vụ phải chụp 1 ảnh JPG / PNG ≤ 5 MB làm bằng chứng (FR-51)
+function evidencePhoto(f) {
+  if (!f) return 'Vui lòng chụp ảnh bằng chứng trước khi hoàn tất';
+  const ok = ['image/jpeg', 'image/png'].includes(f.mimetype) && f.size <= C.MEDICAL_FILE_MAX_BYTES;
+  return ok ? null : 'Ảnh phải là JPG hoặc PNG và không quá 5 MB';
 }
 
 // Tên camera: 2–50 ký tự (FR-13)
@@ -157,10 +169,12 @@ module.exports = {
   elderDob,
   ageFromDob,
   address,
+  idNumber,
   text,
   requiredText,
   pastDate,
   medicalFile,
+  evidencePhoto,
   cameraName,
   roomLocation,
   rtspUrl,

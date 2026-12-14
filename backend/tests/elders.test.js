@@ -6,6 +6,7 @@ const { connectDb } = require('../src/config/db');
 const User = require('../src/models/User.model');
 const Profile = require('../src/models/Profile.model');
 const Elder = require('../src/models/Elder.model');
+const { encrypt } = require('../src/utils/crypto');
 
 let server;
 let baseUrl;
@@ -89,17 +90,30 @@ test('FR-10: sửa NCT', async () => {
   expect(res.body.data.phone).toBe('0912000009');
 });
 
-test('FR-10: nhóm máu + danh sách bệnh — lưu mã hóa, sai giá trị báo lỗi, gửi rỗng thì xóa', async () => {
-  const bad = await api('PUT', '/elders/' + elderId, { token: familyA, body: { ...hoa, bloodType: 'C', conditions: ['HEART', 'HEART'] } });
-  expect(bad.body.error.details.map((d) => d.field).sort()).toEqual(['bloodType', 'conditions']);
+test('FR-10: tiền sử bệnh theo Mẫu số 03 — lưu mã hóa, sai giá trị báo lỗi, gửi rỗng thì xóa', async () => {
+  const bad = await api('PUT', '/elders/' + elderId, { token: familyA, body: { ...hoa, bloodType: 'C', conditions: ['HEART', 'HEART'], idNumber: '12' } });
+  expect(bad.body.error.details.map((d) => d.field).sort()).toEqual(['bloodType', 'conditions', 'idNumber']);
 
-  const res = await api('PUT', '/elders/' + elderId, { token: familyA, body: { ...hoa, bloodType: 'O', conditions: ['HYPERTENSION', 'PACEMAKER'] } });
-  expect(res.body.data).toMatchObject({ bloodType: 'O', conditions: ['HYPERTENSION', 'PACEMAKER'] });
-  const raw = await Elder.findById(elderId);
-  expect(raw.conditions).toMatch(/^v1:/); // NFR-13: DB không giữ chữ rõ
+  const history = { otherCondition: 'Thoái hóa khớp gối', familyHistory: 'Mẹ bị tai biến', treatment: 'Amlodipin 5 mg' };
+  const res = await api('PUT', '/elders/' + elderId, {
+    token: familyA,
+    body: { ...hoa, bloodType: 'O', idNumber: '0791 4800 0123', conditions: ['HYPERTENSION', 'PACEMAKER'], ...history },
+  });
+  expect(res.body.data).toMatchObject({ bloodType: 'O', idNumber: '079148000123', conditions: ['HYPERTENSION', 'PACEMAKER'], ...history });
+  const raw = await Elder.findById(elderId).lean();
+  for (const f of ['conditions', 'idNumberEnc', 'otherCondition', 'familyHistory', 'treatment']) expect(raw[f]).toMatch(/^v1:/); // NFR-13
 
-  const cleared = await api('PUT', '/elders/' + elderId, { token: familyA, body: { ...hoa, bloodType: '', conditions: [] } });
-  expect(cleared.body.data).toMatchObject({ bloodType: null, conditions: [] });
+  const cleared = await api('PUT', '/elders/' + elderId, {
+    token: familyA,
+    body: { ...hoa, bloodType: '', idNumber: '', conditions: [], otherCondition: ' ', familyHistory: '', treatment: '' },
+  });
+  expect(cleared.body.data).toMatchObject({ bloodType: null, idNumber: null, conditions: [], otherCondition: null, familyHistory: null, treatment: null });
+});
+
+test('FR-10: mã bệnh bản cũ (gộp 2 mục) đọc ra mã mới', async () => {
+  await Elder.updateOne({ _id: elderId }, { conditions: encrypt('SENSORY,NEURO_MENTAL,EYE') });
+  const res = await api('GET', '/elders/' + elderId, { token: familyA });
+  expect(res.body.data.conditions).toEqual(['EYE', 'EAR', 'NEURO', 'MENTAL']);
 });
 
 test('FR-12: tạo mã → máy NCT quét → có khóa thiết bị, F07 thấy đã gắn, mã không dùng lại được', async () => {

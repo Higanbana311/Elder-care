@@ -7,28 +7,40 @@ const GENDERS = ['MALE', 'FEMALE', 'OTHER'];
 const ELDER_STATUS = ['ACTIVE', 'DELETED']; // DELETED = xóa mềm (QT-12)
 // shortcut: chỉ 4 nhóm ABO, chưa có Rh (Rh− rất hiếm ở VN, bệnh viện vẫn thử máu lại); thêm 'O-'… khi cần
 const BLOOD_TYPES = ['A', 'B', 'AB', 'O'];
-// Danh sách bệnh tick sẵn của NCT, lấy từ phần "Tiền sử bản thân" của Giấy khám sức khỏe (Mẫu số 03);
-// chỉ giữ bệnh cứu hộ cần biết. Bệnh khác ghi ở hồ sơ y tế.
+// Tiền sử bản thân của NCT: đủ 21 bệnh, tật trong bảng "Tiền sử bệnh" của Giấy khám sức khỏe (Mẫu số 03),
+// theo đúng thứ tự trên giấy. Mục 22 "Bệnh khác" ghi chữ ở Elder.otherCondition.
 const CONDITIONS = [
-  'HYPERTENSION', // Tăng huyết áp
-  'HEART', // Bệnh tim mạch
-  'PACEMAKER', // Đặt máy tạo nhịp, stent, phẫu thuật tim
-  'DIABETES', // Đái tháo đường
-  'STROKE', // Tai biến mạch máu não, liệt
-  'FAINTING', // Ngất, chóng mặt, mất ý thức
-  'LUNG', // Hen, bệnh phổi, khó thở
-  'KIDNEY', // Bệnh thận, lọc máu
-  'NEURO_MENTAL', // Bệnh thần kinh, tâm thần, sa sút trí tuệ
-  'SPINE', // Bệnh cột sống
-  'SENSORY', // Giảm thị lực, thính lực, thăng bằng
+  'INJURY_5Y', // 1 Có bệnh hay bị thương trong 5 năm qua
+  'NEURO', // 2 Bệnh thần kinh hay bị thương ở đầu
+  'EYE', // 3 Bệnh mắt hoặc giảm thị lực
+  'EAR', // 4 Bệnh ở tai, giảm sức nghe hoặc thăng bằng
+  'HEART', // 5 Bệnh tim, nhồi máu cơ tim
+  'PACEMAKER', // 6 Phẫu thuật can thiệp tim mạch (thay van, bắc cầu, máy tạo nhịp, stent)
+  'HYPERTENSION', // 7 Tăng huyết áp
+  'DYSPNEA', // 8 Khó thở
+  'LUNG', // 9 Bệnh phổi, hen, khí phế thũng, viêm phế quản mạn
+  'KIDNEY', // 10 Bệnh thận, lọc máu
+  'ALCOHOL_ADDICTION', // 11 Nghiện rượu, bia
+  'DIABETES', // 12 Đái tháo đường
+  'MENTAL', // 13 Bệnh tâm thần
+  'UNCONSCIOUS', // 14 Mất ý thức, rối loạn ý thức
+  'FAINTING', // 15 Ngất, chóng mặt
+  'DIGESTIVE', // 16 Bệnh tiêu hóa
+  'SLEEP', // 17 Rối loạn giấc ngủ, ngừng thở khi ngủ, ngáy to
+  'STROKE', // 18 Tai biến mạch máu não, liệt
+  'SPINE', // 19 Bệnh, tổn thương cột sống
+  'ALCOHOL', // 20 Sử dụng rượu thường xuyên
+  'DRUGS', // 21 Sử dụng ma túy, chất gây nghiện
 ];
-// Loại hồ sơ y tế (FR-11): bệnh nền · tiền sử bệnh · dị ứng · thuốc đang dùng · kết quả khám sức khỏe · khác
+// Mã bệnh của bản cũ (gộp 2 mục) → mã mới; dữ liệu cũ đọc qua Elder.history()
+const LEGACY_CONDITIONS = { NEURO_MENTAL: ['NEURO', 'MENTAL'], SENSORY: ['EYE', 'EAR'] };
+// Phân loại sức khỏe theo quy định của Bộ Y tế: loại I (rất khỏe) … loại V (rất yếu) — phần Kết luận của Mẫu số 03
+const HEALTH_CLASSES = ['I', 'II', 'III', 'IV', 'V'];
 // Gói & thanh toán (FR-20..22)
 const TIERS = ['BASIC', 'ADVANCED'];
 const SUBSCRIPTION_STATUS = ['PENDING', 'ACTIVE', 'FAILED'];
 const PROVIDERS = ['VNPAY', 'MOMO'];
 const PAYMENT_STATUS = ['PENDING', 'PAID', 'FAILED']; // API trả thêm EXPIRED (tính khi đọc)
-const MEDICAL_TYPES = ['CHRONIC', 'HISTORY', 'ALLERGY', 'MEDICATION', 'CHECKUP', 'OTHER'];
 // Camera (FR-13, FR-33): dịch vụ AI báo; API trả thêm DISABLED khi tắt giám sát
 const CAMERA_STATUS = ['ONLINE', 'OFFLINE'];
 // Vòng tay (FR-14, FR-63) — 5 trạng thái:
@@ -54,6 +66,7 @@ const FAMILY_RESPONSES = ['NEED_HELP', 'SELF_HANDLE'];
 const EXTERNAL_UNITS = ['AMBULANCE_115', 'HOSPITAL', 'OTHER'];
 const MEDIA_TYPES = ['IMAGE', 'VIDEO'];
 const MEDIA_STATUS = ['UPLOADING', 'READY', 'FAILED'];
+const MEDIA_SOURCES = ['CAMERA', 'RESPONDER']; // CAMERA: AI phát hiện; RESPONDER: NV hiện trường chụp lúc hoàn tất (FR-51)
 // Loại thông báo (SRS §3.4)
 const NOTIFICATION_TYPES = [
   'INCIDENT_NEW',
@@ -75,4 +88,4 @@ const CHANNEL_ROLES = {
   CMS: ['MONITOR', 'ADMIN'],
 };
 
-module.exports = { ROLES, USER_STATUS, AVAILABILITY, GENDERS, ELDER_STATUS, BLOOD_TYPES, CONDITIONS, MEDICAL_TYPES, CAMERA_STATUS, WEARABLE_STATUS, WEARABLE_ATTACHED, WEARABLE_CHECK_RESULTS, WEARABLE_EVENTS, WEARABLE_REPORT_STATUS, INCIDENT_SOURCES, INCIDENT_STATUS, INCIDENT_RESULTS, FAMILY_RESPONSES, EXTERNAL_UNITS, MEDIA_TYPES, MEDIA_STATUS, MISSION_STATUS, NOTIFICATION_TYPES, TIERS, SUBSCRIPTION_STATUS, PROVIDERS, PAYMENT_STATUS, CHANNEL_ROLES };
+module.exports = { ROLES, USER_STATUS, AVAILABILITY, GENDERS, ELDER_STATUS, BLOOD_TYPES, CONDITIONS, LEGACY_CONDITIONS, HEALTH_CLASSES, CAMERA_STATUS, WEARABLE_STATUS, WEARABLE_ATTACHED, WEARABLE_CHECK_RESULTS, WEARABLE_EVENTS, WEARABLE_REPORT_STATUS, INCIDENT_SOURCES, INCIDENT_STATUS, INCIDENT_RESULTS, FAMILY_RESPONSES, EXTERNAL_UNITS, MEDIA_TYPES, MEDIA_STATUS, MEDIA_SOURCES, MISSION_STATUS, NOTIFICATION_TYPES, TIERS, SUBSCRIPTION_STATUS, PROVIDERS, PAYMENT_STATUS, CHANNEL_ROLES };

@@ -2,6 +2,13 @@
 const mongoose = require('mongoose');
 const argon2 = require('argon2');
 const jwt = require('jsonwebtoken');
+
+// Cloudinary giả lập: tải ảnh bằng chứng (FR-51) xong ngay, không chờ thử lại thật khi thiếu CLOUDINARY_URL
+jest.mock('../src/utils/media', () => ({
+  ...jest.requireActual('../src/utils/media'),
+  upload: jest.fn(async () => ({ publicId: 'eldercare/incidents/x/a', resourceType: 'image', format: 'jpg', bytes: 3 })),
+  signedUrl: jest.fn((m) => 'https://signed.example/' + m.publicId),
+}));
 const app = require('../src/app');
 const { connectDb } = require('../src/config/db');
 const User = require('../src/models/User.model');
@@ -14,11 +21,21 @@ const RescueMission = require('../src/models/RescueMission.model');
 let server;
 let baseUrl;
 
-async function api(method, path, { token, body } = {}) {
+// photo: ảnh bằng chứng (multipart) khi hoàn tất nhiệm vụ (FR-51)
+async function api(method, path, { token, body, photo } = {}) {
   const headers = {};
   if (token) headers.Authorization = 'Bearer ' + token;
-  if (body) headers['Content-Type'] = 'application/json';
-  const res = await fetch(baseUrl + '/api/v1' + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  let payload;
+  if (photo) {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(body || {})) form.append(k, v);
+    form.append('photo', new Blob([Buffer.from([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }), 'evidence.jpg');
+    payload = form;
+  } else if (body) {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+  const res = await fetch(baseUrl + '/api/v1' + path, { method, headers, body: payload });
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
@@ -50,7 +67,7 @@ beforeAll(async () => {
   res1User = await createUser('0912500004', 'RESPONDER', 'Hiện trường Một', { availability: 'BUSY' });
   const r2 = await createUser('0912500005', 'RESPONDER', 'Hiện trường Hai', { availability: 'AVAILABLE' });
   [fam, monA, monB, res1, res2] = [tokenOf(family, 'APP'), tokenOf(a, 'CMS'), tokenOf(b, 'CMS'), tokenOf(res1User, 'APP'), tokenOf(r2, 'APP')];
-  elderId = (await api('POST', '/elders', { token: fam, body: { fullName: 'Bà Mai', dob: '1945-01-01', address: '7 Pasteur', bloodType: 'B', conditions: ['STROKE'] } })).body.data.id;
+  elderId = (await api('POST', '/elders', { token: fam, body: { fullName: 'Bà Mai', dob: '1945-01-01', address: '7 Pasteur', bloodType: 'B', conditions: ['STROKE'], treatment: 'Aspirin 81 mg' } })).body.data.id;
   await Elder.updateOne({ _id: elderId }, { assignedTo: a._id });
   const now = Date.now();
   await Subscription.create({
@@ -114,7 +131,7 @@ describe('một vòng cứu hộ đầy đủ', () => {
   test('FR-51: R01 thấy nhiệm vụ đang chạy kèm địa chỉ, ghi chú y tế; người khác không xem được', async () => {
     const active = await api('GET', '/responder/missions?status=active', { token: res1 });
     expect(active.body.data).toHaveLength(1);
-    expect(active.body.data[0]).toMatchObject({ id: missionId, elder: { fullName: 'Bà Mai', address: '7 Pasteur', bloodType: 'B', conditions: ['STROKE'] }, incidentSource: 'MANUAL' });
+    expect(active.body.data[0]).toMatchObject({ id: missionId, elder: { fullName: 'Bà Mai', address: '7 Pasteur', bloodType: 'B', conditions: ['STROKE'], treatment: 'Aspirin 81 mg' }, incidentSource: 'MANUAL' });
     expect((await api('GET', `/missions/${missionId}`, { token: res2 })).status).toBe(403);
     expect((await api('GET', `/missions/${missionId}`, { token: monA })).status).toBe(200);
   });
@@ -124,15 +141,20 @@ describe('một vòng cứu hộ đầy đủ', () => {
     expect(res.body.error.code).toBe('RESPONDER_HAS_ACTIVE_MISSION');
   });
 
-  test('FR-52: bỏ bước (ASSIGNED → COMPLETED) → MISSION_INVALID_TRANSITION kèm trạng thái hiện tại', async () => {
+  test('FR-52: Hoàn tất không kèm ảnh bằng chứng → lỗi', async () => {
     const res = await api('PUT', `/missions/${missionId}/status`, { token: res1, body: { status: 'COMPLETED' } });
+    expect(res.body.error.details[0].field).toBe('photo');
+  });
+
+  test('FR-52: bỏ bước (ASSIGNED → COMPLETED) → MISSION_INVALID_TRANSITION kèm trạng thái hiện tại', async () => {
+    const res = await api('PUT', `/missions/${missionId}/status`, { token: res1, body: { status: 'COMPLETED' }, photo: true });
     expect(res.status).toBe(409);
     expect(res.body.error).toMatchObject({ code: 'MISSION_INVALID_TRANSITION', details: { current: 'ASSIGNED' } });
   });
 
-  test('FR-52: Bắt đầu xử lý → Hoàn tất → sự cố CLOSED RESCUED, NV về Rảnh, R03 có lịch sử', async () => {
+  test('FR-52: Bắt đầu xử lý → Hoàn tất kèm ảnh bằng chứng → sự cố CLOSED RESCUED, NV về Rảnh, R03 có lịch sử', async () => {
     expect((await api('PUT', `/missions/${missionId}/status`, { token: res1, body: { status: 'HANDLING' } })).body.data.status).toBe('HANDLING');
-    const done = await api('PUT', `/missions/${missionId}/status`, { token: res1, body: { status: 'COMPLETED', note: 'Đã sơ cứu' } });
+    const done = await api('PUT', `/missions/${missionId}/status`, { token: res1, body: { status: 'COMPLETED', note: 'Đã sơ cứu' }, photo: true });
     expect(done.body.data).toMatchObject({ status: 'COMPLETED', note: 'Đã sơ cứu' });
     expect((await User.findById(res1User._id)).availability).toBe('AVAILABLE');
     const inc = await api('GET', `/incidents/${incidentId}`, { token: monA });

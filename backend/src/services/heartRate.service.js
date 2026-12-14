@@ -49,7 +49,8 @@ function readReadings(readings) {
     const t = r && new Date(r.time).getTime();
     return (
       r &&
-      Number.isInteger(r.bpm) && r.bpm >= 20 && r.bpm <= 250 &&
+      // bpm null = vòng chưa đo được (chưa đeo, hoặc đeo nhưng chưa có số) — vẫn báo đeo / pin cho F14 "Chưa đeo" / "Đang đo"
+      (r.bpm === null || (Number.isInteger(r.bpm) && r.bpm >= 20 && r.bpm <= 250)) &&
       (r.spo2 === null || r.spo2 === undefined || (Number.isInteger(r.spo2) && r.spo2 >= 70 && r.spo2 <= 100)) &&
       typeof r.worn === 'boolean' &&
       Number.isInteger(r.battery) && r.battery >= 0 && r.battery <= 100 &&
@@ -76,8 +77,8 @@ async function ingest(elder, { readings } = {}) {
   const band = await wearablesService.assignedOf(elder._id);
   if (!band) throw new AppError('WEARABLE_NOT_AVAILABLE');
 
-  // 1. Chỉ lưu bản ghi đang đeo (FR-31)
-  const worn = rows.filter((r) => r.worn);
+  // 1. Chỉ lưu bản ghi đang đeo và có nhịp tim (FR-31)
+  const worn = rows.filter((r) => r.worn && r.bpm !== null);
   if (worn.length) {
     await HeartRateReading.insertMany(worn.map((r) => ({ time: r.time, meta: { elderId: elder._id, wearableId: band._id }, bpm: r.bpm, spo2: r.spo2 })));
   }
@@ -100,7 +101,7 @@ async function ingest(elder, { readings } = {}) {
   const lowBattery = last.battery < C.LOW_BATTERY_PERCENT && (!band.lowBatteryNotifiedAt || vnDay(band.lowBatteryNotifiedAt) !== vnDay(new Date()));
   if (lowBattery) set.lowBatteryNotifiedAt = new Date();
   await Wearable.updateOne({ _id: band._id }, { $set: set, $unset: unset });
-  if (lowBattery) await notifications.notify([elder.familyId], 'WEARABLE_LOW_BATTERY', elder._id);
+  if (lowBattery) await notifications.notify([elder.familyId], 'WEARABLE_LOW_BATTERY', elder._id, { elderId: elder._id, battery: last.battery });
 
   // 3. Phát hiện: mọi bản ghi đang đeo trong CFG-03 tính tới bản mới nhất của lần gửi này
   if (worn.length) {

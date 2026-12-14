@@ -15,6 +15,7 @@ const User = require('../src/models/User.model');
 const Profile = require('../src/models/Profile.model');
 const Elder = require('../src/models/Elder.model');
 const MedicalRecord = require('../src/models/MedicalRecord.model');
+const { encrypt } = require('../src/utils/crypto');
 
 let server;
 let baseUrl;
@@ -70,64 +71,88 @@ afterAll(async () => {
   await mongoose.disconnect();
 });
 
-test('FR-11: thêm thiếu loại / nội dung, ngày tương lai, tệp sai loại → VALIDATION_ERROR từng ô', async () => {
+test('FR-11: không nhập kết quả nào, số ngoài khoảng, ngày tương lai, tệp sai loại → VALIDATION_ERROR từng ô', async () => {
   const txt = new Blob(['abc'], { type: 'text/plain' });
-  const res = await api('POST', `/elders/${elderId}/medical-records`, { token: familyA, form: { medicalHistory: '  ', recordDate: '2099-01-01', file: txt } });
+  const empty = await api('POST', `/elders/${elderId}/medical-records`, { token: familyA, form: { place: 'Trạm y tế', height: '' } });
+  expect(empty.body.error.details.map((d) => d.field)).toEqual(['exam']);
+  const res = await api('POST', `/elders/${elderId}/medical-records`, {
+    token: familyA,
+    form: { recordDate: '2099-01-01', pulse: '900', bpSys: 'abc', healthClass: 'VI', file: txt },
+  });
   expect(res.status).toBe(400);
-  expect(res.body.error.details.map((d) => d.field).sort()).toEqual(['file', 'medicalHistory', 'recordDate', 'type']);
+  expect(res.body.error.details.map((d) => d.field).sort()).toEqual(['bpSys', 'file', 'healthClass', 'pulse', 'recordDate']);
   expect(media.upload).not.toHaveBeenCalled();
 });
 
 test('FR-11: tệp quá 5 MB → VALIDATION_ERROR ô file', async () => {
   const big = new Blob([Buffer.alloc(5 * 1024 * 1024 + 1)], { type: 'image/jpeg' });
-  const res = await api('POST', `/elders/${elderId}/medical-records`, { token: familyA, form: { type: 'OTHER', medicalHistory: 'x', file: big } });
+  const res = await api('POST', `/elders/${elderId}/medical-records`, { token: familyA, form: { pulse: '80', file: big } });
   expect(res.status).toBe(400);
   expect(res.body.error.details[0].field).toBe('file');
 });
 
-test('FR-11: thêm "Dị ứng: penicillin" kèm ảnh → 201, nội dung mã hóa trong DB, trả URL có chữ ký', async () => {
+test('FR-11: thêm lần khám kèm ảnh giấy khám → 201, BMI tính sẵn, kết quả mã hóa trong DB', async () => {
   const res = await api('POST', `/elders/${elderId}/medical-records`, {
     token: familyA,
-    form: { type: 'ALLERGY', medicalHistory: 'Dị ứng penicillin', recordDate: '2026-11-20', file: jpg() },
+    form: { recordDate: '2026-11-20', place: ' BV 115 ', height: '160', weight: '64,0', bpSys: '150', bpDia: '90', glucose: '8,2 mmol/L', healthClass: 'III', file: jpg() },
   });
   expect(res.status).toBe(201);
   expect(res.body.data).toMatchObject({
-    type: 'ALLERGY',
-    medicalHistory: 'Dị ứng penicillin',
     recordDate: '2026-11-20',
+    place: 'BV 115',
+    height: 160,
+    weight: 64,
+    bmi: 25,
+    pulse: null,
+    bpSys: 150,
+    bpDia: 90,
+    glucose: '8,2 mmol/L',
+    conclusion: null,
+    healthClass: 'III',
     file: { url: 'https://signed.example/eldercare/medical/x/abc', format: 'jpg', originalName: 'don-thuoc.jpg' },
   });
   recordId = res.body.data.id;
   const raw = await MedicalRecord.findById(recordId).lean();
-  expect(raw.medicalHistory).toMatch(/^v1:/); // NFR-13
+  expect(raw.exam).toMatch(/^v1:/); // NFR-13
 });
 
-test('FR-11: bỏ trống ngày ghi nhận = hôm nay; danh sách mới trước, lọc theo loại', async () => {
-  const res = await api('POST', `/elders/${elderId}/medical-records`, { token: familyA, form: { type: 'CHRONIC', medicalHistory: 'Tiểu đường type 2' } });
+test('FR-11: bỏ trống ngày khám = hôm nay; chỉ có ảnh giấy khám cũng được; danh sách mới trước', async () => {
+  const res = await api('POST', `/elders/${elderId}/medical-records`, { token: familyA, form: { conclusion: 'Sức khỏe ổn định' } });
   expect(res.body.data.recordDate).toBe(new Date().toISOString().slice(0, 10));
   expect(res.body.data.file).toBeNull();
+  const photoOnly = await api('POST', `/elders/${elderId}/medical-records`, { token: familyA, form: { recordDate: '2020-01-01', file: jpg() } });
+  expect(photoOnly.status).toBe(201);
   const all = await api('GET', `/elders/${elderId}/medical-records`, { token: familyA });
-  expect(all.body.data.map((r) => r.type)).toEqual(['CHRONIC', 'ALLERGY']);
-  const allergy = await api('GET', `/elders/${elderId}/medical-records?type=ALLERGY`, { token: familyA });
-  expect(allergy.body.data).toHaveLength(1);
+  expect(all.body.data.map((r) => r.recordDate)).toEqual([res.body.data.recordDate, '2026-11-20', '2020-01-01']);
+  await api('DELETE', `/medical-records/${photoOnly.body.data.id}`, { token: familyA });
+});
+
+test('FR-11: bản ghi kiểu cũ (1 đoạn chữ) hiện ở Kết luận', async () => {
+  const old = await MedicalRecord.collection.insertOne({ elderId: new mongoose.Types.ObjectId(elderId), medicalHistory: encrypt('Dị ứng penicillin'), recordDate: new Date('2019-01-01') });
+  const all = await api('GET', `/elders/${elderId}/medical-records`, { token: familyA });
+  expect(all.body.data.at(-1)).toMatchObject({ recordDate: '2019-01-01', conclusion: 'Dị ứng penicillin', bmi: null });
+  await MedicalRecord.deleteOne({ _id: old.insertedId });
 });
 
 test('QT-02: NV theo dõi xem được (NCT chưa giao) nhưng không sửa; người thân khác bị chặn', async () => {
   expect((await api('GET', `/elders/${elderId}/medical-records`, { token: monitor })).body.data).toHaveLength(2);
-  expect((await api('POST', `/elders/${elderId}/medical-records`, { token: monitor, form: { type: 'OTHER', medicalHistory: 'x' } })).body.error.code).toBe('FORBIDDEN');
+  expect((await api('POST', `/elders/${elderId}/medical-records`, { token: monitor, form: { pulse: '80' } })).body.error.code).toBe('FORBIDDEN');
   expect((await api('GET', `/elders/${elderId}/medical-records`, { token: familyB })).body.error.code).toBe('FORBIDDEN');
   expect((await api('DELETE', `/medical-records/${recordId}`, { token: familyB })).body.error.code).toBe('FORBIDDEN');
   expect((await api('DELETE', '/medical-records/abc', { token: familyA })).body.error.code).toBe('NOT_FOUND');
 });
 
-test('FR-11: sửa nội dung giữ tệp; removeFile=true bỏ tệp và xóa trên Cloudinary', async () => {
+test('FR-11: sửa giữ tệp; bỏ tệp khi không còn kết quả nào → lỗi; removeFile=true bỏ tệp và xóa trên Cloudinary', async () => {
   media.destroy.mockClear();
-  const kept = await api('PUT', `/medical-records/${recordId}`, { token: familyA, form: { type: 'ALLERGY', medicalHistory: 'Dị ứng penicillin, aspirin' } });
-  expect(kept.body.data.medicalHistory).toBe('Dị ứng penicillin, aspirin');
+  const kept = await api('PUT', `/medical-records/${recordId}`, { token: familyA, form: { recordDate: '2026-11-20', pulse: '82' } });
+  expect(kept.body.data).toMatchObject({ pulse: 82, bpSys: null, healthClass: null });
   expect(kept.body.data.file).not.toBeNull();
   expect(media.destroy).not.toHaveBeenCalled();
 
-  const removed = await api('PUT', `/medical-records/${recordId}`, { token: familyA, form: { type: 'ALLERGY', medicalHistory: 'Dị ứng penicillin', removeFile: 'true' } });
+  const nothingLeft = await api('PUT', `/medical-records/${recordId}`, { token: familyA, form: { removeFile: 'true' } });
+  expect(nothingLeft.body.error.details.map((d) => d.field)).toEqual(['exam']);
+
+  const removed = await api('PUT', `/medical-records/${recordId}`, { token: familyA, form: { pulse: '82', removeFile: 'true' } });
   expect(removed.body.data.file).toBeNull();
   expect(media.destroy).toHaveBeenCalledWith(expect.objectContaining({ publicId: 'eldercare/medical/x/abc' }));
 });

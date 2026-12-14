@@ -490,13 +490,13 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 
 #### FR-34 — Phát hiện ngã qua vòng tay (Advanced)
 - **Tác nhân:** Vòng tay → máy NCT (dịch vụ nền) → backend.
-- **Phát hiện (ở vòng tay):** gia tốc kế MPU6050 theo CFG-17, **chỉ khi đang đeo** → vòng báo `fallAlert` (§7) một lần.
+- **Phát hiện (ở vòng tay):** gia tốc kế MPU6050 theo CFG-17, **không cần đang đeo** (D-59, chủ dự án quyết định 2026-12-14) → vòng báo `fallAlert` (§7) một lần.
 - **Luồng:** máy NCT nhận `fallAlert` → lấy GPS (như FR-32, tối đa 10 giây) → `POST /device/sos` với `cause = FALL` → backend tạo
   sự cố nguồn `WEARABLE_FALL` có vị trí (hoặc gộp — QT-05), bắn `INCIDENT_NEW` → E04 đọc "Phát hiện ngã — đã báo trung tâm".
 - **Không hủy được (D-58):** không đếm ngược, không "Tôi ổn"; báo nhầm → nhân viên gọi lại và đóng `NO_ACTION`.
 - **Ngoại lệ:** không có Advanced còn hiệu lực → `PLAN_REQUIRED`, máy NCT bỏ (QT-11). Mất mạng → thử lại như FR-32.
 - **AC:** Given NCT Advanced đeo vòng, thả rơi vòng xuống đệm rồi để yên — Then C06 có sự cố `WEARABLE_FALL` ≤ 15 giây. Given vòng
-  không đeo — Then không có sự cố. Given NCT gói Basic — Then không có sự cố.
+  không đeo bị thả rơi — Then vẫn có sự cố (D-59). Given NCT gói Basic — Then không có sự cố.
 
 ### M5 — Theo dõi & xử lý sự cố (theo BP 1.2.2 của RDS)
 

@@ -56,10 +56,11 @@ App gửi mỗi 10 s (CFG-04). Ngưỡng bất thường ở backend: dưới 45
 
 ## 5. Phát hiện ngã (FR-34)
 
-Thuật toán ([fall.h](../firmware/band/fall.h)): rơi (< 0,4 g) → va chạm (> 2,5 g) trong 1 s → nằm yên 2 s. Chỉ báo khi
-**đang đeo**, sau mỗi lần báo nghỉ 30 s. Cần gói Advanced (không có thì app bỏ qua FALL).
+Thuật toán ([fall.h](../firmware/band/fall.h)): rơi (< 0,4 g) → va chạm (> 2,5 g) trong 1 s → nằm yên 2 s. Báo cả khi
+không đeo (D-59), sau mỗi lần báo nghỉ 30 s. Cần gói Advanced (không có thì app bỏ qua FALL).
 
-Vì phải "đang đeo" (cảm biến áp da), người test trẻ đeo vòng và khuỵu/ngã xuống nệm dày. **Không** cho người lớn tuổi ngã thật.
+Cách thử dễ nhất: dán mạch lên bìa cứng, thả rơi 40–50 cm xuống gối gấp đôi rồi để yên 3 s. Hoặc người test trẻ đeo vòng và
+khuỵu/ngã xuống nệm dày. **Không** cho người lớn tuổi ngã thật.
 
 - [ ] Ngã xuống nệm, nằm yên 3 s → sự cố `cause=FALL` trên C06, máy B đổ chuông.
       Đạt ___ / 5 lần ngã.

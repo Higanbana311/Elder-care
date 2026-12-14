@@ -1,6 +1,8 @@
 // SCR-F03 — Tài khoản (FR-04, FR-05, FR-02)
 // API: #6 GET /me · #7 PUT /me/profile · #8 PUT /me/password · #5 POST /auth/logout
 // forceChangePassword = true: tài khoản đang dùng mật khẩu tạm (QT-13) → chỉ hiện form đổi mật khẩu, không có nút quay lại.
+// Bố cục: đầu trang (chữ cái đầu tên, tên, số điện thoại, vai trò) → thẻ Thông tin cá nhân → thẻ Bảo mật (đổi mật khẩu,
+// chạm để mở form) → thẻ Đăng xuất → phiên bản. Dùng chung cho người thân và nhân viên hiện trường.
 import 'package:flutter/material.dart';
 
 import '../elder_mode/e01_pair_screen.dart';
@@ -203,8 +205,10 @@ class _AccountScreenState extends State<AccountScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const Icon(Icons.cloud_off, size: 48, color: textMuted),
+            const SizedBox(height: 12),
             Text(loadError!),
-            TextButton(onPressed: loadMe, child: const Text('Thử lại')),
+            FilledButton.tonal(onPressed: loadMe, child: const Text('Thử lại')),
           ],
         ),
       );
@@ -212,65 +216,132 @@ class _AccountScreenState extends State<AccountScreen> {
     if (me == null) return const Center(child: CircularProgressIndicator());
 
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(16),
       children: [
-        // --- Hồ sơ cá nhân (FR-05) ---
-        TextField(
-          controller: nameController,
-          decoration: InputDecoration(labelText: 'Họ tên', errorText: nameError),
-        ),
-        const SizedBox(height: 16),
-        InkWell(
-          onTap: pickDob,
-          child: InputDecorator(
-            decoration: InputDecoration(labelText: 'Ngày sinh', errorText: dobError),
-            child: Text(dob == null ? 'Chọn ngày' : formatDate(dob)),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text('Số điện thoại: ${me!['phone']}'),
-        Text('Vai trò: ${roleLabels[me!['role']] ?? me!['role']}'),
-        const SizedBox(height: 16),
-        FilledButton(onPressed: savingProfile ? null : saveProfile, child: const Text('Lưu')),
-        const Divider(height: 48),
+        header(),
+        const SizedBox(height: 20),
 
-        // --- Đổi mật khẩu (FR-04) ---
-        if (!showPasswordForm)
-          OutlinedButton(onPressed: () => setState(() => showPasswordForm = true), child: const Text('Đổi mật khẩu')),
-        if (showPasswordForm) ...passwordForm(),
-        const Divider(height: 48),
+        // --- Thông tin cá nhân (FR-05) ---
+        sectionTitle('Thông tin cá nhân'),
+        sectionCard([
+          TextField(
+            controller: nameController,
+            decoration: InputDecoration(labelText: 'Họ tên', prefixIcon: const Icon(Icons.badge_outlined), errorText: nameError),
+          ),
+          const SizedBox(height: 16),
+          InkWell(
+            onTap: pickDob,
+            child: InputDecorator(
+              decoration: InputDecoration(labelText: 'Ngày sinh', prefixIcon: const Icon(Icons.cake_outlined), errorText: dobError),
+              child: Text(dob == null ? 'Chọn ngày' : formatDate(dob)),
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: savingProfile ? null : saveProfile, child: Text(savingProfile ? 'Đang lưu…' : 'Lưu thay đổi')),
+        ]),
+        const SizedBox(height: 20),
+
+        // --- Bảo mật: đổi mật khẩu (FR-04) — chạm dòng để mở form ngay trong thẻ ---
+        sectionTitle('Bảo mật'),
+        sectionCard([
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.lock_outline, color: primary),
+            title: const Text('Đổi mật khẩu'),
+            subtitle: const Text('Đổi xong, các máy khác đang đăng nhập sẽ phải đăng nhập lại', style: TextStyle(color: textMuted)),
+            trailing: Icon(showPasswordForm ? Icons.expand_less : Icons.expand_more),
+            onTap: () => setState(() => showPasswordForm = !showPasswordForm),
+          ),
+          if (showPasswordForm) ...[const SizedBox(height: 8), ...passwordForm()],
+        ]),
+        const SizedBox(height: 20),
 
         // --- Đăng xuất (FR-02) ---
-        TextButton(
-          onPressed: logout,
-          child: const Text('Đăng xuất', style: TextStyle(color: danger)),
+        Card(
+          margin: EdgeInsets.zero,
+          child: ListTile(
+            leading: const Icon(Icons.logout, color: danger),
+            title: const Text('Đăng xuất', style: TextStyle(color: danger, fontWeight: FontWeight.w600)),
+            onTap: logout,
+          ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
         const Center(
-          child: Text('Phiên bản $appVersion', style: TextStyle(color: textMuted)),
+          child: Text('ElderCare · phiên bản $appVersion', style: TextStyle(color: textMuted)),
         ),
       ],
     );
   }
+
+  // Đầu trang: chữ cái đầu tên, họ tên, số điện thoại, nhãn vai trò
+  Widget header() {
+    final String name = (me!['fullName'] ?? '').trim();
+    final initial = name.isEmpty ? '?' : name.split(' ').last.characters.first.toUpperCase(); // người Việt gọi theo tên cuối
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [primary, primaryStrong]),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(children: [
+        CircleAvatar(
+          radius: 30,
+          backgroundColor: Colors.white,
+          child: Text(initial, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: primary)),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name.isEmpty ? 'Chưa đặt tên' : name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
+            Row(children: [
+              const Icon(Icons.phone_outlined, size: 16, color: Colors.white70),
+              const SizedBox(width: 4),
+              Text(me!['phone'], style: const TextStyle(color: Colors.white70, fontSize: 16)),
+            ]),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(20)),
+              child: Text(roleLabels[me!['role']] ?? me!['role'], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget sectionTitle(String text) => Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 8),
+        child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textMuted)),
+      );
+
+  // Thẻ trắng bo góc chứa một nhóm
+  Widget sectionCard(List<Widget> children) => Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+        ),
+      );
 
   List<Widget> passwordForm() {
     return [
       TextField(
         controller: currentController,
         obscureText: true,
-        decoration: InputDecoration(labelText: 'Mật khẩu hiện tại', errorText: currentError),
+        decoration: InputDecoration(labelText: 'Mật khẩu hiện tại', prefixIcon: const Icon(Icons.lock_outline), errorText: currentError),
       ),
       const SizedBox(height: 16),
       TextField(
         controller: newController,
         obscureText: true,
-        decoration: InputDecoration(labelText: 'Mật khẩu mới', errorText: newError),
+        decoration: InputDecoration(labelText: 'Mật khẩu mới', prefixIcon: const Icon(Icons.key_outlined), errorText: newError),
       ),
       const SizedBox(height: 16),
       TextField(
         controller: confirmController,
         obscureText: true,
-        decoration: InputDecoration(labelText: 'Nhập lại mật khẩu mới', errorText: confirmError),
+        decoration: InputDecoration(labelText: 'Nhập lại mật khẩu mới', prefixIcon: const Icon(Icons.key_outlined), errorText: confirmError),
       ),
       const SizedBox(height: 16),
       FilledButton(onPressed: savingPassword ? null : changePassword, child: const Text('Đổi mật khẩu')),

@@ -4,6 +4,12 @@ const argon2 = require('argon2');
 const jwt = require('jsonwebtoken');
 
 jest.mock('../src/utils/push', () => ({ send: jest.fn(async () => []) }));
+// Cloudinary giả lập: tải ảnh bằng chứng (FR-51) xong ngay, không chờ thử lại thật khi thiếu CLOUDINARY_URL
+jest.mock('../src/utils/media', () => ({
+  ...jest.requireActual('../src/utils/media'),
+  upload: jest.fn(async () => ({ publicId: 'eldercare/incidents/x/a', resourceType: 'image', format: 'jpg', bytes: 3 })),
+  signedUrl: jest.fn((m) => 'https://signed.example/' + m.publicId),
+}));
 const push = require('../src/utils/push');
 const app = require('../src/app');
 const { connectDb } = require('../src/config/db');
@@ -17,12 +23,22 @@ const RescueMission = require('../src/models/RescueMission.model');
 let server;
 let baseUrl;
 
-async function api(method, path, { token, body, deviceKey } = {}) {
+// photo: ảnh bằng chứng (multipart) khi hoàn tất nhiệm vụ (FR-51)
+async function api(method, path, { token, body, deviceKey, photo } = {}) {
   const headers = {};
   if (token) headers.Authorization = 'Bearer ' + token;
   if (deviceKey) headers['X-Device-Key'] = deviceKey;
-  if (body) headers['Content-Type'] = 'application/json';
-  const res = await fetch(baseUrl + '/api/v1' + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  let payload;
+  if (photo) {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(body || {})) form.append(k, v);
+    form.append('photo', new Blob([Buffer.from([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }), 'evidence.jpg');
+    payload = form;
+  } else if (body) {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+  const res = await fetch(baseUrl + '/api/v1' + path, { method, headers, body: payload });
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
@@ -82,6 +98,9 @@ test('#45 không gói → không tạo sự cố, noPlan, người thân nhận 
   expect(push.send).toHaveBeenCalledWith(['token-nguoi-than', 'token-hong'], expect.objectContaining({ type: 'SOS_NO_PLAN', id: expect.anything() }));
   const list = await api('GET', '/notifications', { token: fam });
   expect(list.body.data.items[0]).toMatchObject({ type: 'SOS_NO_PLAN', refId: elderId, readAt: null });
+  // Trong app ghi rõ NCT nào; push ra màn khóa vẫn là câu chung, không tên (api-spec §5)
+  expect(list.body.data.items[0].content).toContain('Không Gói vừa bấm SOS');
+  expect(push.send.mock.calls.at(-1)[1].body).toBe('Người thân của bạn vừa bấm SOS.');
 });
 
 test('#45 sai vị trí / cause → VALIDATION_ERROR; thiếu khóa thiết bị → DEVICE_KEY_INVALID', async () => {
@@ -142,7 +161,7 @@ describe('NCT có gói Basic', () => {
     // Hoàn tất → INCIDENT_CLOSED tới người thân + máy NCT
     push.send.mockClear();
     await api('PUT', `/missions/${m.body.data.id}/status`, { token: res, body: { status: 'HANDLING' } });
-    await api('PUT', `/missions/${m.body.data.id}/status`, { token: res, body: { status: 'COMPLETED' } });
+    await api('PUT', `/missions/${m.body.data.id}/status`, { token: res, body: { status: 'COMPLETED' }, photo: true });
     expect(push.send.mock.calls.map(([tokens, msg]) => [msg.type, tokens])).toEqual([
       ['INCIDENT_CLOSED', ['token-nguoi-than']],
       ['INCIDENT_CLOSED', ['token-may-nct-Có Gói']],

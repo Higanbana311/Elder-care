@@ -8,12 +8,13 @@ const Incident = require('../models/Incident.model');
 const Elder = require('../models/Elder.model');
 const User = require('../models/User.model');
 const Profile = require('../models/Profile.model');
-const MedicalRecord = require('../models/MedicalRecord.model');
+const Media = require('../models/Media.model');
 const { AppError } = require('../utils/errors');
 const { AVAILABILITY } = require('../utils/enums');
 const { canAccessIncident } = require('../utils/access');
-const { decrypt } = require('../utils/crypto');
+const media = require('../utils/media');
 const check = require('../utils/validators');
+const C = require('../config/constants');
 const socket = require('../socket');
 const authService = require('./auth.service');
 const notifications = require('./notifications.service');
@@ -51,13 +52,12 @@ async function toMissions(missions) {
   }));
 }
 
-// MissionDetail: + NCT (kèm nhóm máu, danh sách bệnh), vị trí, nguồn sự cố, ghi chú y tế quan trọng (dị ứng, bệnh nền) cho R02
+// MissionDetail: + NCT (kèm nhóm máu, tiền sử bệnh, thuốc đang dùng), vị trí, nguồn sự cố cho R02
 async function toDetail(mission) {
-  const [[base], elder, incident, notes] = await Promise.all([
+  const [[base], elder, incident] = await Promise.all([
     toMissions([mission]),
     Elder.findById(mission.elderId),
     Incident.findById(mission.incidentId),
-    MedicalRecord.find({ elderId: mission.elderId, type: { $in: ['ALLERGY', 'CHRONIC'] } }).sort({ recordDate: -1 }),
   ]);
   return {
     ...base,
@@ -68,11 +68,10 @@ async function toDetail(mission) {
       address: elder.address,
       phone: elder.phone || null,
       bloodType: elder.bloodType || null,
-      conditions: elder.conditionList(),
+      ...elder.history(),
     },
     location: incident.location || null,
     incidentSource: incident.source,
-    medicalNotes: notes.map((r) => ({ type: r.type, medicalHistory: decrypt(r.medicalHistory) })),
   };
 }
 
@@ -86,6 +85,24 @@ async function findMission(missionId) {
 // Ghi một dòng vào lịch sử thao tác của sự cố
 function timelineEntry(actorId, action, detail) {
   return { $push: { timeline: { at: new Date(), actorId, action, detail } } };
+}
+
+// Tải ảnh bằng chứng lúc hoàn tất nhiệm vụ lên nền (không chờ), giống saveEvidence của incidents.service (LLD §4.2)
+async function uploadEvidencePhoto(doc, buffer, incident) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const saved = await media.upload(buffer, { folder: 'eldercare/incidents/' + doc.incidentId });
+      doc.set({ ...saved, status: 'READY' });
+      await doc.save();
+      socket.emitIncidentUpdated(incident);
+      return;
+    } catch (err) {
+      console.error(`Tải ảnh bằng chứng lỗi (lần ${attempt}/3)`, err.message);
+      if (attempt < 3) await new Promise((r) => setTimeout(r, C.MEDIA_RETRY_SECONDS * 1000));
+    }
+  }
+  doc.status = 'FAILED';
+  await doc.save();
 }
 
 // ---------- Dùng chung với incidents.service ----------
@@ -162,14 +179,16 @@ async function get(user, missionId) {
   return toDetail(mission);
 }
 
-// #50 PUT /missions/:id/status { status: HANDLING|COMPLETED, note? } — LLD §4.4
-// Hoàn tất → cùng transaction: NV về Rảnh, sự cố CLOSED RESCUED (QT-08).
-async function updateStatus(user, missionId, { status, note } = {}) {
+// #50 PUT /missions/:id/status { status: HANDLING|COMPLETED, note? } + tệp photo khi COMPLETED — LLD §4.4
+// Hoàn tất → cùng transaction: NV về Rảnh, sự cố CLOSED RESCUED (QT-08). Bắt buộc 1 ảnh bằng chứng (FR-51).
+async function updateStatus(user, missionId, { status, note } = {}, photo) {
   requireRole(user, 'RESPONDER');
-  check.throwIfInvalid({
+  const results = {
     status: status ? check.oneOf(status, Object.keys(PREVIOUS)) : 'Vui lòng chọn trạng thái',
     note: check.text(note),
-  });
+  };
+  if (status === 'COMPLETED') results.photo = check.evidencePhoto(photo);
+  check.throwIfInvalid(results);
   const mission = await findMission(missionId);
   if (!mission.responderId.equals(user._id)) throw new AppError('FORBIDDEN');
 
@@ -198,7 +217,9 @@ async function updateStatus(user, missionId, { status, note } = {}) {
   const incident = await Incident.findById(mission.incidentId);
   socket.emitIncidentUpdated(incident);
   if (status === 'COMPLETED') {
-    await notifications.notify(await notifications.familyOf(incident.elderId), 'INCIDENT_CLOSED', incident._id);
+    const doc = await Media.create({ incidentId: incident._id, elderId: incident.elderId, type: 'IMAGE', capturedAt: now, source: 'RESPONDER' });
+    uploadEvidencePhoto(doc, photo.buffer, incident); // cố ý không await
+    await notifications.notify(await notifications.familyOf(incident.elderId), 'INCIDENT_CLOSED', incident._id, { elderId: incident.elderId });
     await notifications.notifyDevice(incident.elderId, 'INCIDENT_CLOSED', incident._id);
   }
   return toDetail(updated);
@@ -249,8 +270,8 @@ async function dispatch(user, incidentId, { responderId } = {}) {
     throw err;
   }
   socket.emitIncidentUpdated(incident);
-  await notifications.notify([mission.responderId], 'MISSION_ASSIGNED', mission._id);
-  await notifications.notify(await notifications.familyOf(incident.elderId), 'INCIDENT_DISPATCHED', incident._id);
+  await notifications.notify([mission.responderId], 'MISSION_ASSIGNED', mission._id, { elderId: incident.elderId });
+  await notifications.notify(await notifications.familyOf(incident.elderId), 'INCIDENT_DISPATCHED', incident._id, { elderId: incident.elderId });
   await notifications.notifyDevice(incident.elderId, 'INCIDENT_DISPATCHED', incident._id);
   return (await toMissions([mission]))[0];
 }
@@ -278,7 +299,7 @@ async function cancel(user, missionId, { reason } = {}) {
   });
   if (!updated) throw new AppError('MISSION_INVALID_TRANSITION', { details: { current: (await RescueMission.findById(mission._id)).status } });
   socket.emitIncidentUpdated(incident);
-  await notifications.notify([updated.responderId], 'MISSION_CANCELLED', updated._id);
+  await notifications.notify([updated.responderId], 'MISSION_CANCELLED', updated._id, { elderId: incident.elderId });
   return (await toMissions([updated]))[0];
 }
 

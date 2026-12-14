@@ -8,7 +8,7 @@ const { AppError } = require('../utils/errors');
 const check = require('../utils/validators');
 const push = require('../utils/push');
 
-// Câu chung theo loại (api-spec §5) — không tên, không chỉ số sức khỏe
+// Câu push theo loại (api-spec §5) — hiện trên màn khóa, đi qua máy chủ Google: không tên, không chỉ số sức khỏe
 const BODIES = {
   INCIDENT_NEW: 'Có sự cố cần bạn xác nhận. Mở ứng dụng để xem.',
   INCIDENT_DISPATCHED: 'Nhân viên hỗ trợ đang đến.',
@@ -19,6 +19,20 @@ const BODIES = {
   SUBSCRIPTION_ACTIVE: 'Gói dịch vụ đã được kích hoạt.',
   DEVICE_OFFLINE: 'Một thiết bị đã mất kết nối.',
   WEARABLE_LOW_BATTERY: 'Vòng tay sắp hết pin.',
+};
+
+// Câu lưu trong danh sách thông báo (F20 — phải đăng nhập mới xem): ghi rõ NCT nào, thiết bị nào.
+// d = { name: tên NCT, device: 'Vòng tay' | 'Điện thoại' | 'Camera "…"', battery }
+const CONTENTS = {
+  INCIDENT_NEW: (d) => `Có sự cố với ${d.name}. Mở để xem và xác nhận.`,
+  INCIDENT_DISPATCHED: (d) => `Nhân viên hỗ trợ đang đến chỗ ${d.name}.`,
+  INCIDENT_CLOSED: (d) => `Sự cố của ${d.name} đã được xử lý xong.`,
+  SOS_NO_PLAN: (d) => `${d.name} vừa bấm SOS. Chưa có gói dịch vụ nên trung tâm không nhận được, hãy liên lạc ngay.`,
+  MISSION_ASSIGNED: (d) => `Nhiệm vụ cứu hộ mới: ${d.name}.`,
+  MISSION_CANCELLED: (d) => `Nhiệm vụ cứu hộ cho ${d.name} đã bị hủy.`,
+  SUBSCRIPTION_ACTIVE: (d) => `Gói dịch vụ của ${d.name} đã được kích hoạt.`,
+  DEVICE_OFFLINE: (d) => `${d.device} của ${d.name} đã mất kết nối.`,
+  WEARABLE_LOW_BATTERY: (d) => `Vòng tay của ${d.name} sắp hết pin (còn ${d.battery}%).`,
 };
 
 const toNotification = (n) => ({
@@ -33,11 +47,14 @@ const toNotification = (n) => ({
 
 // ---------- Dùng chung ----------
 
-// Gửi cho tài khoản (người thân / NV hiện trường): lưu bản ghi rồi push tới mọi máy của họ; token hỏng thì xóa
-async function notify(userIds, type, refId) {
+// Gửi cho tài khoản (người thân / NV hiện trường): lưu bản ghi rồi push tới mọi máy của họ; token hỏng thì xóa.
+// about = { elderId, device?, battery? } → câu lưu trong app có tên NCT (CONTENTS); push vẫn dùng câu chung (BODIES).
+async function notify(userIds, type, refId, about = null) {
   try {
     const body = BODIES[type];
-    await Notification.insertMany(userIds.map((userId) => ({ userId, type, refId, title: 'ElderCare', content: body })));
+    const elder = about && (await Elder.findById(about.elderId));
+    const content = elder ? CONTENTS[type]({ ...about, name: elder.fullName }) : body;
+    await Notification.insertMany(userIds.map((userId) => ({ userId, type, refId, title: 'ElderCare', content })));
     const users = await User.find({ _id: { $in: userIds }, status: 'ACTIVE' });
     const bad = await push.send(users.flatMap((u) => u.fcmTokens), { type, id: refId, body });
     if (bad.length) await User.updateMany({ _id: { $in: userIds } }, { $pull: { fcmTokens: { $in: bad } } });

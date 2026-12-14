@@ -1,6 +1,7 @@
 // SCR-C11 — Gói dịch vụ (FR-62) — chỉ Admin
 // API: #66 GET /admin/packages · #67 POST /admin/packages · #68 PUT /admin/packages/:id
 //      #68b GET /admin/packages/:id/history (lịch sử tạo / sửa: ai, lúc nào, trường nào cũ → mới)
+//      #66b GET /admin/packages/:id/subscribers (NCT đang dùng gói — bấm "N NCT" ở cột Đang dùng)
 //
 // Quy tắc nghiệp vụ:
 //   - Không xóa gói (có thể đã có người mua) — chỉ tắt "Đang bán".
@@ -9,7 +10,7 @@
 import { App, Button, Form, Input, InputNumber, Modal, Select, Space, Switch, Table, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { callApi } from '../../api.js'
-import { TIER_LABELS, formatTime } from '../../labels.js'
+import { TIER_LABELS, formatDate, formatTime } from '../../labels.js'
 
 // ---------- Hàm định dạng ----------
 
@@ -49,6 +50,30 @@ function formatFieldValue(field, value) {
 }
 
 // Cột của bảng lịch sử
+// ---------- NCT đang dùng gói ----------
+
+// Cột của bảng "NCT đang dùng gói" (sắp hết hạn ở trên)
+const SUBSCRIBER_COLUMNS = [
+  {
+    title: 'Người cao tuổi',
+    dataIndex: 'elder',
+    render: (elder) =>
+      !elder ? (
+        '—'
+      ) : (
+        <>
+          {elder.fullName} {elder.deleted && <Tag>Đã xóa hồ sơ</Tag>}
+        </>
+      ),
+  },
+  { title: 'SĐT NCT', dataIndex: ['elder', 'phone'], render: (phone) => phone || '—' },
+  { title: 'Người thân đã mua', dataIndex: ['buyer', 'fullName'], render: (name) => name || '—' },
+  { title: 'SĐT người thân', dataIndex: ['buyer', 'phone'], render: (phone) => phone || '—' },
+  { title: 'Bắt đầu', dataIndex: 'startDate', render: formatDate },
+  { title: 'Hết hạn', dataIndex: 'endDate', render: formatDate },
+  { title: 'Đã trả', dataIndex: 'amount', render: formatMoney },
+]
+
 const HISTORY_COLUMNS = [
   { title: 'Thời gian', dataIndex: 'at', width: 140, render: formatTime },
   { title: 'Người sửa', dataIndex: 'by', width: 150, render: (by) => by.fullName ?? '—' },
@@ -91,6 +116,8 @@ export default function C11PackagesPage() {
   const [saving, setSaving] = useState(false) // true = đang lưu (nút Lưu hiện vòng xoay)
   const [historyPackage, setHistoryPackage] = useState(null) // gói đang xem lịch sử (null = đóng)
   const [history, setHistory] = useState(null) // null = đang tải
+  const [subscribersPackage, setSubscribersPackage] = useState(null) // gói đang xem danh sách NCT (null = đóng)
+  const [subscribers, setSubscribers] = useState(null) // null = đang tải
   const [form] = Form.useForm()
   const { message } = App.useApp()
 
@@ -138,6 +165,18 @@ export default function C11PackagesPage() {
       })
   }
 
+  // ---------- Xem NCT đang dùng một gói ----------
+  function openSubscribers(pkg) {
+    setSubscribersPackage(pkg)
+    setSubscribers(null)
+    callApi('GET', `/admin/packages/${pkg.id}/subscribers`)
+      .then(setSubscribers)
+      .catch((error) => {
+        message.error(error.message)
+        setSubscribers([])
+      })
+  }
+
   // ---------- Lưu (thêm mới hoặc sửa) ----------
   async function savePackage(values) {
     setSaving(true)
@@ -173,7 +212,19 @@ export default function C11PackagesPage() {
     { title: 'Thời hạn', dataIndex: 'durationDays', render: (days) => `${days} ngày` },
     { title: 'Giá', dataIndex: 'price', render: formatMoney },
     // Số người già đang dùng gói (backend đếm, chỉ tính gói còn hiệu lực)
-    { title: 'Đang dùng', dataIndex: 'activeCount', render: (count) => `${count} NCT` },
+    {
+      title: 'Đang dùng',
+      dataIndex: 'activeCount',
+      // Có NCT đang dùng → bấm để xem danh sách; 0 NCT → chữ thường
+      render: (count, pkg) =>
+        count > 0 ? (
+          <Button type="link" style={{ padding: 0 }} onClick={() => openSubscribers(pkg)}>
+            {count} NCT
+          </Button>
+        ) : (
+          '0 NCT'
+        ),
+    },
     {
       title: 'Trạng thái',
       dataIndex: 'active',
@@ -262,6 +313,25 @@ export default function C11PackagesPage() {
             <Switch />
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* NCT đang dùng gói: sắp hết hạn ở trên */}
+      <Modal
+        title={subscribersPackage ? `NCT đang dùng gói — ${subscribersPackage.name}` : 'NCT đang dùng gói'}
+        open={subscribersPackage !== null}
+        footer={null}
+        width={960}
+        onCancel={() => setSubscribersPackage(null)}
+      >
+        <Table
+          rowKey="subscriptionId"
+          size="small"
+          loading={subscribers === null}
+          columns={SUBSCRIBER_COLUMNS}
+          dataSource={subscribers ?? []}
+          pagination={{ pageSize: 10, hideOnSinglePage: true }}
+          locale={{ emptyText: 'Hiện không có NCT nào đang dùng gói này' }}
+        />
       </Modal>
 
       {/* Lịch sử chỉnh sửa: mới nhất ở trên */}

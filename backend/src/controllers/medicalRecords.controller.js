@@ -4,7 +4,7 @@ const medicalRecordsService = require('../services/medicalRecords.service');
 
 async function list(req, res) {
   const { user } = await authService.checkLogin(req);
-  res.json({ data: await medicalRecordsService.list(user, req.params.id, req.query) });
+  res.json({ data: await medicalRecordsService.list(user, req.params.id) });
 }
 
 async function create(req, res) {

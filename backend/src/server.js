@@ -5,7 +5,7 @@ const app = require('./app');
 const socket = require('./socket');
 const deviceMonitor = require('./jobs/deviceMonitor');
 const camerasService = require('./services/cameras.service');
-
+require('dns').setServers(['8.8.8.8', '1.1.1.1']);
 async function start() {
   try {
     await connectDb();

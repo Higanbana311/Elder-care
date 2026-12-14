@@ -144,7 +144,7 @@ Giai đoạn 1 làm **đủ toàn bộ BR** (D-08).
 | BR-11 | **Dịch vụ AI** phân tích camera của NCT có gói còn hạn **24/7**, phát hiện ngã, gửi **ảnh + clip** (lưu Cloudinary) → tạo **cảnh báo sự cố** | Cao | BG-01, BG-02 |
 | BR-12 | Vòng tay gửi **nhịp tim**, **SpO2** (chỉ hiển thị, tham khảo — D-56), trạng thái đeo, pin qua điện thoại NCT; **nhịp tim ngoài ngưỡng liên tục 2 phút** → cảnh báo sự cố (Advanced) | Cao | BG-05 |
 | BR-13 | NCT **giữ nút SOS 3 giây** — trên màn hình điện thoại hoặc **nút trên vòng tay** (D-57) → cảnh báo sự cố kèm **vị trí GPS** (D-52). Không có gói còn hạn → chỉ thông báo người thân | Cao | BG-01 |
-| BR-29 | **Vòng tay phát hiện ngã** (gia tốc kế) khi đang đeo → cảnh báo sự cố kèm vị trí GPS ngay, không đếm ngược hủy (D-58, Advanced) | Cao | BG-01 |
+| BR-29 | **Vòng tay phát hiện ngã** (gia tốc kế; không cần cảm biến thấy da — D-59) → cảnh báo sự cố kèm vị trí GPS ngay, không đếm ngược hủy (D-58, Advanced) | Cao | BG-01 |
 | BR-14 | Camera hoặc vòng tay **mất kết nối / pin yếu** → hiện trên danh sách theo dõi và báo người thân | TB | BG-01 |
 
 ### 5.5 Trung tâm theo dõi (nhân viên theo dõi)
@@ -290,9 +290,10 @@ D-25 thanh toán VNPay/MoMo sandbox, chỉ kích hoạt khi IPN hợp lệ, cộ
 | D-53 | 2026-12-06 | Người thân trong xử lý sự cố (swimlane 1.2.2 mới) | Người thân nhận thông báo sự cố, chọn "Tôi tự xử lý được" (đóng sự cố, hủy nhiệm vụ nếu có) hoặc "Cần trung tâm hỗ trợ". **Nhân viên không bị chặn chờ** câu trả lời (sự cố khẩn cấp, người thân có thể không xem điện thoại). Người thân hủy được **cả khi đã điều người** — nhân viên hiện trường nhận thông báo hủy ngay — **chủ dự án chốt** |
 | D-54 | 2026-12-06 | Bước nhiệm vụ cứu hộ | Theo swimlane: **Nhận → Đang xử lý → Hoàn tất** (`ASSIGNED → HANDLING → COMPLETED`), bỏ "Đang đến / Đã đến" |
 | D-55 | 2026-12-06 | Thông báo khi gọi xe ngoài | Chỉ gửi **thông báo hoàn tất** (bỏ loại riêng "đã gọi xe ngoài"); kết quả hiện trong chi tiết sự cố |
-| D-56 | 2026-12-07 | SpO2 (CR-05) | Vòng tay đo SpO2 bằng MAX30102 sẵn có; **chỉ hiển thị** nhãn "tham khảo", **không** ngưỡng, **không** tạo sự cố (đo ở cổ tay kém chính xác) |
+| D-56 | 2026-12-07 | SpO2 (CR-05) | Vòng tay đo SpO2 bằng MAX30102 sẵn có; **chỉ hiển thị** nhãn "tham khảo", **không** ngưỡng, **không** tạo sự cố (đo ở cổ tay kém chính xác). 2026-12-14: bỏ chữ "tham khảo" ở F14, F15, C05 — **chủ dự án quyết định** |
 | D-57 | 2026-12-07 | Nút SOS trên vòng (CR-05) | Thêm 1 nút trên vòng; giữ 3 giây → máy NCT chạy đúng luồng SOS như nút trên màn hình |
 | D-58 | 2026-12-07 | Ngã bằng vòng tay (CR-05) | Lắp lại **MPU6050** (chỉ gia tốc kế); phát hiện ngã → **tạo sự cố ngay** nguồn "Ngã (vòng tay)", không cho hủy (vòng không có rung/còi; "Tôi ổn" đã bỏ — D-41); báo nhầm → nhân viên đóng "Không cần xử lý" |
+| D-59 | 2026-12-14 | Ngã không cần "đang đeo" | Vòng báo ngã **cả khi cảm biến nhịp tim không thấy da**: vòng lệch khỏi da lúc ngã vẫn báo được. Chấp nhận báo nhầm khi vòng không đeo bị rơi (tháo ra thả xuống giường, rơi khỏi bàn); nhân viên đóng "Không cần xử lý" như D-58 — **chủ dự án quyết định** |
 
 ---
 
