@@ -32,6 +32,7 @@ export default function C04MonitorPage() {
   useSocketEvent('incident.new', load)
   useSocketEvent('incident.updated', load)
   useSocketEvent('elder.updated', load)
+  useSocketEvent('wearable.updated', load) // vòng chuyển / thôi "Chờ kiểm tra"
 
   const columns = [
     {
@@ -76,8 +77,24 @@ export default function C04MonitorPage() {
     {
       title: 'Vòng tay',
       dataIndex: 'wearableState',
-      render: (s) =>
-        s === 'ONLINE' ? 'Hoạt động' : s === 'OFFLINE' ? <Typography.Text type="danger">Mất kết nối</Typography.Text> : s === 'NEVER' ? 'Chưa kết nối' : '—',
+      render: (s, e) => (
+        <>
+          {s === 'ONLINE' ? 'Hoạt động' : s === 'OFFLINE' ? <Typography.Text type="danger">Mất kết nối</Typography.Text> : s === 'NEVER' ? 'Chưa kết nối' : '—'}
+          {/* Vòng "Chờ kiểm tra": nhãn cam, bấm mở "Thiết bị cần xử lý" — không tô đỏ dòng (đỏ chỉ dành cho sự cố) */}
+          {e.wearableStatus === 'PENDING_CHECK' && (
+            <Tag
+              color="orange"
+              style={{ marginLeft: 8, cursor: 'pointer' }}
+              onClick={(ev) => {
+                ev.stopPropagation()
+                navigate('/monitor/devices')
+              }}
+            >
+              Chờ kiểm tra
+            </Tag>
+          )}
+        </>
+      ),
     },
     {
       title: 'Máy NCT',

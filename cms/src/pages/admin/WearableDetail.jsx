@@ -7,6 +7,14 @@ import { callApi } from '../../api.js'
 import { formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
 
+// Trạng thái lần báo nhân viên trực → [nhãn, màu]
+export const REPORT_STATUS = {
+  OPEN: ['Chờ NV tiếp nhận', 'gold'],
+  ACCEPTED: ['NV đã tiếp nhận', 'gold'],
+  DISPATCHED: ['Đã điều NV hiện trường', 'blue'],
+  RESOLVED: ['Đã xử lý', 'green'],
+}
+
 export const WEARABLE_STATUS = {
   IN_STOCK: ['Trong kho', 'blue'],
   ASSIGNED: ['Đang dùng', 'green'],
@@ -239,23 +247,28 @@ export default function WearableDetail({ wearableId, onClose, onChanged }) {
             </Space>
           )}
 
-          {/* Các lần đã báo NV theo dõi phụ trách NCT (mất / hỏng / lâu không hoạt động) — phần NV xử lý chưa làm */}
+          {/* Các lần đã báo NV theo dõi phụ trách NCT — trạng thái xử lý do NV theo dõi cập nhật (Thiết bị cần xử lý) */}
           {reports.length > 0 && (
             <div>
               <Typography.Title level={5}>Đã báo nhân viên trực</Typography.Title>
               <Timeline
                 items={reports.map((r) => ({
                   key: r.id,
-                  color: r.status === 'OPEN' ? 'gold' : 'green',
+                  color: REPORT_STATUS[r.status][1],
                   children: (
                     <>
-                      <Tag color={r.status === 'OPEN' ? 'gold' : 'green'}>{r.status === 'OPEN' ? 'Chờ xử lý' : 'Đã xử lý'}</Tag>
+                      <Tag color={REPORT_STATUS[r.status][1]}>{REPORT_STATUS[r.status][0]}</Tag>
                       <Typography.Text type="secondary">
                         {formatTime(r.createdAt)} · {r.createdBy.fullName}
                       </Typography.Text>
                       <div>
                         Gửi tới: {r.monitor.fullName} ({r.monitor.phone})
                       </div>
+                      {r.responder && (
+                        <div>
+                          NV hiện trường: {r.responder.fullName} ({r.responder.phone}) · {formatTime(r.dispatchedAt)}
+                        </div>
+                      )}
                       <Typography.Text italic>{r.message}</Typography.Text>
                     </>
                   ),
