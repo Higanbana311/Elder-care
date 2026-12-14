@@ -39,7 +39,7 @@ router.post(
   controller.sos,
 );
 
-// #46 Nhịp tim từ vòng tay (cần Advanced + vòng đã ghép); gửi bù tối đa 360 bản ghi / 1 giờ
+// #46 Nhịp tim từ vòng tay (cần Advanced + vòng đã ghép); gửi bù tối đa 1200 bản ghi / 1 giờ
 router.post(
   '/heart-rate',
   // #swagger.tags = ['Device']

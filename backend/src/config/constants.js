@@ -47,8 +47,8 @@ module.exports = {
   HR_HIGH: 130,
   HR_WINDOW_MINUTES: 2,
   HR_MIN_READINGS: 6,
-  // Mỗi lần gửi tối đa 360 bản ghi (1 giờ × CFG-04 10 s), bản ghi không cũ hơn 1 giờ (api-spec #46)
-  HR_MAX_READINGS: 360,
+  // Mỗi lần gửi tối đa 360 bản ghi (1 giờ × CFG-04 3 s), bản ghi không cũ hơn 1 giờ (api-spec #46)
+  HR_MAX_READINGS: 1200,
   HR_MAX_AGE_MINUTES: 60,
   // CFG-08: giữ dữ liệu nhịp tim 30 ngày (TTL)
   HR_KEEP_DAYS: 30,

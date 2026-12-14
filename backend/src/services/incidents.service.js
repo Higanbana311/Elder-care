@@ -185,7 +185,7 @@ async function raise(elderId, source, { at = new Date(), cameraId, confidence, l
   if (location) merge.$set = { location };
   if (series) merge.$set = { ...merge.$set, heartRateSeries: series };
 
-  // Nhịp tim vẫn bất thường mỗi lần máy NCT gửi (10 giây): sự cố mở đã có nguồn HEART_RATE thì chỉ cập nhật chuỗi, không báo lại
+  // Nhịp tim vẫn bất thường mỗi lần máy NCT gửi (CFG-04): sự cố mở đã có nguồn HEART_RATE thì chỉ cập nhật chuỗi, không báo lại
   if (source === 'HEART_RATE') {
     const known = await Incident.findOneAndUpdate(
       { elderId, status: { $in: OPEN }, 'sources.source': 'HEART_RATE' },

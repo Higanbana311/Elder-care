@@ -197,7 +197,7 @@ tương ứng trong app / dịch vụ AI); đổi bằng cách sửa file và kh
 | CFG-01 | Hạn mã QR gắn máy | 5 phút | FR-12 |
 | CFG-02 | Ngưỡng nhịp tim thấp / cao | < 45 / > 130 lần/phút | FR-31 |
 | CFG-03 | Thời gian ngoài ngưỡng liên tục để cảnh báo | 2 phút | FR-31 |
-| CFG-04 | Chu kỳ máy NCT gửi nhịp tim | 10 giây | FR-31, FR-42 |
+| CFG-04 | Chu kỳ máy NCT gửi nhịp tim | 3 giây | FR-31, FR-42 |
 | CFG-05 | Coi vòng tay / máy NCT mất kết nối sau | 2 phút không có dữ liệu | FR-33 |
 | CFG-06 | Pin vòng tay yếu | < 20 % | FR-33 |
 | CFG-07 | AI: độ tin cậy ngã tối thiểu / thời gian nằm tối thiểu | 0,6 / 10 giây | FR-30 |
