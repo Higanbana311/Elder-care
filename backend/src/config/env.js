@@ -22,6 +22,11 @@ const env = {
   MEDIAMTX_API: process.env.MEDIAMTX_API || null, // vd http://localhost:9997
   MEDIAMTX_HLS: process.env.MEDIAMTX_HLS || null, // vd http://localhost:8888
 
+  // Camera Wi-Fi Imou qua cloud (imou.service). Thiếu thì chỉ thêm được camera RTSP.
+  IMOU_APP_ID: process.env.IMOU_APP_ID || null,
+  IMOU_APP_SECRET: process.env.IMOU_APP_SECRET || null,
+  IMOU_DATACENTER: process.env.IMOU_DATACENTER || 'sg', // sg = Đông Nam Á
+
   // Địa chỉ backend nhìn từ Internet (Tailscale Funnel) — cổng thanh toán gọi IPN / trả người dùng về đây
   PUBLIC_URL: process.env.PUBLIC_URL || 'http://localhost:3000',
   // Cổng thanh toán sandbox (FR-21). Thiếu khóa thì đăng ký gói qua cổng đó báo PAYMENT_GATEWAY_ERROR.

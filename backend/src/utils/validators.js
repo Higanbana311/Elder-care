@@ -101,6 +101,11 @@ function cameraName(v) {
   return typeof v === 'string' && v.trim().length >= 2 && v.trim().length <= 50 ? null : 'Tên camera từ 2–50 ký tự';
 }
 
+// Số serial in trên camera (mã quản lí): 6–32 ký tự, chỉ chữ, số và dấu "-" (gọi sau khi bỏ khoảng trắng, viết hoa)
+function cameraSerial(v) {
+  return typeof v === 'string' && /^[A-Z0-9-]{6,32}$/.test(v) ? null : 'Số serial 6–32 ký tự, chỉ gồm chữ, số và dấu -';
+}
+
 // Vị trí phòng: bắt buộc, ≤ 50 ký tự (FR-13)
 function roomLocation(v) {
   return typeof v === 'string' && v.trim() !== '' && v.trim().length <= 50 ? null : 'Vị trí phòng bắt buộc, tối đa 50 ký tự';
@@ -176,6 +181,7 @@ module.exports = {
   medicalFile,
   evidencePhoto,
   cameraName,
+  cameraSerial,
   roomLocation,
   rtspUrl,
   oneOf,

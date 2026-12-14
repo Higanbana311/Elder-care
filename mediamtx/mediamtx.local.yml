@@ -1,0 +1,27 @@
+# MediaMTX chạy thẳng trên máy (không Docker) — giống mediamtx.yml, chỉ khác:
+# - hỏi token ở localhost:3000 thay cho host.docker.internal
+# - mọi cổng chỉ nghe ở 127.0.0.1: người xem đi qua backend (<PUBLIC_URL>/live/...)
+# Chạy: mediamtx.exe mediamtx\mediamtx.local.yml  (xem README.md)
+
+logLevel: info
+
+api: yes
+apiAddress: 127.0.0.1:9997
+
+authMethod: http
+authHTTPAddress: http://127.0.0.1:3000/api/v1/internal/live-auth
+authHTTPExclude:
+  - action: api
+  - action: metrics
+  - action: pprof
+
+hls: yes
+hlsAddress: 127.0.0.1:8888
+rtsp: yes
+rtspAddress: 127.0.0.1:8554
+rtmp: no
+webrtc: no
+srt: no
+moq: no
+
+paths: {}

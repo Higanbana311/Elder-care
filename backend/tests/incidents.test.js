@@ -80,7 +80,7 @@ beforeAll(async () => {
   await giveBasic(elderX, family._id);
   await giveBasic(elderY, family._id);
   await Elder.updateOne({ _id: elderX }, { assignedTo: a._id });
-  const cam = (elderId) => api('POST', `/elders/${elderId}/cameras`, { token: fam, body: { name: 'Camera khách', roomLocation: 'Phòng khách', rtspUrl: 'rtsp://u:p@10.0.0.1/s' } });
+  const cam = (elderId) => api('POST', `/elders/${elderId}/cameras`, { token: fam, body: { serial: 'SN-' + elderId.slice(-8).toUpperCase(), name: 'Camera khách', roomLocation: 'Phòng khách', rtspUrl: 'rtsp://u:p@10.0.0.1/s' } });
   camX = (await cam(elderX)).body.data.id;
   camZ = (await cam(elderZ)).body.data.id;
 });
@@ -98,7 +98,7 @@ describe('API nội bộ cho AI', () => {
 
   test('#77 chỉ trả camera bật giám sát của NCT có gói, kèm RTSP thật', async () => {
     const res = await api('GET', '/internal/cameras', { headers: AI });
-    expect(res.body.data).toEqual([{ id: camX, elderId: elderX, rtspUrl: 'rtsp://u:p@10.0.0.1/s' }]);
+    expect(res.body.data).toEqual([{ id: camX, elderId: elderX, serial: 'SN-' + elderX.slice(-8).toUpperCase(), rtspUrl: 'rtsp://u:p@10.0.0.1/s' }]);
   });
 
   test('#79 báo ONLINE → trạng thái camera đổi', async () => {
@@ -154,7 +154,7 @@ describe('FR-30 / FR-43 / FR-44 sự cố', () => {
     const res = await api('GET', '/monitor/elders', { token: monA });
     expect(res.body.data.map((e) => e.fullName)).toEqual(['Bà Xuân', 'Ông Yên']);
     expect(res.body.data[0].openIncident).toMatchObject({ id: incidentId, status: 'NEW', source: 'CAMERA' });
-    expect(res.body.data[0].cameraStates).toEqual([{ id: camX, name: 'Camera khách', state: 'ONLINE' }]);
+    expect(res.body.data[0].cameraStates).toEqual([{ id: camX, serial: 'SN-' + elderX.slice(-8).toUpperCase(), name: 'Camera khách', state: 'ONLINE' }]);
   });
 
   test('#57 khi còn NEW → lỗi; #53 nhận → IN_PROGRESS', async () => {

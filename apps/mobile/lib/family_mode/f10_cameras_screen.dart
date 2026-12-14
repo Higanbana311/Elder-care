@@ -178,7 +178,9 @@ class _CamerasScreenState extends State<CamerasScreen> {
 
   // Dòng phụ của thẻ: "Phòng khách" hoặc "Phòng khách · lần cuối <ngày giờ>" nếu đã từng hoạt động.
   String cameraSubtitle(dynamic camera) {
-    if (camera['lastSeenAt'] == null) return camera['roomLocation'];
-    return '${camera['roomLocation']} · lần cuối ${formatDateTime(camera['lastSeenAt'])}';
+    final kind = camera['provider'] == 'IMOU' ? 'Imou' : 'RTSP'; // loại camera (F11)
+    final head = '${camera['roomLocation']} · $kind';
+    if (camera['lastSeenAt'] == null) return head;
+    return '$head · lần cuối ${formatDateTime(camera['lastSeenAt'])}';
   }
 }

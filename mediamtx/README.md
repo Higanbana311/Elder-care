@@ -20,6 +20,20 @@ MEDIAMTX_API=http://localhost:9997
 MEDIAMTX_HLS=http://localhost:8888
 ```
 
+### Không có Docker (Windows)
+
+Tải `mediamtx_<phiên bản>_windows_amd64.zip` ở https://github.com/bluenviron/mediamtx/releases, giải nén (chỉ cần
+`mediamtx.exe`), rồi chạy từ thư mục gốc dự án:
+
+```powershell
+& "<thư mục giải nén>\mediamtx.exe" mediamtx\mediamtx.local.yml
+```
+
+`mediamtx.local.yml` giống `mediamtx.yml` nhưng hỏi token ở `127.0.0.1:3000` (không qua `host.docker.internal`) và chỉ nghe ở
+`127.0.0.1`. Camera khai địa chỉ RTSP thật của nó (vd `rtsp://admin:<mã>@192.168.0.116:554/cam/realmonitor?channel=1&subtype=1`
+với Imou): MediaMTX chạy trên chính máy nên kéo thẳng từ camera, không cần MediaMTX trung gian. Máy chạy MediaMTX phải
+cùng mạng Wi-Fi với camera.
+
 Chỉ mở 8888 / 9997 cho `127.0.0.1`: người xem đi qua backend (`<PUBLIC_URL>/live/...`), backend chuyển tiếp sang 8888.
 Khởi động lại backend sau khi MediaMTX chạy (backend khai lại đường của mọi camera lúc khởi động).
 

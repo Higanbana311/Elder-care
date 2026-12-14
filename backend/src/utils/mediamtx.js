@@ -16,10 +16,16 @@ async function call(method, path, body) {
   }
 }
 
-// Khai / cập nhật đường xem của camera. sourceOnDemand: chỉ kéo RTSP khi có người xem (đỡ băng thông).
+// Khai / cập nhật đường xem của camera. source: RTSP của camera hoặc link HLS của cloud Imou.
+// sourceOnDemand: chỉ kéo hình khi có người xem (đỡ băng thông). Cloud Imou cần 10–20 giây mới có hình → chờ tối đa 30 giây.
 // rtspTransport tcp: UDP hay rớt gói qua NAT / Docker và mạng gia đình.
-function setPath(cameraId, rtspUrl) {
-  return call('POST', `/v3/config/paths/replace/cam_${cameraId}`, { source: rtspUrl, sourceOnDemand: true, rtspTransport: 'tcp' });
+function setPath(cameraId, source) {
+  return call('POST', `/v3/config/paths/replace/cam_${cameraId}`, {
+    source,
+    sourceOnDemand: true,
+    sourceOnDemandStartTimeout: source.startsWith('http') ? '30s' : '10s',
+    rtspTransport: 'tcp',
+  });
 }
 
 function removePath(cameraId) {
