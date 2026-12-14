@@ -1,6 +1,9 @@
 // SCR-F13 — Vòng tay (FR-14, FR-33). API #12 GET /elders/:id (lấy wearable) · #27 POST /elders/:id/wearable · #28 DELETE
 // Chưa có vòng: quét QR trên hộp (hoặc nhập mã) → ghép. Đã có: mã, model, kết nối, đang đeo, pin, lần cuối có dữ liệu, nút gỡ.
 // Mở từ F06 chỉ khi NCT có Advanced (F06 khóa mục này nếu không có).
+// Hỏi lại server mỗi 5 giây (như F14) để "Chưa kết nối" tự đổi thành "Đã kết nối" khi máy NCT vừa nối được vòng.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -23,11 +26,19 @@ class _WearableScreenState extends State<WearableScreen> {
   Map<String, dynamic>? elder;
   ApiError? error;
   bool busy = false;
+  Timer? poll;
 
   @override
   void initState() {
     super.initState();
     load();
+    poll = Timer.periodic(const Duration(seconds: 5), (_) => load());
+  }
+
+  @override
+  void dispose() {
+    poll?.cancel();
+    super.dispose();
   }
 
   Future<void> load() async {

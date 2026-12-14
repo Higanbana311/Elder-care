@@ -19,6 +19,7 @@ const BODIES = {
   SUBSCRIPTION_ACTIVE: 'Gói dịch vụ đã được kích hoạt.',
   DEVICE_OFFLINE: 'Một thiết bị đã mất kết nối.',
   WEARABLE_LOW_BATTERY: 'Vòng tay sắp hết pin.',
+  WEARABLE_CHANGED: 'Vòng tay vừa được cập nhật.', // chỉ gửi máy NCT: E03 hỏi lại server để nối / ngắt vòng ngay
 };
 
 // Câu lưu trong danh sách thông báo (F20 — phải đăng nhập mới xem): ghi rõ NCT nào, thiết bị nào.
@@ -63,7 +64,8 @@ async function notify(userIds, type, refId, about = null) {
   }
 }
 
-// Gửi cho máy NCT (chỉ push, không lưu): INCIDENT_DISPATCHED → E04 "Người hỗ trợ đang đến", INCIDENT_CLOSED → về E03
+// Gửi cho máy NCT (chỉ push, không lưu): INCIDENT_DISPATCHED → E04 "Người hỗ trợ đang đến", INCIDENT_CLOSED → về E03,
+// WEARABLE_CHANGED → E03 nối vòng mới ghép / ngắt vòng vừa gỡ ngay, không chờ lượt hỏi 60 giây
 async function notifyDevice(elderId, type, refId) {
   try {
     const elder = await Elder.findById(elderId);

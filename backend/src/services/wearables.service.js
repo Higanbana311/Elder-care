@@ -15,6 +15,7 @@ const { WEARABLE_STATUS, WEARABLE_ATTACHED, WEARABLE_CHECK_RESULTS } = require('
 const { canAccessElder } = require('../utils/access');
 const check = require('../utils/validators');
 const billingService = require('./billing.service');
+const notifications = require('./notifications.service');
 const socket = require('../socket');
 
 // Thao tác của Admin (#71): action → { từ trạng thái, sang trạng thái, ghi chú (lý do) bắt buộc? } (LLD §5.2)
@@ -151,6 +152,7 @@ async function pair(user, elderId, { wearableCode } = {}) {
     if (!w) throw new AppError('WEARABLE_NOT_AVAILABLE');
     await logEvent(w._id, 'PAIR', { fromStatus: 'IN_STOCK', toStatus: 'ASSIGNED', elderId: elder._id, reason: 'Người thân ghép vòng', user });
     emitUpdated(w._id);
+    await notifications.notifyDevice(elder._id, 'WEARABLE_CHANGED', w._id); // máy NCT nối vòng ngay; push lỗi chỉ ghi log
     return toWearable(w);
   } catch (err) {
     if (err.code === 11000) throw new AppError('WEARABLE_NOT_AVAILABLE'); // NCT vừa được ghép vòng khác cùng lúc
@@ -162,7 +164,9 @@ async function pair(user, elderId, { wearableCode } = {}) {
 async function unpair(user, elderId) {
   if (user.role !== 'FAMILY') throw new AppError('FORBIDDEN');
   const elder = await canAccessElder(user, elderId);
-  if (!(await release(elder._id, user))) throw new AppError('NOT_FOUND');
+  const w = await release(elder._id, user);
+  if (!w) throw new AppError('NOT_FOUND');
+  await notifications.notifyDevice(elder._id, 'WEARABLE_CHANGED', w._id);
 }
 
 // ---------- Job (deviceMonitor, mỗi 60 s) ----------
