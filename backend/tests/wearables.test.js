@@ -15,6 +15,7 @@ const Notification = require('../src/models/Notification.model');
 const HeartRateReading = require('../src/models/HeartRateReading.model');
 const { isAbnormal } = require('../src/services/heartRate.service');
 const deviceMonitor = require('../src/jobs/deviceMonitor');
+const notWorn = require('../src/services/notWorn.service');
 
 let server;
 let baseUrl;
@@ -167,6 +168,84 @@ test('FR-33: vòng / máy NCT quá 2 phút không gửi → DEVICE_OFFLINE 1 l�
   await Wearable.updateOne({ code: 'EC-0001' }, { lastSeenAt: old });
   await deviceMonitor.checkOnce();
   expect(await Notification.countDocuments({ type: 'DEVICE_OFFLINE' })).toBe(3);
+});
+
+describe('Admin — vòng tay đang dùng: NCT không đeo vòng quá 12 giờ → hệ thống tự cảnh báo Admin', () => {
+  let admin;
+  beforeAll(async () => {
+    admin = tokenOf(await createUser('0912700009', 'ADMIN', 'Quản trị'), 'CMS');
+  });
+  const band = () => Wearable.findOne({ code: 'EC-0001' });
+  const send = (rows) => api('POST', '/device/heart-rate', { deviceKey: keyA, body: { readings: rows } });
+  const ago = (min) => new Date(Date.now() - min * 60e3).toISOString();
+  const row = (worn, min) => ({ bpm: 80, spo2: 97, worn, battery: 80, time: ago(min) });
+
+  test('mốc tháo vòng: = bản ghi tháo đầu tiên; gửi tiếp vẫn tháo → giữ mốc; đeo lại → xóa; đeo rồi tháo trong 1 lần gửi → mốc mới', async () => {
+    await send([row(true, 30), row(false, 20), row(false, 15)]);
+    const first = (await band()).notWornSince;
+    expect(Math.round((Date.now() - first) / 60e3)).toBe(20);
+    await send([row(false, 10)]);
+    expect((await band()).notWornSince).toEqual(first);
+    await send([row(true, 5)]);
+    expect((await band()).notWornSince).toBeUndefined();
+    await send([row(false, 4), row(true, 3), row(false, 2), row(false, 1)]);
+    expect(Math.round((Date.now() - (await band()).notWornSince) / 60e3)).toBe(2);
+
+    // Bảng không còn nhịp tim lần đo cuối; biểu đồ 24 giờ kết thúc ở lúc tháo vòng
+    const item = (await api('GET', '/admin/not-worn', { token: admin })).body.data.items[0];
+    expect(item).not.toHaveProperty('latestHeartRate');
+    const chart = (await api('GET', `/admin/not-worn/${elderA}/heart-rate`, { token: admin })).body.data;
+    expect(chart).toMatchObject({ low: 45, high: 130, beforeRemoval: true, to: (await band()).notWornSince.toISOString() });
+    expect(chart.points.length).toBeGreaterThan(0);
+    expect(chart.points.every((pt) => new Date(pt.time) <= new Date(chart.to))).toBe(true);
+    expect((await api('GET', `/admin/not-worn/${elderA}/heart-rate`, { token: fam })).body.error.code).toBe('FORBIDDEN');
+  });
+
+  test('bảng: chưa quá 12 giờ → chưa cảnh báo; quá 12 giờ → hệ thống tự cảnh báo Admin (lên đầu, số đỏ), 12 giờ sau vẫn chưa đeo → cảnh báo lại; đeo lại → hết', async () => {
+    let data = (await api('GET', '/admin/not-worn', { token: admin })).body.data;
+    expect(data).toMatchObject({ alertHours: 12, overdueCount: 0 });
+    expect(data.items[0]).toMatchObject({ elder: { fullName: 'Bà An' }, family: { fullName: 'Người Thân', phone: '0912700001' }, wear: 'NOT_WORN', overdue: false, alertedAt: null, alertCount: 0 });
+    expect(data.items[0]).not.toHaveProperty('contacts');
+    // Thông tin NCT + vòng liên kết: tuổi, gói, máy NCT, model, ngày ghép (từ nhật ký PAIR)
+    expect(data.items[0].elder).toMatchObject({ age: expect.any(Number), plan: { tier: 'ADVANCED' }, device: { state: expect.any(String) } });
+    expect(data.items[0].wearable).toMatchObject({ code: 'EC-0001', model: 'v2', pairedAt: expect.any(String) });
+    expect((await notWorn.dueAlerts()).length).toBe(0); // chưa quá 12 giờ → chưa cảnh báo
+
+    // Quá 12 giờ → job cảnh báo đúng 1 lần, bảng hiện đã cảnh báo lúc nào / mấy lần
+    await Wearable.updateOne({ code: 'EC-0001' }, { notWornSince: new Date(Date.now() - 13 * 3600e3), $unset: { notWornAlertedAt: 1, notWornAlertCount: 1 } });
+    expect((await notWorn.dueAlerts()).length).toBe(1);
+    expect((await notWorn.dueAlerts()).length).toBe(0);
+    data = (await api('GET', '/admin/not-worn', { token: admin })).body.data;
+    expect(data).toMatchObject({ overdueCount: 1 });
+    expect(data.items[0]).toMatchObject({ overdue: true, notWornHours: 13, alertedAt: expect.any(String), alertCount: 1 });
+
+    // Lần cảnh báo gần nhất đã 12 giờ mà vẫn chưa đeo → cảnh báo lại, đếm lần 2
+    await Wearable.updateOne({ code: 'EC-0001' }, { notWornAlertedAt: new Date(Date.now() - 12.5 * 3600e3) });
+    expect((await notWorn.dueAlerts()).length).toBe(1);
+    expect((await Wearable.findOne({ code: 'EC-0001' })).notWornAlertCount).toBe(2);
+
+    // Không còn API ghi liên lạc thủ công
+    // NV theo dõi không có phần này: không có đường /monitor/not-worn
+    expect((await api('GET', '/monitor/not-worn', { token: mon })).status).toBe(404);
+
+    // Admin xem mọi NCT, kèm NV phụ trách; NV theo dõi không dùng được /admin/not-worn
+    const adm = (await api('GET', '/admin/not-worn', { token: admin })).body.data;
+    expect(adm).toMatchObject({ overdueCount: 1, items: [{ elder: { fullName: 'Bà An' }, monitor: { fullName: 'Nhân viên An' }, overdue: true, alertCount: 2 }] });
+    expect((await api('GET', '/admin/not-worn', { token: mon })).body.error.code).toBe('FORBIDDEN');
+    // Admin xem nhịp tim ở trang này (chủ dự án chốt, ngoại lệ NFR-16); NV theo dõi không dùng đường /admin
+    expect((await api('GET', `/admin/not-worn/${elderA}/heart-rate`, { token: admin })).status).toBe(200);
+    expect((await api('GET', `/admin/not-worn/${elderA}/heart-rate`, { token: mon })).body.error.code).toBe('FORBIDDEN');
+    expect((await api('GET', '/admin/not-worn/abc/heart-rate', { token: admin })).body.error.code).toBe('NOT_FOUND');
+
+    // Đeo lại → vẫn ở bảng nhưng là "Đang đeo", mốc + số lần cảnh báo bị xóa
+    await send([row(true, 0)]);
+    data = (await api('GET', '/admin/not-worn', { token: admin })).body.data;
+    expect(data).toMatchObject({ overdueCount: 0, items: [{ wear: 'WORN', notWornSince: null, notWornHours: null, overdue: false, alertedAt: null, alertCount: 0 }] });
+    expect(await Wearable.findOne({ code: 'EC-0001' })).toMatchObject({ notWornAlertedAt: undefined, notWornAlertCount: undefined });
+    // Đang đeo → biểu đồ 24 giờ tới lần cuối có dữ liệu
+    expect((await api('GET', `/admin/not-worn/${elderA}/heart-rate`, { token: admin })).body.data).toMatchObject({ beforeRemoval: false });
+    expect((await api('GET', '/admin/not-worn', { token: fam })).body.error.code).toBe('FORBIDDEN');
+  });
 });
 
 test('FR-14 gỡ vòng → IN_STOCK, máy NCT không còn mã vòng, gửi nhịp tim → WEARABLE_NOT_AVAILABLE', async () => {

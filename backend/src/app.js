@@ -50,6 +50,7 @@ app.use('/api/v1/cameras', require('./routes/cameras.routes'));
 app.use('/api/v1/admin', require('./routes/admin.routes'));
 app.use('/api/v1/incidents', require('./routes/incidents.routes'));
 app.use('/api/v1/monitor', require('./routes/monitor.routes'));
+app.use('/api/v1/wearable-checks', require('./routes/wearableChecks.routes')); // nhân viên cập nhật vòng "Chờ kiểm tra"
 app.use('/api/v1/internal', require('./routes/internal.routes'));
 app.use('/api/v1/responder', require('./routes/responder.routes'));
 app.use('/api/v1/missions', require('./routes/missions.routes'));

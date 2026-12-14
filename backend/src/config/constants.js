@@ -54,6 +54,11 @@ module.exports = {
   HR_KEEP_DAYS: 30,
   // CFG-06: pin vòng tay yếu
   LOW_BATTERY_PERCENT: 20,
+  // Vòng tay báo "không đeo" liên tục quá chừng này giờ → hệ thống tự cảnh báo Admin trên CMS;
+  // vẫn chưa đeo thì cứ chừng ấy giờ cảnh báo lại
+  NOT_WORN_ALERT_HOURS: 12,
+  // Vòng đang dùng (ASSIGNED) không có tín hiệu (lastSeenAt) quá chừng này giờ → job tự chuyển PENDING_CHECK (chờ kiểm tra)
+  PENDING_CHECK_AFTER_HOURS: 24,
 
   // CFG-09: đơn thanh toán chờ IPN quá chừng này phút thì hiện là hết hạn (FR-21)
   PAYMENT_PENDING_MINUTES: 15,

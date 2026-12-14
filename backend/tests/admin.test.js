@@ -12,6 +12,7 @@ const Payment = require('../src/models/Payment.model');
 const Camera = require('../src/models/Camera.model');
 const Incident = require('../src/models/Incident.model');
 const Wearable = require('../src/models/Wearable.model');
+const ServicePackage = require('../src/models/ServicePackage.model');
 
 let server;
 let baseUrl;
@@ -62,7 +63,7 @@ describe('FR-60 / FR-61 tài khoản', () => {
     expect((await api('POST', '/admin/users', { token: admin, body: { ...body, role: 'FAMILY' } })).body.error.details[0].field).toBe('role');
     const res = await api('POST', '/admin/users', { token: admin, body });
     expect(res.status).toBe(201);
-    expect(res.body.data.user).toMatchObject({ phone: '0912600004', role: 'RESPONDER', fullName: 'Trần Văn Cứu', availability: 'BUSY' });
+    expect(res.body.data.user).toMatchObject({ phone: '0912600004', role: 'RESPONDER', fullName: 'Trần Văn Cứu', availability: 'BUSY', onMission: false });
     const pw = res.body.data.tempPassword;
     expect(pw).toMatch(/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{12}$/);
     const login = await api('POST', '/auth/login', { body: { phone: '0912600004', password: pw, channel: 'APP' } });
@@ -80,10 +81,35 @@ describe('FR-60 / FR-61 tài khoản', () => {
     expect(found[0]).toMatchObject({ role: 'FAMILY', elderCount: 0 });
   });
 
-  test('#65 người thân kèm danh sách NCT (tên, gói)', async () => {
+  test('#65 người thân kèm NCT đang quản lý, gói, thiết bị (máy NCT, vòng, camera); #59 bảng có tên NCT', async () => {
     await api('POST', '/elders', { token: fam, body: { fullName: 'Bà Hoa', dob: '1945-01-01', address: '1 Lê Lợi' } });
-    const res = await api('GET', `/admin/users/${famUser.id}`, { token: admin });
-    expect(res.body.data.elders).toEqual([{ id: expect.any(String), fullName: 'Bà Hoa', plan: null }]);
+    let res = await api('GET', `/admin/users/${famUser.id}`, { token: admin });
+    expect(res.body.data.elders).toEqual([
+      { id: expect.any(String), fullName: 'Bà Hoa', address: '1 Lê Lợi', monitor: null, plan: null, subscriptions: [], devices: { phone: null, wearable: null, cameras: [] } },
+    ]);
+
+    // Có gói, máy NCT, vòng, camera, NV phụ trách → hiện đủ (không có nhịp tim / hồ sơ y tế)
+    const elder = await Elder.findOne({ fullName: 'Bà Hoa' });
+    const now = Date.now();
+    const pkg = await ServicePackage.create({ name: 'Advanced 1 tháng', tier: 'ADVANCED', durationDays: 30, price: 199000 });
+    await Subscription.create({ elderId: elder._id, packageId: pkg._id, purchasedBy: famUser._id, tier: 'ADVANCED', durationDays: 30, amount: 199000, status: 'ACTIVE', startDate: new Date(now - 86400e3), endDate: new Date(now + 29 * 86400e3), consent: { termsAt: new Date() } });
+    await Elder.updateOne({ _id: elder._id }, { assignedTo: monUser._id, device: { keyHash: 'x', pairedAt: new Date(now - 3600e3), lastSeenAt: new Date() } });
+    const band = await Wearable.create({ code: 'EC-0900', model: 'v2', status: 'ASSIGNED', elderId: elder._id, battery: 55, lastSeenAt: new Date() });
+    await Camera.create({ elderId: elder._id, name: 'Cam ngủ', roomLocation: 'Phòng ngủ', rtspUrl: 'enc', enabled: true });
+    res = await api('GET', `/admin/users/${famUser.id}`, { token: admin });
+    const e = res.body.data.elders[0];
+    expect(e).toMatchObject({
+      monitor: { fullName: expect.any(String) },
+      plan: { tier: 'ADVANCED', daysLeft: 29 },
+      subscriptions: [{ packageName: 'Advanced 1 tháng', tier: 'ADVANCED', amount: 199000, status: 'ACTIVE' }],
+      devices: { phone: { state: 'ONLINE' }, wearable: { code: 'EC-0900', battery: 55, state: 'ONLINE' }, cameras: [{ name: 'Cam ngủ' }] },
+    });
+    expect(JSON.stringify(e)).not.toMatch(/bpm|rtsp|conditions|bloodType/);
+    expect((await api('GET', '/admin/users?role=FAMILY', { token: admin })).body.data.items.find((u) => u.id === famUser.id).elders).toEqual([{ id: elder.id, fullName: 'Bà Hoa' }]);
+
+    // Trả lại như trước test cho các test sau
+    await Promise.all([Wearable.deleteOne({ _id: band._id }), Camera.deleteMany({ elderId: elder._id }), Subscription.deleteMany({ elderId: elder._id }), ServicePackage.deleteOne({ _id: pkg._id })]);
+    await Elder.updateOne({ _id: elder._id }, { $unset: { assignedTo: 1 }, device: null });
   });
 
   test('#62 khóa: thiếu lý do → lỗi; khóa → phiên cũ hết hiệu lực, đăng nhập AUTH_LOCKED; #63 mở khóa', async () => {
@@ -197,9 +223,44 @@ describe('FR-63 thiết bị', () => {
     const w = await Wearable.findOneAndUpdate({ code: 'EC-0001' }, { status: 'ASSIGNED', elderId: elder._id }, { new: true });
     expect((await api('GET', '/admin/wearables', { token: admin })).body.data.items[0].elder.fullName).toBe('Bà Hoa');
     expect((await api('PUT', `/admin/wearables/${w.id}`, { token: admin, body: { action: 'RECALL' } })).body.data).toMatchObject({ status: 'IN_STOCK', elder: null });
-    expect((await api('PUT', `/admin/wearables/${w.id}`, { token: admin, body: { action: 'MARK_BROKEN' } })).body.data.status).toBe('BROKEN');
+    expect((await api('PUT', `/admin/wearables/${w.id}`, { token: admin, body: { action: 'MARK_BROKEN', note: 'Không sạc được' } })).body.data.status).toBe('BROKEN');
     expect((await api('PUT', `/admin/wearables/${w.id}`, { token: admin, body: { action: 'RECALL' } })).body.error.code).toBe('VALIDATION_ERROR');
     expect((await api('PUT', `/admin/wearables/${w.id}`, { token: admin, body: { action: 'RESTOCK' } })).body.data.status).toBe('IN_STOCK');
+  });
+
+  test('#71 báo mất (cần lý do) → LOST, gỡ NCT; tìm thấy → kho; báo hỏng → sửa xong → kho; không còn thanh lý; #69 counts 5 trạng thái', async () => {
+    const elder = await Elder.findOne();
+    const w = await Wearable.findOneAndUpdate({ code: 'EC-0001' }, { status: 'ASSIGNED', elderId: elder._id }, { new: true });
+    const put = (body) => api('PUT', `/admin/wearables/${w.id}`, { token: admin, body });
+
+    // Thiếu lý do / quá dài → lỗi ô note, vòng không đổi
+    expect((await put({ action: 'MARK_LOST' })).body.error.details).toEqual([{ field: 'note', message: 'Vui lòng nhập lý do' }]);
+    expect((await put({ action: 'MARK_LOST', note: 'x'.repeat(501) })).body.error.details[0].field).toBe('note');
+    expect((await Wearable.findById(w.id)).status).toBe('ASSIGNED');
+
+    expect((await put({ action: 'MARK_LOST', note: '  Rơi khi đi chợ  ' })).body.data).toMatchObject({ status: 'LOST', elder: null });
+    expect((await put({ action: 'RESTOCK' })).body.error.code).toBe('VALIDATION_ERROR'); // nhập lại kho chỉ cho vòng hỏng
+    expect((await put({ action: 'FOUND' })).body.data.status).toBe('IN_STOCK');
+    expect((await put({ action: 'MARK_BROKEN', note: 'Vỡ màn, không sạc được' })).body.data.status).toBe('BROKEN');
+    expect((await put({ action: 'RETIRE', note: 'x' })).body.error.details[0].field).toBe('action'); // không còn thanh lý
+    expect((await put({ action: 'RESTOCK' })).body.data.status).toBe('IN_STOCK');
+
+    const list = (await api('GET', '/admin/wearables', { token: admin })).body.data;
+    expect(Object.keys(list.counts)).toEqual(['IN_STOCK', 'ASSIGNED', 'PENDING_CHECK', 'BROKEN', 'LOST']);
+    expect((await api('GET', '/admin/wearables?status=RETIRED', { token: admin })).body.error.code).toBe('VALIDATION_ERROR');
+
+    // #71c lịch sử: từ → sang, lý do, ai làm, lúc nào (mới nhất trước)
+    const detail = (await api('GET', `/admin/wearables/${w.id}`, { token: admin })).body.data;
+    expect(detail.history.slice(0, 5).map((h) => [h.action, h.fromStatus, h.toStatus])).toEqual([
+      ['RESTOCK', 'BROKEN', 'IN_STOCK'],
+      ['MARK_BROKEN', 'IN_STOCK', 'BROKEN'],
+      ['FOUND', 'LOST', 'IN_STOCK'],
+      ['MARK_LOST', 'ASSIGNED', 'LOST'],
+      ...detail.history.slice(4, 5).map((h) => [h.action, h.fromStatus, h.toStatus]),
+    ]);
+    expect(detail.history[3]).toMatchObject({ reason: 'Rơi khi đi chợ', elder: { fullName: 'Bà Hoa' }, by: { fullName: expect.any(String) }, at: expect.any(String) });
+    expect((await api('GET', '/admin/wearables/abc', { token: admin })).body.error.code).toBe('NOT_FOUND');
+    expect((await api('GET', `/admin/wearables/${w.id}`, { token: fam })).body.error.code).toBe('FORBIDDEN');
   });
 
   test('#71b sửa model: giữ mã, trạng thái và NCT; model rỗng / quá dài → lỗi ô model; sai id → NOT_FOUND; chỉ Admin', async () => {

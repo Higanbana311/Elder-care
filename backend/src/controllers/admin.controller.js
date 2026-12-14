@@ -4,6 +4,7 @@ const adminService = require('../services/admin.service');
 const billingService = require('../services/billing.service');
 const wearablesService = require('../services/wearables.service');
 const camerasService = require('../services/cameras.service');
+const notWornService = require('../services/notWorn.service');
 
 // Mọi API Admin cùng một khuôn: kiểm đăng nhập → gọi fn(user, req) → { data }
 function handle(fn, status = 200) {
@@ -53,6 +54,11 @@ module.exports = {
   listWearables: handle((u, req) => wearablesService.adminList(u, req.query)),
   createWearable: handle((u, req) => wearablesService.adminCreate(u, req.body), 201),
   updateWearable: handle((u, req) => wearablesService.adminUpdate(u, req.params.id, req.body)),
+  wearableDetail: handle((u, req) => wearablesService.adminDetail(u, req.params.id)),
+  listNotWorn: handle((u) => notWornService.list(u)),
+  notWornHeartRate: handle((u, req) => notWornService.heartRate(u, req.params.elderId)),
+  reportWearable: handle((u, req) => wearablesService.adminReport(u, req.params.id), 201),
+  listWearableReports: handle((u, req) => wearablesService.adminReports(u, req.query)),
   updateWearableModel: handle((u, req) => wearablesService.adminUpdateModel(u, req.params.id, req.body)),
   listCameras: handle((u, req) => camerasService.adminList(u, req.query)),
   stats: handle((u, req) => adminService.stats(u, req.query)),

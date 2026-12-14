@@ -14,3 +14,8 @@
     animation: none;
   }
 }
+
+/* Thiết bị → Vòng tay → Đang dùng: dòng NCT tháo vòng quá 12 giờ */
+.row-danger > td {
+  background: #fff1f0 !important;
+}

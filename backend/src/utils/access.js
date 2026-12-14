@@ -7,7 +7,8 @@ const { AppError } = require('./errors');
 // Trả elder nếu user được xem / sửa, ngược lại throw NOT_FOUND / FORBIDDEN.
 //   FAMILY : NCT do mình quản lý
 //   MONITOR: NCT được giao cho mình hoặc chưa giao cho ai
-//   ADMIN / RESPONDER bị chặn ở đây: Admin chỉ dùng /admin/* (không có dữ liệu sức khỏe — NFR-16), NV hiện trường
+//   ADMIN / RESPONDER bị chặn ở đây: Admin chỉ dùng /admin/* (không có dữ liệu sức khỏe — NFR-16; ngoại lệ duy nhất:
+//   nhịp tim ở /admin/not-worn, notWorn.service tự kiểm quyền), NV hiện trường
 //   chỉ thấy NCT qua nhiệm vụ của mình (#49 MissionDetail).
 async function canAccessElder(user, elderId) {
   if (!mongoose.isValidObjectId(elderId)) throw new AppError('NOT_FOUND');

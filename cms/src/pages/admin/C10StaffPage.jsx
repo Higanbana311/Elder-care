@@ -1,10 +1,22 @@
 // SCR-C10 — Nhân viên (FR-61) — Admin
 // API: #59 GET /admin/users?role=MONITOR,RESPONDER,ADMIN · #60 POST /admin/users · #61 PUT /admin/users/:id · #62–#64 (UserActions)
-// Cột thêm: số NCT được giao (NV theo dõi), Rảnh / Bận (NV hiện trường). Tạo xong → hộp mật khẩu tạm (QT-13).
-import { App, Button, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd'
+// Cột thêm: số NCT được giao (NV theo dõi), Rảnh / Đang làm nhiệm vụ / Chưa sẵn sàng (NV hiện trường). Tạo xong → hộp mật khẩu tạm (QT-13).
+import { App, Button, Form, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { callApi } from '../../api.js'
 import UserActions, { showTempPassword, statusTag } from './UserActions.jsx'
+
+// NV hiện trường: Rảnh (bật trong app, điều được) · Đang làm nhiệm vụ · Chưa sẵn sàng (mới tạo / chưa bật Rảnh / đã đăng xuất).
+// Mới tạo luôn "Chưa sẵn sàng" cho tới khi người đó đăng nhập app và bật Rảnh — để trung tâm không điều người chưa sẵn sàng.
+function responderTag(u) {
+  if (u.availability === 'AVAILABLE') return <Tag color="green">Rảnh</Tag>
+  if (u.onMission) return <Tag color="orange">Đang làm nhiệm vụ</Tag>
+  return (
+    <Tooltip title="Chưa bật Rảnh trong app (mới tạo hoặc đã đăng xuất) — chưa điều đi cứu hộ được">
+      <Tag>Chưa sẵn sàng</Tag>
+    </Tooltip>
+  )
+}
 
 const ROLE_LABELS = { MONITOR: 'Nhân viên theo dõi', RESPONDER: 'Nhân viên hiện trường', ADMIN: 'Quản trị viên' }
 
@@ -64,7 +76,7 @@ export default function C10StaffPage() {
         u.role === 'MONITOR' ? (
           `${u.assignedCount} NCT`
         ) : u.role === 'RESPONDER' ? (
-          <Tag color={u.availability === 'AVAILABLE' ? 'green' : 'default'}>{u.availability === 'AVAILABLE' ? 'Rảnh' : 'Bận'}</Tag>
+          responderTag(u)
         ) : (
           '—'
         ),

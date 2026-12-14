@@ -1,11 +1,20 @@
 # SRS — ElderCare: Theo dõi sức khỏe, cảnh báo & xử lý sự cố cho người cao tuổi
 
-| Phiên bản | v2.3 | Ngày | 2026-12-07 | Người viết | BA | Trạng thái | DONE — chờ duyệt CR-05 |
+| Phiên bản | v2.3.1 | Ngày | 2026-12-13 | Người viết | BA | Trạng thái | DONE — chờ duyệt CR-05 |
 |-----------|------|------|------------|------------|----|-----------|------------------------|
 
 Tài liệu gốc: [BRD v2.0](BRD.md). SRS đặc tả **cái gì** hệ thống phải làm, đủ để dev code và tester viết test case.
 Công nghệ do SA chốt ở `techstack.md` / `HLD.md`.
 
+> **v2.3.1 (2026-12-13 — chủ dự án chốt):** **NFR-16** có một ngoại lệ — Admin xem được **biểu đồ nhịp tim 24 giờ** của NCT đang dùng
+> vòng ở CMS **Thiết bị → Vòng tay → Đang dùng** (2026-12-14: bỏ cột nhịp tim lần đo cuối); ngoài chỗ này Admin vẫn không
+> xem dữ liệu sức khỏe. Bảng quyền §2.2 thêm dòng "Vòng tay đang dùng": NCT tháo vòng quá 12 giờ → **hệ thống tự cảnh báo Admin**
+> trên CMS, chưa đeo thì cứ 12 giờ cảnh báo lại; không gửi người thân / máy NCT / NV theo dõi, không ghi liên lạc thủ công
+> (chủ dự án chốt 2026-12-14: chỉ làm phần của Admin). Vòng tay có **5 trạng thái**: Trong kho · Đang dùng · **Chờ kiểm tra** · Hỏng ·
+> Mất (bỏ Đã thanh lý). Vòng đang dùng quá 24 giờ không tín hiệu → hệ thống tự chuyển Chờ kiểm tra (vẫn gắn NCT). Admin **báo nhân
+> viên trực** = NV theo dõi được phân công cho NCT (FR-64); nhân viên cập nhật qua API: đã khắc phục / hỏng / mất (màn hình cho nhân
+> viên chưa làm). Mỗi lần đổi trạng thái lưu lịch sử (từ, sang, lý do, ai làm / hệ thống, lúc nào).
+>
 > **v2.3 (2026-12-07 — CR-05, D-56..D-58):** vòng tay gửi thêm **SpO2** (FR-31, chỉ hiển thị — FR-42); **nút SOS trên vòng**
 > (FR-32); **FR-34 phát hiện ngã qua vòng tay** → sự cố nguồn mới `WEARABLE_FALL`; CFG-17 ngưỡng ngã (hằng số firmware);
 > §7 thêm 3 đặc tính BLE.
@@ -84,7 +93,9 @@ flowchart LR
 | Mua gói | — | ✓ | — | — | định nghĩa gói | — |
 | Phát hiện ngã camera | — | — | — | — | — | Basic / Advanced còn hiệu lực |
 | Phát hiện ngã vòng tay | — | nhận thông báo | nhận cảnh báo | — | — | Advanced còn hiệu lực |
-| Nhịp tim & bất thường, SpO2 (tham khảo) | — | xem | xem | — | — | Advanced còn hiệu lực |
+| Nhịp tim & bất thường, SpO2 (tham khảo) | — | xem | xem | — | biểu đồ ở Thiết bị → Vòng tay → Đang dùng (NFR-16) | Advanced còn hiệu lực |
+| Vòng tay đang dùng (tháo quá 12 giờ → hệ thống tự cảnh báo) | — | — | — | — | xem + nhận cảnh báo (Thiết bị → Vòng tay) | Advanced |
+| Vòng tay chờ kiểm tra (quá 24 giờ không tín hiệu) | — | — | nhận báo, cập nhật (API) | cập nhật (API) | báo nhân viên trực | — |
 | SOS (nút trên app hoặc trên vòng) | ✓ | nhận thông báo | nhận cảnh báo | — | — | Còn hiệu lực (không có → chỉ báo người thân) |
 | Xem camera trực tiếp | — | ✓ | ✓ (NCT được giao) | — | — | — |
 | Trả lời sự cố (tự xử lý / cần hỗ trợ) | — | ✓ | xem | — | — | — |
@@ -663,7 +674,7 @@ Quy mô tham chiếu (demo — D-07): 20 NCT, 20 người thân, 3 nhân viên t
 | NFR-13 | Bảo mật lưu trữ | Mã hóa khi lưu: địa chỉ RTSP camera, nội dung hồ sơ y tế, danh sách bệnh của NCT, TOTP secret; media Cloudinary chế độ authenticated + URL có chữ ký (QT-16) | Ràng buộc |
 | NFR-14 | Phân quyền | Mọi API kiểm tra vai trò **và** quan hệ dữ liệu ở server (QT-02); sai → `FORBIDDEN` | BR-15, BR-22 |
 | NFR-15 | Lập trình an toàn | Checklist `ST.TIM.ITC.16`; không bí mật trong mã nguồn / APK; không log PII / dữ liệu sức khỏe; giới hạn tần suất đăng nhập, đăng ký, gắn máy | Ràng buộc |
-| NFR-16 | Quyền riêng tư | Nhịp tim tự xóa sau CFG-08; nhân viên chỉ xem NCT được giao; Admin không xem dữ liệu sức khỏe; dữ liệu không dùng huấn luyện mô hình | BR-15 |
+| NFR-16 | Quyền riêng tư | Nhịp tim tự xóa sau CFG-08; nhân viên chỉ xem NCT được giao; Admin không xem dữ liệu sức khỏe, **trừ** biểu đồ nhịp tim 24 giờ của NCT đang dùng vòng ở Thiết bị → Vòng tay → Đang dùng (chủ dự án chốt 2026-12-13, bỏ cột lần đo cuối 2026-12-14); dữ liệu không dùng huấn luyện mô hình | BR-15 |
 | NFR-17 | Khả dụng | Chế độ NCT: 4 màn, chữ ≥ 24sp, nút ≥ 96dp, tương phản ≥ 7:1, giọng nói tiếng Việt. App người thân / hiện trường: chữ ≥ 14sp, tương phản ≥ 4,5:1. CMS ≥ 1366 px | BR-13 |
 | NFR-18 | Tương thích | Android minSdk ở techstack; thử Samsung, Xiaomi, Oppo; CMS trên Chrome/Edge mới nhất | — |
 | NFR-19 | Sao lưu & log | Sao lưu CSDL hằng ngày giữ 7 bản; log kỹ thuật không chứa PII, giữ 30 ngày | — |

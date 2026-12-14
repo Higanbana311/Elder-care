@@ -317,7 +317,15 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
   `201 Package`. **#68 `PUT /admin/packages/:id`** — như #67, trừ `tier` (không đổi khi đã có người mua) → *Package*.
 - **#69 `GET /admin/wearables?status=&q=`** [P] → *Wearable* + `elder: {id, fullName}|null`.
 - **#70 `POST /admin/wearables`** `{ code, model }` → `201 Wearable`. Lỗi: `VALIDATION_ERROR` (trùng mã).
-- **#71 `PUT /admin/wearables/:id`** `{ action: "MARK_BROKEN"|"RECALL"|"RESTOCK" }` → *Wearable* (`RECALL` gỡ khỏi NCT → `IN_STOCK`;
+- **#71 `PUT /admin/wearables/:id`** `{ action: "MARK_BROKEN"|"MARK_LOST"|"RECALL"|"RESTOCK"|"FOUND", note? }` → *Wearable*
+  (2026-12-14: `note` = lý do, bắt buộc với `MARK_BROKEN` / `MARK_LOST`; vòng `PENDING_CHECK` không đổi được ở đây → `VALIDATION_ERROR` ô `action`).
+- **`POST /admin/wearables/:id/report`** → 201 *Report* — báo nhân viên trực cho vòng `PENDING_CHECK`; người nhận = `Elder.assignedTo`
+  (chưa phân công → `VALIDATION_ERROR` ô `monitor`; đã báo chưa xử lý → ô `wearableId`). Nội dung: mã vòng, tên NCT, lần cuối có tín hiệu.
+  `GET /admin/wearable-reports?wearableId=` → lịch sử báo. Socket `/cms`: `wearable.report` tới NV đó, `wearable.updated` tới Admin.
+- **`GET /wearable-checks`** (MONITOR: vòng NCT được phân công cho mình; RESPONDER: tất cả) → vòng `PENDING_CHECK`.
+  **`PUT /wearable-checks/:wearableId`** `{ status: "ASSIGNED"|"BROKEN"|"LOST", reason, note? }` → *Wearable* — chỉ từ `PENDING_CHECK`;
+  `BROKEN` / `LOST` gỡ khỏi NCT; lý do bắt buộc (≤ 200), ghi chú ≤ 500; đóng lần báo đang mở.
+  Cũ: (`RECALL` gỡ khỏi NCT → `IN_STOCK`;
   `RESTOCK`: `BROKEN` → `IN_STOCK`).
 - **#72 `GET /admin/cameras?q=&state=`** [P] → `[{ id, name, roomLocation, state, lastSeenAt, elder: {id, fullName} }]` — không có luồng xem.
 - **#73 `GET /admin/elders?assigned=false|true&monitorId=`** [P] → `[{ id, fullName, age, plan, assignedTo: {id, fullName, status}|null, needsReassign: bool, hasOpenIncident: bool, activatedAt: date\|null }]`
