@@ -2,7 +2,8 @@
 // Chạy 1 lần: node --env-file=.env scripts/migrate-wearable-status.js   (chạy lại nhiều lần không sao)
 //   1. Vòng RETIRED → BROKEN, ghi 1 dòng lịch sử (không xóa vòng nào).
 //   2. Bỏ index cũ "elderId_1" (chỉ ràng buộc ASSIGNED), tạo index mới "elderId_attached_unique" (ASSIGNED + PENDING_CHECK)
-//      và index "wearableId_open_unique" của wearable_reports.
+//      và index "wearableId_active_unique" của wearable_reports (mỗi vòng 1 lần báo chưa xong: OPEN | ACCEPTED | DISPATCHED;
+//      bỏ index cũ "wearableId_open_unique" chỉ tính OPEN).
 const mongoose = require('mongoose');
 const { connectDb } = require('../src/config/db');
 const Wearable = require('../src/models/Wearable.model');
@@ -35,9 +36,14 @@ async function main() {
     await col.dropIndex('elderId_1');
     console.log('Đã bỏ index cũ elderId_1');
   }
+  const reports = mongoose.connection.collection('wearable_reports');
+  if ((await reports.indexExists('wearableId_open_unique').catch(() => false))) {
+    await reports.dropIndex('wearableId_open_unique');
+    console.log('Đã bỏ index cũ wearableId_open_unique');
+  }
   await Wearable.createIndexes();
   await WearableReport.createIndexes();
-  console.log('Đã tạo index elderId_attached_unique, wearableId_open_unique');
+  console.log('Đã tạo index elderId_attached_unique, wearableId_active_unique');
 
   await mongoose.disconnect();
 }

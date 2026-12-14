@@ -14,6 +14,7 @@ import '../elder_mode/e04_help_screen.dart';
 import '../family_mode/f06_elder_screen.dart';
 import '../family_mode/f19_incident_screen.dart';
 import '../responder_mode/r02_mission_screen.dart';
+import '../responder_mode/r04_wearable_check_screen.dart';
 import 'api_client.dart';
 import 'error_view.dart';
 import 'session.dart';
@@ -149,13 +150,15 @@ void openFromPush(Map<String, dynamic> data) {
   switch (type) {
     case 'MISSION_ASSIGNED':
       nav.push(MaterialPageRoute(builder: (_) => MissionScreen(missionId: id)));
-    case 'SOS_NO_PLAN' || 'DEVICE_OFFLINE' || 'WEARABLE_LOW_BATTERY':
+    case 'WEARABLE_CHECK_ASSIGNED':
+      nav.push(MaterialPageRoute(builder: (_) => WearableCheckScreen(reportId: id))); // id = lần báo
+    case 'SOS_NO_PLAN' || 'DEVICE_OFFLINE' || 'WEARABLE_LOW_BATTERY' || 'WEARABLE_CHECK_DONE':
       nav.push(MaterialPageRoute(builder: (_) => ElderScreen(elderId: id)));
     case 'SUBSCRIPTION_ACTIVE':
       openPackages(nav, id); // id = elderId → F15
     case 'INCIDENT_NEW' || 'INCIDENT_DISPATCHED' || 'INCIDENT_CLOSED':
       nav.push(MaterialPageRoute(builder: (_) => IncidentScreen(incidentId: id)));
-    case 'MISSION_CANCELLED':
+    case 'MISSION_CANCELLED' || 'WEARABLE_CHECK_CANCELLED':
       nav.popUntil((route) => route.isFirst); // về R01 (màn chính của NV hiện trường), R01 tự tải lại
   }
 }

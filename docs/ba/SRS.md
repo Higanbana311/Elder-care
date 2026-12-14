@@ -12,8 +12,15 @@ Công nghệ do SA chốt ở `techstack.md` / `HLD.md`.
 > trên CMS, chưa đeo thì cứ 12 giờ cảnh báo lại; không gửi người thân / máy NCT / NV theo dõi, không ghi liên lạc thủ công
 > (chủ dự án chốt 2026-12-14: chỉ làm phần của Admin). Vòng tay có **5 trạng thái**: Trong kho · Đang dùng · **Chờ kiểm tra** · Hỏng ·
 > Mất (bỏ Đã thanh lý). Vòng đang dùng quá 24 giờ không tín hiệu → hệ thống tự chuyển Chờ kiểm tra (vẫn gắn NCT). Admin **báo nhân
-> viên trực** = NV theo dõi được phân công cho NCT (FR-64); nhân viên cập nhật qua API: đã khắc phục / hỏng / mất (màn hình cho nhân
-> viên chưa làm). Mỗi lần đổi trạng thái lưu lịch sử (từ, sang, lý do, ai làm / hệ thống, lúc nào).
+> viên trực** = NV theo dõi được phân công cho NCT (FR-64); nhân viên cập nhật: đã khắc phục / hỏng / mất. Mỗi lần đổi trạng thái
+> lưu lịch sử (từ, sang, lý do, ai làm / hệ thống, lúc nào).
+> **Phần NV theo dõi / NV hiện trường (2026-12-14):** CMS NV theo dõi có trang **"Thiết bị cần xử lý"** (số đỏ trên menu, thông báo
+> nổi khi Admin báo, không âm báo) — **Tiếp nhận** → **Điều NV hiện trường** (đổi người / huỷ điều) → **Cập nhật kết quả**; NV theo
+> dõi tự cập nhật được, không cần cử người (vd gọi người thân, chỉ hết pin). C04 cột Vòng tay có nhãn cam "Chờ kiểm tra", **không
+> tô đỏ dòng** (đỏ dành cho sự cố). Việc kiểm tra vòng **không dùng bảng sự cố / nhiệm vụ cứu hộ** (mỗi NCT chỉ 1 sự cố mở — cú
+> ngã thật sẽ bị gộp) và **không chuyển NV hiện trường sang Bận** (cứu hộ luôn ưu tiên). App NV hiện trường: R01 có mục "Kiểm tra
+> vòng tay", màn **R04** nhập kết quả + lý do. Kết quả cập nhật trạng thái vòng → Admin + NV theo dõi tự thấy, người thân nhận
+> thông báo. Chưa có: ảnh minh chứng khi kiểm tra vòng.
 >
 > **v2.3 (2026-12-07 — CR-05, D-56..D-58):** vòng tay gửi thêm **SpO2** (FR-31, chỉ hiển thị — FR-42); **nút SOS trên vòng**
 > (FR-32); **FR-34 phát hiện ngã qua vòng tay** → sự cố nguồn mới `WEARABLE_FALL`; CFG-17 ngưỡng ngã (hằng số firmware);

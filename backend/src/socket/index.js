@@ -63,15 +63,19 @@ function emitNotWorn(elder) {
   if (cms) cms.to('admins').emit('wearable.notWorn', { elderId: elder.id });
 }
 
-// Admin báo nhân viên trực về vòng "Chờ kiểm tra" → NV theo dõi được phân công (CMS của NV chưa có màn hiển thị):
+// Admin báo nhân viên trực về vòng "Chờ kiểm tra" → NV theo dõi được phân công (CMS: popup + "Thiết bị cần xử lý"):
 // gửi kèm nội dung (mã vòng, tên NCT, lần cuối có tín hiệu)
 function emitWearableReport(report) {
   if (cms) cms.to('user:' + report.monitorId).emit('wearable.report', { reportId: report.id, wearableId: report.wearableId.toString(), message: report.message });
 }
 
-// Trạng thái vòng đổi (job chờ kiểm tra, Admin, nhân viên, người thân ghép / gỡ) → mọi CMS Admin tải lại bảng / chi tiết
-function emitWearableUpdated(wearableId) {
-  if (cms) cms.to('admins').emit('wearable.updated', { wearableId: wearableId.toString() });
+// Trạng thái vòng / lần báo đổi (job chờ kiểm tra, Admin, nhân viên, người thân ghép / gỡ) → mọi CMS Admin tải lại bảng / chi
+// tiết; monitorId: NV theo dõi phụ trách NCT của vòng → tải lại C04 và "Thiết bị cần xử lý"
+function emitWearableUpdated(wearableId, monitorId) {
+  if (!cms) return;
+  const rooms = ['admins'];
+  if (monitorId) rooms.push('user:' + monitorId);
+  cms.to(rooms).emit('wearable.updated', { wearableId: wearableId.toString() });
 }
 
 module.exports = { init, emitIncidentNew, emitIncidentUpdated, emitElderUpdated, emitNotWorn, emitWearableReport, emitWearableUpdated };

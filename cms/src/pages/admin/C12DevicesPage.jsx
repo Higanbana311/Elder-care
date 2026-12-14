@@ -14,7 +14,7 @@ import WearablesInUse from './WearablesInUse.jsx'
 import { callApi } from '../../api.js'
 import { formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
-import WearableDetail, { BAND_STATE, WEARABLE_STATUS, actionsOf, useWearableAction } from './WearableDetail.jsx'
+import WearableDetail, { BAND_STATE, REPORT_STATUS, WEARABLE_STATUS, actionsOf, useWearableAction } from './WearableDetail.jsx'
 
 const CAMERA_STATE = { ONLINE: ['Hoạt động', 'green'], OFFLINE: ['Mất kết nối', 'red'], DISABLED: ['Tắt giám sát', 'default'] }
 const tag = (map) => (v) => <Tag color={map[v][1]}>{map[v][0]}</Tag>
@@ -85,7 +85,7 @@ function WearablesTab() {
       if (!w.monitor) {
         return [{ key: 'report', disabled: true, label: <span>Chưa phân công nhân viên theo dõi — <Link to="/admin/assign">Phân công</Link></span> }]
       }
-      if (w.openReport) return [{ key: 'report', disabled: true, label: `Đã báo ${w.openReport.monitor?.fullName ?? ''}, chờ xử lý` }]
+      if (w.openReport) return [{ key: 'report', disabled: true, label: `Đã báo ${w.openReport.monitor?.fullName ?? ''} — ${REPORT_STATUS[w.openReport.status][0]}` }]
       return [{ key: 'report', label: 'Báo nhân viên trực' }]
     }
     return actionsOf(w.status).map(([key, a]) => ({ key, label: a.label, danger: a.danger }))
@@ -143,7 +143,10 @@ function WearablesTab() {
           {tag(WEARABLE_STATUS)(w.status)}
           {w.openReport && (
             <div>
-              <Typography.Text type="secondary">Đã báo NV · {formatTime(w.openReport.createdAt)}</Typography.Text>
+              <Typography.Text type="secondary">
+                Đã báo NV · {formatTime(w.openReport.createdAt)} · {REPORT_STATUS[w.openReport.status][0]}
+                {w.openReport.responder ? ` (${w.openReport.responder.fullName})` : ''}
+              </Typography.Text>
             </div>
           )}
         </>
