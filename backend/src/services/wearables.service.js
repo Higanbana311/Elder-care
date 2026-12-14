@@ -11,10 +11,11 @@ const Profile = require('../models/Profile.model');
 const WearableEvent = require('../models/WearableEvent.model');
 const WearableReport = require('../models/WearableReport.model');
 const { AppError } = require('../utils/errors');
-const { WEARABLE_STATUS, WEARABLE_ATTACHED, WEARABLE_CHECK_RESULTS } = require('../utils/enums');
+const { WEARABLE_STATUS, WEARABLE_ATTACHED, WEARABLE_CHECK_RESULTS, WEARABLE_REPORT_ACTIVE } = require('../utils/enums');
 const { canAccessElder } = require('../utils/access');
 const check = require('../utils/validators');
 const billingService = require('./billing.service');
+const notifications = require('./notifications.service');
 const socket = require('../socket');
 
 // Thao tác của Admin (#71): action → { từ trạng thái, sang trạng thái, ghi chú (lý do) bắt buộc? } (LLD §5.2)
@@ -85,9 +86,9 @@ async function namesOf(ids) {
 async function withElders(list) {
   const elders = await Elder.find({ _id: { $in: list.map((w) => w.elderId).filter(Boolean) } });
   const elderOf = new Map(elders.map((e) => [e.id, e]));
-  const reports = await WearableReport.find({ wearableId: { $in: list.map((w) => w._id) }, status: 'OPEN' });
+  const reports = await WearableReport.find({ wearableId: { $in: list.map((w) => w._id) }, status: { $in: WEARABLE_REPORT_ACTIVE } });
   const reportOf = new Map(reports.map((r) => [r.wearableId.toString(), r]));
-  const names = await namesOf([...elders.map((e) => e.assignedTo), ...reports.map((r) => r.monitorId)]);
+  const names = await namesOf([...elders.map((e) => e.assignedTo), ...reports.flatMap((r) => [r.monitorId, r.responderId])]);
   const who = (id) => (id ? { id: id.toString(), fullName: names.get(id.toString()) || null } : null);
   return list.map((w) => {
     const e = w.elderId ? elderOf.get(w.elderId.toString()) : null;
@@ -96,14 +97,26 @@ async function withElders(list) {
       ...toWearable(w),
       elder: w.elderId ? { id: w.elderId.toString(), fullName: e ? e.fullName : null } : null,
       monitor: e ? who(e.assignedTo) : null,
-      openReport: r ? { id: r.id, createdAt: r.createdAt, monitor: who(r.monitorId) } : null,
+      // status: OPEN (chờ NV tiếp nhận) · ACCEPTED (đã tiếp nhận) · DISPATCHED (đã điều NV hiện trường — responder)
+      openReport: r ? { id: r.id, createdAt: r.createdAt, status: r.status, monitor: who(r.monitorId), responder: who(r.responderId) } : null,
     };
   });
 }
 
-// Báo các CMS Admin đang mở tải lại (bảng vòng tay, chi tiết)
-function emitUpdated(wearableId) {
-  socket.emitWearableUpdated(wearableId);
+// Báo các CMS Admin đang mở tải lại (bảng vòng tay, chi tiết) và CMS của NV theo dõi phụ trách NCT (C04, Thiết bị cần xử lý).
+// elderId: NCT của vòng (truyền khi vòng vừa bị gỡ khỏi NCT); trống thì đọc từ vòng. Không chờ, lỗi chỉ ghi log.
+function emitUpdated(wearableId, elderId) {
+  (async () => {
+    const eid = elderId || (await Wearable.findById(wearableId))?.elderId;
+    const elder = eid ? await Elder.findById(eid) : null;
+    socket.emitWearableUpdated(wearableId, elder?.assignedTo);
+  })().catch((err) => console.error('wearable.updated:', err.message));
+}
+
+// Báo NV hiện trường đang được điều (nếu có) rằng việc kiểm tra vòng đã thôi giao cho họ
+function notifyCancelled(report, elderId) {
+  if (!report?.responderId) return null;
+  return notifications.notify([report.responderId], 'WEARABLE_CHECK_CANCELLED', report._id, { elderId });
 }
 
 // ---------- Dùng chung ----------
@@ -121,8 +134,12 @@ async function release(elderId, user) {
   );
   if (w) {
     await logEvent(w._id, 'UNPAIR', { fromStatus: w.status, toStatus: 'IN_STOCK', elderId, reason: user ? 'Người thân gỡ vòng' : 'Xóa hồ sơ NCT', user });
-    await WearableReport.updateMany({ wearableId: w._id, status: 'OPEN' }, { $set: { status: 'RESOLVED', resolvedAt: new Date() } });
-    emitUpdated(w._id);
+    const active = await WearableReport.findOneAndUpdate(
+      { wearableId: w._id, status: { $in: WEARABLE_REPORT_ACTIVE } },
+      { $set: { status: 'RESOLVED', resolvedAt: new Date() } },
+    );
+    await notifyCancelled(active, elderId);
+    emitUpdated(w._id, elderId);
   }
   return w;
 }
@@ -259,7 +276,7 @@ async function adminUpdate(user, wearableId, { action, note } = {}) {
     throw new AppError('VALIDATION_ERROR', { details: [{ field: 'action', message: 'Vòng tay không ở trạng thái phù hợp' }] });
   }
   await logEvent(before._id, action, { fromStatus: before.status, toStatus: to, elderId: before.elderId, reason: (note || '').trim(), user });
-  emitUpdated(before._id);
+  emitUpdated(before._id, before.elderId);
   return (await withElders([await Wearable.findById(before._id)]))[0];
 }
 
@@ -301,7 +318,7 @@ async function adminReport(user, wearableId) {
 
 // Report trả về: nội dung, người nhận, người báo, trạng thái xử lý
 async function toReports(reports) {
-  const ids = reports.flatMap((r) => [r.monitorId, r.createdBy, r.resolvedBy]).filter(Boolean).map(String);
+  const ids = reports.flatMap((r) => [r.monitorId, r.createdBy, r.resolvedBy, r.responderId]).filter(Boolean).map(String);
   const [users, names] = await Promise.all([User.find({ _id: { $in: ids } }), namesOf(ids)]);
   const phone = new Map(users.map((u) => [u.id, u.phone]));
   const who = (id) => (id ? { id: id.toString(), fullName: names.get(id.toString()) || null, phone: phone.get(id.toString()) || null } : null);
@@ -315,6 +332,9 @@ async function toReports(reports) {
     monitor: who(r.monitorId),
     createdBy: who(r.createdBy),
     createdAt: r.createdAt,
+    acceptedAt: r.acceptedAt || null,
+    responder: who(r.responderId),
+    dispatchedAt: r.dispatchedAt || null,
     resolvedAt: r.resolvedAt || null,
     resolvedBy: who(r.resolvedBy),
     resolution: r.resolution || null,
@@ -384,35 +404,161 @@ async function adminUpdateModel(user, wearableId, { model } = {}) {
 }
 
 // ---------- API nhân viên (MONITOR / RESPONDER) — kiểm tra vòng "Chờ kiểm tra" ----------
-// MONITOR: chỉ vòng của NCT được phân công cho mình (Elder.assignedTo). RESPONDER: mọi vòng chờ kiểm tra.
+// Luồng: Admin báo (OPEN) → NV theo dõi phụ trách NCT tiếp nhận (ACCEPTED) → điều NV hiện trường (DISPATCHED)
+// → NV hiện trường (hoặc NV theo dõi tự xử lý, vd gọi người thân biết chỉ hết pin) cập nhật vòng → RESOLVED.
+// MONITOR: chỉ vòng của NCT được phân công cho mình (Elder.assignedTo).
+// RESPONDER: chỉ vòng đang được điều cho mình. Điều đi không chuyển NV hiện trường sang Bận (cứu hộ vẫn ưu tiên).
 
 function requireStaff(user) {
   if (!['MONITOR', 'RESPONDER'].includes(user.role)) throw new AppError('FORBIDDEN');
 }
 
-// GET /wearable-checks → vòng đang PENDING_CHECK mình được xử lý: mã, NCT (tên, địa chỉ, SĐT), lần cuối có tín hiệu, lần báo đang mở
+function requireMonitor(user) {
+  if (user.role !== 'MONITOR') throw new AppError('FORBIDDEN');
+}
+
+const reportError = (message) => new AppError('VALIDATION_ERROR', { details: [{ field: 'report', message }] });
+
+// Vòng PENDING_CHECK của NCT do NV theo dõi này phụ trách + lần báo chưa xong (có thể null) → { band, elder, report }
+async function monitorBand(user, wearableId) {
+  requireMonitor(user);
+  if (!mongoose.isValidObjectId(wearableId)) throw new AppError('NOT_FOUND');
+  const band = await Wearable.findById(wearableId);
+  if (!band) throw new AppError('NOT_FOUND');
+  const elder = band.elderId ? await Elder.findById(band.elderId) : null;
+  if (!elder || String(elder.assignedTo) !== user.id) throw new AppError('FORBIDDEN');
+  if (band.status !== 'PENDING_CHECK') {
+    throw new AppError('VALIDATION_ERROR', { details: [{ field: 'status', message: 'Vòng không ở trạng thái "Chờ kiểm tra"' }] });
+  }
+  const report = await WearableReport.findOne({ wearableId: band._id, status: { $in: WEARABLE_REPORT_ACTIVE } });
+  return { band, elder, report };
+}
+
+// GET /wearable-checks → vòng đang PENDING_CHECK mình được xử lý (NV theo dõi: cũ nhất trước):
+// mã, pin, lần cuối có tín hiệu, NCT (tên, địa chỉ, SĐT), người thân (tên, SĐT), lần báo chưa xong (trạng thái, NV hiện trường)
 async function staffList(user) {
   requireStaff(user);
-  let bands = await Wearable.find({ status: 'PENDING_CHECK' }).sort({ lastSeenAt: 1 });
+  let bands;
+  let reports;
+  if (user.role === 'RESPONDER') {
+    reports = await WearableReport.find({ responderId: user._id, status: 'DISPATCHED' });
+    bands = await Wearable.find({ _id: { $in: reports.map((r) => r.wearableId) }, status: 'PENDING_CHECK' }).sort({ lastSeenAt: 1 });
+  } else {
+    const mine = await Elder.find({ assignedTo: user._id }).distinct('_id');
+    bands = await Wearable.find({ status: 'PENDING_CHECK', elderId: { $in: mine } }).sort({ lastSeenAt: 1 });
+    reports = await WearableReport.find({ wearableId: { $in: bands.map((b) => b._id) }, status: { $in: WEARABLE_REPORT_ACTIVE } });
+  }
   const elders = await Elder.find({ _id: { $in: bands.map((b) => b.elderId) } });
   const elderOf = new Map(elders.map((e) => [e.id, e]));
-  if (user.role === 'MONITOR') bands = bands.filter((b) => String(elderOf.get(String(b.elderId))?.assignedTo) === user.id);
-  const reports = await WearableReport.find({ wearableId: { $in: bands.map((b) => b._id) }, status: 'OPEN' });
+  const families = await User.find({ _id: { $in: elders.map((e) => e.familyId).filter(Boolean) } });
+  const familyPhone = new Map(families.map((f) => [f.id, f.phone]));
   const reportOf = new Map(reports.map((r) => [r.wearableId.toString(), r]));
+  const ids = [...reports.flatMap((r) => [r.responderId, r.monitorId]), ...elders.map((e) => e.familyId)];
+  const names = await namesOf(ids);
+  const responderPhone = new Map((await User.find({ _id: { $in: reports.map((r) => r.responderId).filter(Boolean) } })).map((u) => [u.id, u.phone]));
+  const who = (id, phones) => (id ? { id: id.toString(), fullName: names.get(id.toString()) || null, phone: phones.get(id.toString()) || null } : null);
   return bands.map((b) => {
     const e = elderOf.get(String(b.elderId));
     const r = reportOf.get(b.id);
     return {
       ...toWearable(b),
       elder: e ? { id: e.id, fullName: e.fullName, address: e.address, phone: e.phone || null } : null,
-      report: r ? { id: r.id, message: r.message, createdAt: r.createdAt } : null,
+      family: e ? who(e.familyId, familyPhone) : null,
+      report: r
+        ? {
+            id: r.id,
+            message: r.message,
+            status: r.status,
+            createdAt: r.createdAt,
+            acceptedAt: r.acceptedAt || null,
+            dispatchedAt: r.dispatchedAt || null,
+            responder: who(r.responderId, responderPhone),
+          }
+        : null,
     };
   });
 }
 
+// GET /wearable-checks/responders → NV hiện trường đang hoạt động (Rảnh trước) + số vòng đang được điều cho họ — hộp chọn ở CMS
+async function staffResponders(user) {
+  requireMonitor(user);
+  const users = await User.find({ role: 'RESPONDER', status: 'ACTIVE' });
+  const names = await namesOf(users.map((u) => u._id));
+  const counts = await WearableReport.aggregate([
+    { $match: { status: 'DISPATCHED', responderId: { $in: users.map((u) => u._id) } } },
+    { $group: { _id: '$responderId', n: { $sum: 1 } } },
+  ]);
+  const countOf = new Map(counts.map((c) => [c._id.toString(), c.n]));
+  return users
+    .map((u) => ({ id: u.id, fullName: names.get(u.id) || null, phone: u.phone, availability: u.availability || 'AVAILABLE', activeChecks: countOf.get(u.id) || 0 }))
+    .sort((a, b) => (a.availability === 'AVAILABLE' ? 0 : 1) - (b.availability === 'AVAILABLE' ? 0 : 1) || a.activeChecks - b.activeChecks);
+}
+
+// POST /wearable-checks/:wearableId/accept → Report. Chỉ NV theo dõi phụ trách; lần báo phải đang OPEN (Admin đã báo).
+async function staffAccept(user, wearableId) {
+  const { band, report } = await monitorBand(user, wearableId);
+  if (!report) throw reportError('Admin chưa báo nhân viên trực cho vòng này');
+  const updated = await WearableReport.findOneAndUpdate(
+    { _id: report._id, status: 'OPEN' },
+    { $set: { status: 'ACCEPTED', acceptedAt: new Date(), monitorId: user._id } },
+    { new: true },
+  );
+  if (!updated) throw reportError('Đã tiếp nhận rồi');
+  emitUpdated(band._id);
+  return (await toReports([updated]))[0];
+}
+
+// POST /wearable-checks/:wearableId/dispatch { responderId } → Report. Điều (hoặc đổi) NV hiện trường; chưa tiếp nhận thì
+// tự tiếp nhận luôn. Không đổi Rảnh / Bận của NV hiện trường. Đổi người → báo người cũ đã huỷ.
+async function staffDispatch(user, wearableId, { responderId } = {}) {
+  check.throwIfInvalid({ responderId: mongoose.isValidObjectId(responderId) ? null : 'Vui lòng chọn nhân viên hiện trường' });
+  const { band, elder, report } = await monitorBand(user, wearableId);
+  if (!report) throw reportError('Admin chưa báo nhân viên trực cho vòng này');
+  const responder = await User.findOne({ _id: responderId, role: 'RESPONDER', status: 'ACTIVE' });
+  if (!responder) throw new AppError('VALIDATION_ERROR', { details: [{ field: 'responderId', message: 'Nhân viên hiện trường không hợp lệ' }] });
+  if (report.status === 'DISPATCHED' && report.responderId.equals(responder._id)) throw reportError('Đã điều nhân viên này rồi');
+  const now = new Date();
+  const updated = await WearableReport.findOneAndUpdate(
+    { _id: report._id, status: report.status, responderId: report.responderId ?? null },
+    {
+      $set: {
+        status: 'DISPATCHED',
+        responderId: responder._id,
+        dispatchedAt: now,
+        dispatchedBy: user._id,
+        monitorId: user._id,
+        acceptedAt: report.acceptedAt || now,
+      },
+    },
+    { new: true },
+  );
+  if (!updated) throw reportError('Lần báo vừa thay đổi, hãy tải lại');
+  await notifyCancelled(report, elder._id); // người cũ (nếu đổi người)
+  await notifications.notify([responder._id], 'WEARABLE_CHECK_ASSIGNED', updated._id, { elderId: elder._id, device: `Vòng ${band.code}` });
+  emitUpdated(band._id);
+  return (await toReports([updated]))[0];
+}
+
+// POST /wearable-checks/:wearableId/cancel-dispatch → Report. Huỷ điều: DISPATCHED → ACCEPTED, báo NV hiện trường.
+async function staffCancelDispatch(user, wearableId) {
+  const { band, elder, report } = await monitorBand(user, wearableId);
+  if (!report || report.status !== 'DISPATCHED') throw reportError('Chưa điều nhân viên hiện trường');
+  const updated = await WearableReport.findOneAndUpdate(
+    { _id: report._id, status: 'DISPATCHED', responderId: report.responderId },
+    { $set: { status: 'ACCEPTED' }, $unset: { responderId: 1, dispatchedAt: 1, dispatchedBy: 1 } },
+    { new: true },
+  );
+  if (!updated) throw reportError('Lần báo vừa thay đổi, hãy tải lại');
+  await notifyCancelled(report, elder._id);
+  emitUpdated(band._id);
+  return (await toReports([updated]))[0];
+}
+
 // PUT /wearable-checks/:wearableId { status: ASSIGNED | BROKEN | LOST, reason, note? } → Wearable
 // Chỉ từ PENDING_CHECK: ASSIGNED = đã khắc phục (giữ NCT); BROKEN / LOST = gỡ khỏi NCT. reason bắt buộc (≤ 200), note ≤ 500.
-// Đóng lần báo đang mở (RESOLVED). Ghi lịch sử, báo Admin tải lại (socket 'wearable.updated').
+// NV theo dõi phụ trách: luôn được (tự xử lý không cần cử người). NV hiện trường: chỉ vòng đang được điều cho mình.
+// Đóng lần báo chưa xong (RESOLVED), ghi lịch sử, báo Admin + NV theo dõi tải lại, báo người thân; NV theo dõi tự đóng
+// khi đã điều người → báo NV hiện trường đã huỷ.
 async function staffUpdate(user, wearableId, { status, reason, note } = {}) {
   requireStaff(user);
   check.throwIfInvalid({
@@ -423,9 +569,12 @@ async function staffUpdate(user, wearableId, { status, reason, note } = {}) {
   if (!mongoose.isValidObjectId(wearableId)) throw new AppError('NOT_FOUND');
   const band = await Wearable.findById(wearableId);
   if (!band) throw new AppError('NOT_FOUND');
+  const report = await WearableReport.findOne({ wearableId: band._id, status: { $in: WEARABLE_REPORT_ACTIVE } });
   if (user.role === 'MONITOR') {
     const elder = band.elderId ? await Elder.findById(band.elderId) : null;
     if (!elder || String(elder.assignedTo) !== user.id) throw new AppError('FORBIDDEN');
+  } else if (!report || report.status !== 'DISPATCHED' || !report.responderId.equals(user._id)) {
+    throw new AppError('FORBIDDEN');
   }
   const update = status === 'ASSIGNED' ? { $set: { status } } : { $set: { status }, $unset: { elderId: 1 } };
   const before = await Wearable.findOneAndUpdate({ _id: band._id, status: 'PENDING_CHECK' }, update);
@@ -439,10 +588,15 @@ async function staffUpdate(user, wearableId, { status, reason, note } = {}) {
     user,
   });
   await WearableReport.updateMany(
-    { wearableId: before._id, status: 'OPEN' },
+    { wearableId: before._id, status: { $in: WEARABLE_REPORT_ACTIVE } },
     { $set: { status: 'RESOLVED', resolvedAt: new Date(), resolvedBy: user._id, resolution: status } },
   );
-  emitUpdated(before._id);
+  if (report && user.role === 'MONITOR') await notifyCancelled(report, before.elderId);
+  const elder = await Elder.findById(before.elderId);
+  if (elder?.familyId) {
+    await notifications.notify([elder.familyId], 'WEARABLE_CHECK_DONE', before._id, { elderId: elder._id, result: status });
+  }
+  emitUpdated(before._id, before.elderId);
   return toWearable(await Wearable.findById(before._id));
 }
 
@@ -462,4 +616,8 @@ module.exports = {
   adminUpdateModel,
   staffList,
   staffUpdate,
+  staffResponders,
+  staffAccept,
+  staffDispatch,
+  staffCancelDispatch,
 };
