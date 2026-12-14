@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vòng tay ElderCare trên breadboard</title>
+<meta name="claude:search" content="Hướng dẫn cho người mới lắp mạch vòng tay y tế trên breadboard 400 lỗ (testboard): nRF52840 SuperMini, MAX30102, MPU6050 GY-521 và nút SOS. Có sơ đồ breadboard bấm vào lỗ để xem lỗ nào nối với nhau, bảng 14 dây cắm, hình động hàn chân cắm, kiểm tra bằng đồng hồ, nạp firmware và link video YouTube. Giống một bài lắp ráp Arduino trên breadboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15110e);--ink:light-dark(#1c1714,#f1e9e2);--mut:light-dark(#66594f,#b4a79d);--cu:light-dark(#a94d25,#6e3016);--cut:light-dark(#a94d25,#ec9566);--fl:light-dark(#1f5ae0,#86a8ff);--pan:light-dark(#f6eee6,#241b16);--line:light-dark(#e8ddd2,#3a2e27)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,5vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin-inline:auto}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;font-weight:800}
+h1{font-size:clamp(34px,5vw,52px);letter-spacing:-.02em}
+h2{font-size:clamp(28px,4vw,40px);letter-spacing:-.01em}
+h3{font-size:21px}
+p{margin:0 0 1em;max-width:64ch}
+a{color:inherit}
+svg{display:block;width:100%;height:auto}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--fl);outline-offset:3px}
+
+.hero{background:var(--cu);color:#fff}
+.hero .in{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:clamp(16px,4vw,48px);align-items:center}
+.hero p{font-size:18px}
+.facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin:20px 0 26px}
+.facts b{display:block;font-size:30px;line-height:1}
+.facts span{font-size:14px;opacity:.9}
+.go{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:999px;background:#fff;color:#7a3416;font-weight:800;text-decoration:none}
+.diag{background:#f7f1ea;color:#1c1714;border-radius:18px;padding:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chips button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #d9cbbd;background:#fff;color:#1c1714;font-size:15px;font-weight:600}
+.chips button[aria-pressed=true]{background:#1c1714;color:#fff;border-color:#1c1714}
+.cap{font-size:14px;color:#66594f;margin:6px 4px 0;min-height:2.6em}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);white-space:nowrap;overflow-x:auto}
+nav a{flex:none;padding:10px 14px;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px}
+nav a:hover{background:var(--pan)}
+
+/* breadboard */
+.bb text{font:600 9px "JetBrains Mono",monospace}
+.bb .nm{font:800 13px "Be Vietnam Pro",sans-serif}
+.bb .h{fill:#4b463f;cursor:pointer;transition:fill .2s}
+.bb .h.lit{fill:#ff9f0a}
+.bb .j{transition:opacity .25s}
+#bb[data-g=pw] .j:not([data-g=pw]),#bb[data-g=i2c] .j:not([data-g=i2c]),#bb[data-g=btn] .j:not([data-g=btn]){opacity:.1}
+.led{animation:led 1s ease-in-out infinite}
+@keyframes led{50%{opacity:.25}}
+.cap2{animation:press 3s ease-in-out infinite}
+@keyframes press{0%,20%{transform:scale(1)}25%,80%{transform:scale(.85)}85%,100%{transform:scale(1)}}
+
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,4vw,48px);align-items:center}
+.two figure{margin:0;background:var(--pan);border-radius:18px;padding:10px;color:var(--ink)}
+.try{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.try button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600}
+#mmsg{font-weight:600;min-height:3.2em;color:var(--cut)}
+
+.need{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:0 28px;list-style:none;padding:0;margin:16px 0 0}
+.need li{padding:10px 0;border-bottom:1px solid var(--line)}
+.need small{display:block;color:var(--mut);font-size:14px}
+.warn{margin-top:20px;padding:16px 18px;border-radius:16px;background:var(--pan);border-left:4px solid var(--cut)}
+.warn p{margin:0}
+
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:600}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;outline:1px solid #888}
+
+.steps{display:grid;gap:clamp(28px,4vw,48px);margin-top:24px}
+.step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:center}
+.step figure{margin:0;background:var(--pan);border-radius:18px;padding:8px;color:var(--ink)}
+.step h3,.mini h3{display:flex;gap:12px;align-items:center}
+.n{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--cu);color:#fff;font-size:20px}
+.tip{border-left:3px solid var(--fl);padding-left:12px;color:var(--mut);font-size:15px}
+.tip b{color:var(--fl)}
+.vid{display:inline-block;margin:0 14px 6px 0;font-size:15px;font-weight:600;color:var(--fl)}
+.minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.mini{background:var(--pan);border-radius:18px;padding:20px}
+.mini ul{padding-left:18px;margin:0 0 14px}
+.mini li{margin:4px 0}
+.show{min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--cu);color:#fff;font-weight:600}
+
+.bugs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px;margin-top:20px}
+.bug{border-top:3px solid var(--line);padding-top:14px}
+.bug h3{font-size:18px}
+.bug p{color:var(--mut);margin:0}
+
+.vids{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-top:8px}
+.vids a{display:flex;gap:14px;align-items:center;padding:14px;border-radius:16px;background:var(--pan);text-decoration:none;min-height:44px}
+.vids a:hover{outline:2px solid var(--cut)}
+.vids svg{flex:none;width:52px;height:36px}
+.vids b{display:block;line-height:1.35}
+.vids small{display:block;color:var(--mut);font-size:14px}
+#video h3{margin:26px 0 4px;font-size:19px}
+
+.safe{background:var(--cu);color:#fff}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px 32px;list-style:none;padding:0;margin:20px 0 0}
+.rules b{display:block;font-size:19px}
+footer{color:var(--mut);font-size:14px}
+
+@media(max-width:1100px){.hero .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.two,.step,.minis{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.bugs{grid-template-columns:minmax(0,1fr)}table{font-size:13px}}
+
+/* step animations */
+svg .o{transform-box:fill-box;transform-origin:center}
+.slideI{animation:slideI 3.2s ease-in-out infinite alternate}
+@keyframes slideI{from{transform:translateX(0)}to{transform:translateX(161px)}}
+.push{animation:push 3s ease-in-out infinite}
+@keyframes push{0%,15%{transform:translateY(-34px)}55%,100%{transform:translateY(0)}}
+.beep{animation:beep 1.2s ease-out infinite}
+@keyframes beep{from{transform:scale(.6);opacity:1}to{transform:scale(1.4);opacity:0}}
+.ln{opacity:0;animation:ln 7s steps(1) infinite}
+.ln2{animation-delay:1s}.ln3{animation-delay:2s}.ln4{animation-delay:4s}
+@keyframes ln{0%{opacity:0}5%,85%{opacity:1}86%,100%{opacity:0}}
+.cur{animation:led .8s steps(1) infinite}
+.mark{stroke-dasharray:100;animation:mark 4s ease-in-out infinite}
+@keyframes mark{0%{stroke-dashoffset:100}40%,100%{stroke-dashoffset:0}}
+.plain{padding-left:20px}.plain li{margin:8px 0}
+@media (prefers-reduced-motion:reduce){svg *{animation:none!important}.ln{opacity:1}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="mt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfbfd"/><stop offset=".5" stop-color="#c3c8cf"/><stop offset="1" stop-color="#7d838c"/></linearGradient>
+    <radialGradient id="gl"><stop offset="0" stop-color="#fff6d6"/><stop offset=".4" stop-color="#ffb347" stop-opacity=".9"/><stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/></radialGradient>
+  </defs>
+</svg>
+
+<header class="band hero">
+  <div class="in">
+    <div>
+      <h1>Lắp vòng tay ElderCare trên breadboard</h1>
+      <p>Breadboard (còn gọi là testboard) loại 400 hay 830 lỗ đều dùng được. Đó là tấm cắm thử: cắm dây vào là điện chạy, không cần hàn. Bạn chỉ hàn chân cắm cho 3 bo một lần, sau đó cắm, rút, sửa thoải mái tới khi chạy được.</p>
+      <div class="facts">
+        <div><b>37</b><span>mối hàn chân cắm</span></div>
+        <div><b>14</b><span>dây cắm</span></div>
+        <div><b>0</b><span>dây phải hàn</span></div>
+      </div>
+      <a class="go" href="#bb-la-gi">Bắt đầu từ đầu</a>
+    </div>
+    <div class="diag">
+      <div class="chips" role="group" aria-label="Xem nhóm dây">
+        <button data-g="all" aria-pressed="true">Tất cả</button>
+        <button data-g="pw" aria-pressed="false">Dây nguồn</button>
+        <button data-g="i2c" aria-pressed="false">Dây dữ liệu</button>
+        <button data-g="btn" aria-pressed="false">Dây nút</button>
+      </div>
+      <svg id="bb" class="bb" viewBox="0 80 660 480" role="img" aria-label="Breadboard 400 lỗ: SuperMini bên trái vắt qua rãnh giữa, GY-521 ở mép trên, MAX30102 ở mép dưới, nút ở giữa, 14 dây cắm"></svg>
+      <p class="cap" id="bbmsg">Bấm vào một lỗ trống để xem những lỗ nào nối với nó.</p>
+    </div>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Mục lục">
+  <a href="#bb-la-gi">Breadboard là gì</a>
+  <a href="#cua-ban">Breadboard của bạn</a>
+  <a href="#can-co">Cần có</a>
+  <a href="#bang">Bảng cắm dây</a>
+  <a href="#buoc">7 bước</a>
+  <a href="#video">Video</a>
+  <a href="#loi">Khi không chạy</a>
+  <a href="#an-toan">An toàn</a>
+</nav>
+
+<section class="band" id="bb-la-gi">
+  <div class="in two">
+    <figure><svg id="mini" class="bb" viewBox="8 136 236 384" role="img" aria-label="Một đoạn breadboard 10 cột để thử bấm"></svg></figure>
+    <div>
+      <h2>Breadboard là gì</h2>
+      <p>Breadboard 400 lỗ có 30 cột (đánh số 1 đến 30) và 10 hàng (a đến j). Mỗi cột chia làm hai nửa, a–e và f–j. <b>5 lỗ trong cùng một nửa cột được nối với nhau</b> bên trong. Rãnh ở giữa ngăn hai nửa ra.</p>
+      <p>Bốn hàng dài ở mép trên và mép dưới là <b>thanh nguồn</b>, có vạch đỏ (+) và vạch xanh (−). Cả hàng nối với nhau theo chiều dài.</p>
+      <p>Vì vậy, cắm chân bo vào một lỗ, rồi cắm dây vào lỗ khác <b>cùng nửa cột</b>, là dây đã nối với chân đó.</p>
+      <div class="try" role="group" aria-label="Thử xem">
+        <button data-net="T3">Nửa trên cột 3</button>
+        <button data-net="B3">Nửa dưới cột 3</button>
+        <button data-net="tp">Thanh + phía trên</button>
+      </div>
+      <p id="mmsg" aria-live="polite">Bấm một nút ở trên, hoặc bấm thẳng vào lỗ trên hình.</p>
+    </div>
+  </div>
+</section>
+
+
+<section class="band" id="cua-ban" style="padding-top:0">
+  <div class="in">
+    <h2>Breadboard của bạn: loại dài 830 lỗ, không in chữ</h2>
+    <p>Loại dài có khoảng 63 cột thay vì 30, nhưng bên trong nối giống hệt loại 400 lỗ. Bạn chỉ dùng 30 cột đầu bên trái, phần còn lại để trống. Vì không có chữ in, bạn tự đánh dấu một lần bằng bút dạ.</p>
+    <figure style="margin:0;background:var(--pan);border-radius:18px;padding:10px">
+      <svg id="long" viewBox="0 0 720 232" role="img" aria-label="Breadboard dài nằm ngang: 30 cột đầu bên trái được tô sáng, thanh nguồn được tô vạch đỏ ở hàng ngoài và vạch đen ở hàng trong"></svg>
+    </figure>
+    <ol class="plain" style="margin-top:18px">
+      <li><b>Đặt nằm ngang</b> như hình, hai thanh nguồn ở mép trên và mép dưới. Nếu các thanh bị rời nhau, ấn khớp lại cho liền.</li>
+      <li><b>Đánh số cột:</b> lấy bút ghi số 1 ở cột đầu tiên bên trái, đếm sang và ghi 10, 20, 30.</li>
+      <li><b>Đánh chữ hàng:</b> 5 hàng trên rãnh giữa là a đến e (a sát thanh nguồn trên), 5 hàng dưới rãnh là f đến j (j sát thanh nguồn dưới).</li>
+      <li><b>Tô thanh nguồn:</b> mỗi thanh có 2 hàng lỗ. Tô vạch đỏ dọc <b>hàng ngoài cùng</b>: đó là +. Tô vạch đen dọc <b>hàng phía trong</b>: đó là −. Làm giống nhau ở cả thanh trên và thanh dưới.</li>
+      <li><b>Thử thanh nguồn:</b> đồng hồ ở nấc dò thông mạch, chạm lỗ đầu tiên và lỗ gần cột 30 của cùng một hàng: phải kêu. Không kêu nghĩa là thanh bị đứt ở giữa, khi đó nối hai đoạn bằng một sợi dây ngắn.</li>
+    </ol>
+    <p class="tip"><b>Lỗ thanh nguồn không thẳng hàng với cột:</b> khi bảng ghi "+ trên, cột 30" thì cắm vào lỗ thanh + nằm gần cột 30 nhất là được, vì cả hàng nối với nhau.</p>
+  </div>
+</section>
+
+<section class="band" id="can-co" style="background:var(--pan)">
+  <div class="in">
+    <h2>Cần có</h2>
+    <ul class="need">
+      <li>Breadboard 400 hoặc 830 lỗ<small>loại dài 830 lỗ như của bạn chỉ dùng 30 cột đầu</small></li>
+      <li>Dây cắm đực–đực, khoảng 20 sợi<small>không có thì dùng dây một lõi bạn đã mua: cắt đoạn, bóc mỗi đầu 6 mm, cắm thẳng vào lỗ. Dây nhiều sợi thì phải phủ thiếc đầu dây mới cắm được.</small></li>
+      <li>Hàng chân cắm đi kèm các bo<small>2 hàng 12 chân cho SuperMini, 8 chân cho GY-521, bẻ còn 5 chân cho MAX30102. Hàng 3 chân nhỏ không cần.</small></li>
+      <li>SuperMini, GY-521, MAX30102, 1 nút bấm<small>nút loại thấp 6×6×4,3 mm là vừa</small></li>
+      <li>Mỏ hàn, thiếc, nhựa thông, đồng hồ vạn năng<small>như bạn đã có</small></li>
+      <li>Dây USB-C có truyền dữ liệu<small>vừa cấp điện vừa nạp code; pin chưa cần dùng</small></li>
+    </ul>
+    <div class="warn"><p><b>Nên biết trước:</b> hàn chân cắm rồi thì gần như không gỡ ra được, và bo dày thêm khoảng 8 mm. Bản breadboard dùng để thử mạch và code. Khi làm vòng thật cho mỏng, tài liệu dự án khuyên dùng một bộ bo mới không hàn chân và hàn dây thẳng, theo <a href="https://claude.ai/artifact/TqVDkxYC1JZS8Dc3d43vhz">trang hướng dẫn hàn vòng tay</a>.</p></div>
+  </div>
+</section>
+
+<section class="band" id="bang">
+  <div class="in">
+    <h2>Bảng cắm dây</h2>
+    <p>Số lỗ dưới đây tính theo vị trí cắm bo ở bước 2. Với thanh nguồn, cắm vào lỗ gần cột ghi trong bảng nhất. Màu là màu trên hình cho dễ nhìn; dây thật màu gì cũng được.</p>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Dây</th><th>Từ lỗ</th><th>Tới lỗ</th><th>Để làm gì</th></tr></thead>
+      <tbody>
+        <tr><td><span class="sw" style="background:#e0322b"></span>1</td><td class="mono">a4</td><td>thanh + trên</td><td>VCC của SuperMini lên thanh +</td></tr>
+        <tr><td><span class="sw" style="background:#1c1c1c"></span>2</td><td class="mono">b2</td><td>thanh − trên</td><td>GND của SuperMini xuống thanh −</td></tr>
+        <tr><td><span class="sw" style="background:#e0322b"></span>3</td><td>+ trên, cột 30</td><td>+ dưới, cột 30</td><td>nối hai thanh + với nhau</td></tr>
+        <tr><td><span class="sw" style="background:#1c1c1c"></span>4</td><td>− trên, cột 29</td><td>− dưới, cột 29</td><td>nối hai thanh − với nhau</td></tr>
+        <tr><td><span class="sw" style="background:#e0322b"></span>5</td><td class="mono">b16</td><td>+ trên, cột 14</td><td>điện cho GY-521 (VCC)</td></tr>
+        <tr><td><span class="sw" style="background:#1c1c1c"></span>6</td><td class="mono">c17</td><td>− trên, cột 12</td><td>GND của GY-521</td></tr>
+        <tr><td><span class="sw" style="background:#e0322b"></span>7</td><td class="mono">h24</td><td>+ dưới, cột 26</td><td>điện cho MAX30102 (VIN)</td></tr>
+        <tr><td><span class="sw" style="background:#1c1c1c"></span>8</td><td class="mono">g23</td><td>− dưới, cột 27</td><td>GND của MAX30102</td></tr>
+        <tr><td><span class="sw" style="background:#1f5ae0"></span>9</td><td class="mono">i5</td><td class="mono">f21</td><td>SDA: chân 017 của SuperMini sang SDA của MAX30102</td></tr>
+        <tr><td><span class="sw" style="background:#1f5ae0"></span>10</td><td class="mono">g21</td><td class="mono">c19</td><td>SDA: MAX30102 sang SDA của GY-521</td></tr>
+        <tr><td><span class="sw" style="background:#e8a400"></span>11</td><td class="mono">j6</td><td class="mono">f22</td><td>SCL: chân 020 của SuperMini sang SCL của MAX30102</td></tr>
+        <tr><td><span class="sw" style="background:#e8a400"></span>12</td><td class="mono">g22</td><td class="mono">d18</td><td>SCL: MAX30102 sang SCL của GY-521</td></tr>
+        <tr><td><span class="sw" style="background:#8a4fd0"></span>13</td><td class="mono">i7</td><td class="mono">g13</td><td>chân 022 của SuperMini sang một chân nút</td></tr>
+        <tr><td><span class="sw" style="background:#1c1c1c"></span>14</td><td class="mono">a15</td><td>− trên, cột 11</td><td>chân nút chéo đối diện xuống GND</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="tip" style="margin-top:14px"><b>Luôn đọc chữ in trên bo.</b> Nếu chân VCC của bo bạn nằm ở cột khác hình, cứ cắm dây theo tên chân: dây vào một lỗ trống cùng nửa cột với chân đó.</p>
+  </div>
+</section>
+
+<section class="band" id="buoc" style="padding-top:0">
+  <div class="in">
+    <h2>7 bước</h2>
+    <div class="steps">
+
+      <article class="step">
+        <figure><svg viewBox="0 0 320 200" role="img" aria-label="Hàn chân cắm: breadboard giữ hàng chân thẳng, bo đặt lên trên, mỏ hàn chạy dọc các chân">
+          <rect x="20" y="130" width="280" height="48" rx="6" fill="#f3f1ea" stroke="#d6d1c4"/>
+          <g fill="#d9a441"><rect x="78" y="94" width="4" height="60"/><rect x="101" y="94" width="4" height="60"/><rect x="124" y="94" width="4" height="60"/><rect x="147" y="94" width="4" height="60"/><rect x="170" y="94" width="4" height="60"/><rect x="193" y="94" width="4" height="60"/><rect x="216" y="94" width="4" height="60"/><rect x="239" y="94" width="4" height="60"/></g>
+          <rect x="70" y="118" width="180" height="12" fill="#222"/>
+          <rect x="60" y="106" width="200" height="12" rx="2" fill="#1f56c3"/>
+          <g fill="url(#mt)">
+            <path d="M73 106 C77 104 79 99 80 94 L82 94 C83 99 85 104 89 106Z"/><path d="M96 106 C100 104 102 99 103 94 L105 94 C106 99 108 104 112 106Z"/>
+            <path d="M119 106 C123 104 125 99 126 94 L128 94 C129 99 131 104 135 106Z"/><path d="M142 106 C146 104 148 99 149 94 L151 94 C152 99 154 104 158 106Z"/>
+            <path d="M165 106 C169 104 171 99 172 94 L174 94 C175 99 177 104 181 106Z"/><path d="M188 106 C192 104 194 99 195 94 L197 94 C198 99 200 104 204 106Z"/>
+            <path d="M211 106 C215 104 217 99 218 94 L220 94 C221 99 223 104 227 106Z"/><path d="M234 106 C238 104 240 99 241 94 L243 94 C244 99 246 104 250 106Z"/>
+          </g>
+          <g class="slideI">
+            <circle cx="84" cy="100" r="14" fill="url(#gl)"/>
+            <g transform="translate(86 98) rotate(-50)">
+              <polygon points="0,0 30,-6 30,6" fill="#b8bdc4"/>
+              <rect x="30" y="-7" width="60" height="14" fill="#8d939b"/>
+              <rect x="90" y="-12" width="120" height="24" rx="10" fill="#dfeee6" stroke="#9aa0a8"/>
+            </g>
+          </g>
+          <text x="160" y="196" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">breadboard giữ hàng chân thẳng</text>
+        </svg></figure>
+        <div>
+          <h3><span class="n">1</span>Hàn chân cắm cho 3 bo</h3>
+          <p>Cắm đầu dài của hàng chân xuống breadboard. Đặt bo lên đầu ngắn, mặt có chữ hướng lên. Hàn 1 chân ở mỗi đầu trước, nhìn xem bo nằm phẳng chưa, rồi mới hàn các chân còn lại. Mỗi chân: chạm mũi hàn vào chân và vòng đồng 2 giây, đưa thiếc vào, rút thiếc, rút mỏ.</p>
+          <p>SuperMini 24 chân, GY-521 8 chân, MAX30102 5 chân. Hàn xong rút bo ra.</p>
+          <p class="tip"><b>Đừng giữ mũi hàn lâu</b>: nhựa breadboard có thể chảy. Mối hàn đẹp là hình nón bóng ôm quanh chân.</p>
+          <a class="vid" href="https://www.youtube.com/watch?v=QsOcoY75OaQ" target="_blank" rel="noopener">Video: hàn linh kiện chân cắm (tiếng Việt)</a>
+          <a class="vid" href="https://www.youtube.com/watch?v=37mW1i_oEpA" target="_blank" rel="noopener">Video: hàn chân cho bo Pro Mini (tiếng Anh)</a>
+        </div>
+      </article>
+
+      <article class="step">
+        <figure><svg viewBox="0 0 320 200" role="img" aria-label="Ấn bo xuống breadboard cho chân ăn hết vào lỗ">
+          <rect x="20" y="120" width="280" height="56" rx="6" fill="#f3f1ea" stroke="#d6d1c4"/>
+          <g fill="#4b463f"><rect x="76" y="117" width="8" height="5"/><rect x="99" y="117" width="8" height="5"/><rect x="122" y="117" width="8" height="5"/><rect x="145" y="117" width="8" height="5"/><rect x="168" y="117" width="8" height="5"/><rect x="191" y="117" width="8" height="5"/><rect x="214" y="117" width="8" height="5"/><rect x="237" y="117" width="8" height="5"/></g>
+          <g class="push">
+            <g fill="#d9a441"><rect x="78" y="80" width="4" height="56"/><rect x="101" y="80" width="4" height="56"/><rect x="124" y="80" width="4" height="56"/><rect x="147" y="80" width="4" height="56"/><rect x="170" y="80" width="4" height="56"/><rect x="193" y="80" width="4" height="56"/><rect x="216" y="80" width="4" height="56"/><rect x="239" y="80" width="4" height="56"/></g>
+            <rect x="70" y="102" width="180" height="12" fill="#222"/>
+            <rect x="60" y="88" width="200" height="14" rx="2" fill="#1d1f24"/>
+            <path d="M110 40 V72 M100 62 L110 74 L120 62 M210 40 V72 M200 62 L210 74 L220 62" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <text x="160" y="196" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">ấn đều hai đầu</text>
+        </svg></figure>
+        <div>
+          <h3><span class="n">2</span>Cắm bo và nút lên breadboard</h3>
+          <ul>
+            <li><b>SuperMini:</b> chân ở hàng d và hàng h, cột 1 đến 12. Cổng USB chìa ra mép trái. Bo vắt ngang qua rãnh giữa.</li>
+            <li><b>GY-521:</b> chân ở hàng a, cột 16 đến 23. Thân bo chìa ra ngoài mép trên.</li>
+            <li><b>MAX30102:</b> chân ở hàng j, cột 20 đến 24. Thân bo chìa ra mép dưới, mắt cảm biến hướng lên.</li>
+            <li><b>Nút:</b> 4 chân vắt qua rãnh giữa, vào lỗ e13, e15, f13, f15. Không vừa thì xoay nút 90°.</li>
+          </ul>
+          <p class="tip"><b>Mẹo:</b> ấn đều hai đầu bo, không ấn một bên. Chân phải ăn hết vào lỗ, không lỏng.</p>
+        </div>
+      </article>
+
+      <div class="minis">
+        <div class="mini">
+          <h3><span class="n">3</span>Dây nguồn</h3>
+          <ul>
+            <li>Dây 1–2: VCC và GND của SuperMini lên thanh nguồn</li>
+            <li>Dây 3–4: nối thanh trên với thanh dưới</li>
+            <li>Dây 5–8: điện cho hai cảm biến</li>
+          </ul>
+          <button class="show" data-g="pw">Xem trên sơ đồ</button>
+        </div>
+        <div class="mini">
+          <h3><span class="n">4</span>Dây dữ liệu</h3>
+          <ul>
+            <li>Dây 9–10: SDA (lỗ 017) nối tiếp sang 2 cảm biến</li>
+            <li>Dây 11–12: SCL (lỗ 020) nối tiếp sang 2 cảm biến</li>
+            <li>Không cắm gì vào XDA, XCL, AD0, INT</li>
+          </ul>
+          <button class="show" data-g="i2c">Xem trên sơ đồ</button>
+        </div>
+        <div class="mini">
+          <h3><span class="n">5</span>Dây nút</h3>
+          <ul>
+            <li>Dây 13: lỗ 022 sang chân nút f13</li>
+            <li>Dây 14: chân nút e15 xuống thanh −</li>
+            <li>Hai chân chéo nhau nên xoay nút kiểu nào cũng bấm được</li>
+          </ul>
+          <button class="show" data-g="btn">Xem trên sơ đồ</button>
+        </div>
+      </div>
+
+      <article class="step">
+        <figure><svg viewBox="0 0 320 200" role="img" aria-label="Dò thông mạch bằng đồng hồ vạn năng">
+          <rect x="24" y="24" width="108" height="160" rx="16" fill="#f07a1a"/>
+          <rect x="38" y="38" width="80" height="38" rx="4" fill="#b8c4a0"/>
+          <text x="78" y="64" text-anchor="middle" font-size="20" font-family="JetBrains Mono,monospace" fill="#2b2d33">OL</text>
+          <circle cx="78" cy="126" r="28" fill="#2b2d33"/>
+          <path d="M78 126 L96 108" stroke="#f0f0f0" stroke-width="5" stroke-linecap="round"/>
+          <path d="M60 184 C80 200 170 196 190 150" fill="none" stroke="#1c1c1c" stroke-width="3"/>
+          <path d="M96 184 C130 204 260 196 270 150" fill="none" stroke="#e0322b" stroke-width="3"/>
+          <rect x="170" y="110" width="130" height="30" rx="4" fill="#f3f1ea" stroke="#d6d1c4"/>
+          <path d="M176 118 H294" stroke="#e0322b" stroke-width="2"/><path d="M176 132 H294" stroke="#1f5ae0" stroke-width="2"/>
+          <path d="M190 150 L190 134" stroke="#1c1c1c" stroke-width="5" stroke-linecap="round"/>
+          <path d="M270 150 L270 120" stroke="#e0322b" stroke-width="5" stroke-linecap="round"/>
+          <text x="236" y="96" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">+ với −: không được kêu</text>
+        </svg></figure>
+        <div>
+          <h3><span class="n">6</span>Kiểm tra trước khi cắm USB</h3>
+          <p>Vặn đồng hồ sang nấc dò thông mạch (hình loa hoặc đi-ốt; không có thì dùng nấc 200 Ω). Chạm một que vào thanh +, que kia vào thanh −: <b>không được kêu</b>, số không về gần 0. Chạm thanh + trên với thanh + dưới: phải kêu, vì dây 3 đã nối hai thanh.</p>
+          <p class="tip"><b>Thêm:</b> lắc nhẹ từng dây, dây nào lỏng thì ấn lại cho chặt.</p>
+        </div>
+      </article>
+
+      <article class="step">
+        <figure><svg viewBox="0 0 320 200" role="img" aria-label="Cửa sổ Serial Monitor hiện kết quả tự kiểm">
+          <rect x="10" y="16" width="300" height="172" rx="12" fill="#1e1f24"/>
+          <rect x="10" y="16" width="300" height="30" rx="12" fill="#2d2f36"/>
+          <circle cx="30" cy="31" r="5" fill="#ff5f57"/><circle cx="46" cy="31" r="5" fill="#febc2e"/><circle cx="62" cy="31" r="5" fill="#28c840"/>
+          <text x="300" y="36" text-anchor="end" font-size="12" fill="#9aa0a8" font-family="JetBrains Mono,monospace">115200</text>
+          <g font-size="14" font-family="JetBrains Mono,monospace" fill="#c9f5c0">
+            <text class="ln" x="24" y="76">fall self-test: PASS</text>
+            <text class="ln ln2" x="24" y="102">MAX30102 OK, MPU6050 OK</text>
+            <text class="ln ln3" x="24" y="128" fill="#9aa0a8">(giữ nút 3 giây…)</text>
+            <text class="ln ln4" x="24" y="154" fill="#ffd36b">SOS</text>
+          </g>
+          <rect class="cur" x="24" y="164" width="9" height="16" fill="#c9f5c0"/>
+        </svg></figure>
+        <div>
+          <h3><span class="n">7</span>Cắm USB, nạp firmware, thử</h3>
+          <p>Cắm cáp USB-C vào SuperMini. Mở <code>firmware/band/band.ino</code> trong Arduino IDE, cài lõi và thư viện như dòng đầu file ghi, đổi <code>BAND_CODE</code> rồi nạp. Mở Serial Monitor ở 115200: phải thấy hai dòng như hình. Giữ nút 3 giây phải hiện <code>SOS</code>.</p>
+          <p>Đo điện áp DC giữa thanh + và thanh −: khoảng 3,3 V.</p>
+          <p class="tip"><b>Báo ngã</b> chỉ chạy khi cảm biến tim đang chạm da, nên để thử sau khi lắp vào vòng.</p>
+        </div>
+      </article>
+
+    </div>
+    <div class="warn" style="margin-top:32px"><p><b>Chạy được rồi?</b> Mạch trên breadboard chỉ để thử. Khi làm vòng thật, hàn dây thẳng theo <a href="https://claude.ai/artifact/TqVDkxYC1JZS8Dc3d43vhz">trang hướng dẫn hàn vòng tay</a>, và lúc đó mới hàn pin.</p></div>
+  </div>
+</section>
+
+<section class="band" id="video" style="background:var(--pan)">
+  <div class="in">
+    <h2>Xem video cho dễ hình dung</h2>
+    <p>Bấm vào là mở YouTube ở ngoài trang này. Các link đã được kiểm tra là phát được ngày 13/12/2026. Mình chọn theo tiêu đề, chưa xem hết nội dung từng video.</p>
+    <h3>Tiếng Việt</h3>
+    <div class="vids" id="vvi"></div>
+    <h3>Tiếng Anh, xem hình là hiểu</h3>
+    <div class="vids" id="ven"></div>
+  </div>
+</section>
+
+<section class="band" id="loi">
+  <div class="in">
+    <h2>Khi không chạy</h2>
+    <div class="bugs">
+      <div class="bug"><h3>Cả hai cảm biến KHONG THAY</h3><p>Đo thanh + với thanh −: phải 3,3 V. Nếu 0 V thì dây 1, 2 chưa chặt, hoặc thanh nguồn bị đứt ở giữa (một số breadboard như vậy, đo bằng đồng hồ để biết).</p></div>
+      <div class="bug"><h3>Chỉ một cảm biến KHONG THAY</h3><p>Dây SDA hoặc SCL cắm lệch sang cột bên cạnh, hoặc nhầm SDA với SCL. Đếm lại số cột theo bảng.</p></div>
+      <div class="bug"><h3>Lúc chạy lúc không</h3><p>Có dây lỏng hoặc chân bo chưa ấn hết. Ấn lại từng dây, ấn đều bo xuống.</p></div>
+      <div class="bug"><h3>Giữ nút không ra SOS</h3><p>Nút chưa vắt qua rãnh giữa, hoặc dây 13, 14 không cùng nửa cột với chân nút.</p></div>
+      <div class="bug"><h3>Bo nóng lên</h3><p>Rút USB ngay. Kiểm tra có dây nào nối thẳng thanh + với thanh − không.</p></div>
+      <div class="bug"><h3>Máy không thấy cổng USB</h3><p>Đổi sang dây USB-C có truyền dữ liệu. Vẫn không được thì chạm chân RST với GND 2 lần nhanh để vào chế độ nạp.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band safe" id="an-toan">
+  <div class="in">
+    <h2>An toàn</h2>
+    <ul class="rules">
+      <li><b>Rút USB khi cắm, rút dây</b>chỉ cắm điện lại sau khi đã kiểm tra bằng đồng hồ.</li>
+      <li><b>Mỏ hàn luôn trên kệ</b>mũi 330 °C, không để chạm vào breadboard quá lâu.</li>
+      <li><b>Chưa dùng pin</b>thử bằng điện USB; pin LiPo chỉ hàn khi làm vòng thật.</li>
+      <li><b>Thiếc có chì</b>rửa tay sau khi hàn.</li>
+    </ul>
+  </div>
+</section>
+
+<footer class="band"><div class="in">Chân nối theo <code>firmware/band/band.ino</code> của dự án: SDA 017, SCL 020, nút 022.</div></footer>
+
+<script>
+{
+  const NS = 'http://www.w3.org/2000/svg';
+  const P = 20, X0 = 40;
+  const ROW = {a: 220, b: 240, c: 260, d: 280, e: 300, f: 360, g: 380, h: 400, i: 420, j: 440, tp: 160, tm: 180, bp: 500, bm: 480};
+  const cx = c => X0 + (c - 1) * P;
+  const railCol = c => (c - 1) % 6 !== 0;  // rails: 5 holes, 1 gap → 25 per rail on a 30-column board
+  const parse = id => { const m = id.match(/^(tp|tm|bp|bm|[a-j])(\d+)$/); return [m[1], +m[2]]; };
+  const pos = id => { const [r, c] = parse(id); return [cx(c), ROW[r]]; };
+  const net = id => { const [r, c] = parse(id); return r.length === 2 ? r : ('abcde'.includes(r) ? 'T' : 'B') + c; };
+  console.assert(net('c5') === 'T5' && net('h5') === 'B5' && net('tp4') === 'tp' && railCol(2) && !railCol(7), 'board model');
+  console.assert([...Array(30)].filter((_, k) => railCol(k + 1)).length === 25, '25 rail holes');
+
+  const board = (svg, cols) => {
+    const w = (cols - 1) * P + 52;
+    let s = `<rect x="14" y="136" width="${w}" height="380" rx="10" fill="#f3f1ea" stroke="#d6d1c4"/>` +
+      `<rect x="14" y="322" width="${w}" height="16" fill="#e2ded3"/>` +
+      `<path d="M30 148 H${w} M30 512 H${w}" stroke="#e0322b" stroke-width="2"/><path d="M30 192 H${w} M30 470 H${w}" stroke="#1f5ae0" stroke-width="2"/>` +
+      `<text x="22" y="164" fill="#e0322b" font-size="13">+</text><text x="22" y="184" fill="#1f5ae0" font-size="13">−</text>` +
+      `<text x="22" y="484" fill="#1f5ae0" font-size="13">−</text><text x="22" y="504" fill="#e0322b" font-size="13">+</text>`;
+    for (let c = 1; c <= cols; c++) {
+      if (c === 1 || c % 5 === 0) s += `<text x="${cx(c)}" y="208" text-anchor="middle" fill="#8a8172">${c}</text><text x="${cx(c)}" y="462" text-anchor="middle" fill="#8a8172">${c}</text>`;
+      for (const r of 'abcdefghij') s += `<rect class="h" data-n="${net(r + c)}" data-id="${r + c}" x="${cx(c) - 4}" y="${ROW[r] - 4}" width="8" height="8" rx="1.5"/>`;
+      if (railCol(c)) for (const r of ['tp', 'tm', 'bp', 'bm']) s += `<rect class="h" data-n="${r}" data-id="${r + c}" x="${cx(c) - 4}" y="${ROW[r] - 4}" width="8" height="8" rx="1.5"/>`;
+    }
+    for (const r of 'abcdefghij') s += `<text x="28" y="${ROW[r] + 3}" text-anchor="middle" fill="#8a8172">${r}</text>`;
+    svg.innerHTML = s;
+  };
+  const RAILNAME = {tp: 'thanh + phía trên', tm: 'thanh − phía trên', bp: 'thanh + phía dưới', bm: 'thanh − phía dưới'};
+  const explain = n => RAILNAME[n] ? `Cả ${RAILNAME[n]} nối với nhau, dài hết breadboard.`
+    : `5 lỗ ${(n[0] === 'T' ? 'abcde' : 'fghij').split('').map(r => r + n.slice(1)).join(', ')} nối với nhau (nửa ${n[0] === 'T' ? 'trên' : 'dưới'} cột ${n.slice(1)}).`;
+  const lit = (svg, n) => svg.querySelectorAll('.h').forEach(h => h.classList.toggle('lit', h.dataset.n === n));
+  const tappable = (svg, out) => svg.addEventListener('click', e => {
+    const h = e.target.closest('.h'); if (!h) return;
+    lit(svg, h.dataset.n); out.textContent = `Lỗ ${h.dataset.id}: ` + explain(h.dataset.n);
+  });
+
+  // main breadboard
+  const bb = document.getElementById('bb');
+  board(bb, 30);
+  const pinRow = (row, c0, names, lblY, fill) => names.map((t, k) => {
+    const x = cx(c0 + k), y = ROW[row];
+    return `<circle cx="${x}" cy="${y}" r="5.5" fill="url(#mt)" stroke="#d9a441" stroke-width="2"/><text x="${x}" y="${lblY}" text-anchor="middle" fill="${fill}">${t}</text>`;
+  }).join('');
+  let parts =
+    // SuperMini: pins in rows d and h, columns 1-12, USB to the left
+    `<rect x="26" y="268" width="248" height="144" rx="8" fill="#1d1f24"/><rect x="2" y="326" width="32" height="28" rx="6" fill="url(#mt)"/>` +
+    `<text class="nm" x="150" y="345" text-anchor="middle" fill="#fff">SuperMini</text>` +
+    pinRow('d', 1, ['RAW','GND','RST','VCC','031','029','002','115','113','111','010','009'], 298, '#d7dbe0') +
+    pinRow('h', 1, ['006','008','GND','GND','017','020','022','024','100','011','104','106'], 388, '#d7dbe0') +
+    // GY-521: pins in row a, columns 16-23, body over the top edge
+    `<rect x="326" y="92" width="168" height="140" rx="8" fill="#1f56c3"/><rect x="390" y="120" width="40" height="40" rx="3" fill="#15171b"/>` +
+    `<text class="nm" x="410" y="186" text-anchor="middle" fill="#fff">GY-521</text>` +
+    pinRow('a', 16, ['VCC','GND','SCL','SDA','XDA','XCL','AD0','INT'], 208, '#fff') +
+    // MAX30102: pins in row j, columns 20-24, body over the bottom edge
+    `<rect x="406" y="428" width="108" height="112" rx="8" fill="#6b3fa0"/><rect x="438" y="478" width="44" height="24" rx="5" fill="#15171b"/>` +
+    `<circle class="led" cx="452" cy="490" r="4.5" fill="#ff3b3b"/><text class="nm" x="460" y="528" text-anchor="middle" fill="#fff">MAX30102</text>` +
+    pinRow('j', 20, ['INT','SDA','SCL','GND','VIN'], 458, '#fff') +
+    // button straddling the channel at columns 13 and 15
+    `<g fill="#9aa0a8"><rect x="276" y="296" width="8" height="8"/><rect x="316" y="296" width="8" height="8"/><rect x="276" y="356" width="8" height="8"/><rect x="316" y="356" width="8" height="8"/></g>` +
+    `<rect x="278" y="306" width="44" height="48" rx="4" fill="#2b2d33"/><circle class="cap2 o" cx="300" cy="330" r="13" fill="#5b5f68"/>`;
+  // [group, colour, from, to]
+  const J = [
+    ['pw', '#e0322b', 'a4', 'tp4'], ['pw', '#1c1c1c', 'b2', 'tm2'], ['pw', '#e0322b', 'tp30', 'bp30'], ['pw', '#1c1c1c', 'tm29', 'bm29'],
+    ['pw', '#e0322b', 'b16', 'tp14'], ['pw', '#1c1c1c', 'c17', 'tm12'], ['pw', '#e0322b', 'h24', 'bp26'], ['pw', '#1c1c1c', 'g23', 'bm27'],
+    ['i2c', '#1f5ae0', 'i5', 'f21'], ['i2c', '#1f5ae0', 'g21', 'c19'], ['i2c', '#e8a400', 'j6', 'f22'], ['i2c', '#e8a400', 'g22', 'd18'],
+    ['btn', '#8a4fd0', 'i7', 'g13'], ['btn', '#1c1c1c', 'a15', 'tm11']
+  ];
+  console.assert(J.length === 14 && J.every(([, , a, b]) => !/^(tp|tm|bp|bm)/.test(a + b) || [a, b].every(id => !/^(tp|tm|bp|bm)/.test(id) || railCol(parse(id)[1]))), 'jumpers land on real holes');
+  parts += J.map(([g, c, a, b]) => {
+    const [ax, ay] = pos(a), [bx, by] = pos(b), d = Math.hypot(bx - ax, by - ay);
+    const qx = (ax + bx) / 2 - (by - ay) / d * d * .14, qy = (ay + by) / 2 + (bx - ax) / d * d * .14;
+    return `<g class="j" data-g="${g}"><path d="M${ax} ${ay} Q${qx.toFixed(1)} ${qy.toFixed(1)} ${bx} ${by}" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/>` +
+      `<circle cx="${ax}" cy="${ay}" r="4.5" fill="${c}" stroke="#111"/><circle cx="${bx}" cy="${by}" r="4.5" fill="${c}" stroke="#111"/></g>`;
+  }).join('');
+  bb.insertAdjacentHTML('beforeend', parts);
+  tappable(bb, document.getElementById('bbmsg'));
+
+  const chips = [...document.querySelectorAll('.chips button')];
+  const pick = g => { bb.dataset.g = g; chips.forEach(b => b.setAttribute('aria-pressed', b.dataset.g === g)); };
+  chips.forEach(b => b.addEventListener('click', () => pick(b.dataset.g)));
+  document.querySelectorAll('.show').forEach(b => b.addEventListener('click', () => {
+    pick(b.dataset.g);
+    bb.closest('.diag').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'center'});
+  }));
+
+  // teaching breadboard
+  const mini = document.getElementById('mini'), mmsg = document.getElementById('mmsg');
+  board(mini, 10);
+  tappable(mini, mmsg);
+  document.querySelectorAll('.try button').forEach(b => b.addEventListener('click', () => { lit(mini, b.dataset.net); mmsg.textContent = explain(b.dataset.net); }));
+
+
+  // the user's long, unprinted board: show which part to use and how to mark the rails
+  const L = document.getElementById('long');
+  if (L) {
+    const lx = c => 30 + (c - 1) * 10.6, LR = {tp: 36, tm: 50, a: 70, b: 80, c: 90, d: 100, e: 110, f: 130, g: 140, h: 150, i: 160, j: 170, bm: 190, bp: 204};
+    let t = `<rect x="12" y="22" width="696" height="196" rx="8" fill="#f3f1ea" stroke="#d6d1c4"/><rect x="12" y="117" width="696" height="6" fill="#e2ded3"/>` +
+      `<rect x="${lx(1) - 6}" y="26" width="${lx(30) - lx(1) + 12}" height="188" rx="6" fill="#ff9f0a" opacity=".16"/>`;
+    for (let c = 1; c <= 63; c++) {
+      for (const r of 'abcdefghij') t += `<rect x="${lx(c) - 2}" y="${LR[r] - 2}" width="4" height="4" fill="#4b463f"/>`;
+      if ((c - 1) % 6) for (const r of ['tp', 'tm', 'bm', 'bp']) t += `<rect x="${lx(c) - 2}" y="${LR[r] - 2}" width="4" height="4" fill="#4b463f"/>`;
+    }
+    t += `<g fill="none" stroke-width="3" stroke-linecap="round">` +
+      `<path class="mark" pathLength="100" d="M${lx(1)} 29 H${lx(63)}" stroke="#e0322b"/><path class="mark" pathLength="100" d="M${lx(1)} 57 H${lx(63)}" stroke="#1c1c1c"/>` +
+      `<path class="mark" pathLength="100" d="M${lx(1)} 183 H${lx(63)}" stroke="#1c1c1c"/><path class="mark" pathLength="100" d="M${lx(1)} 211 H${lx(63)}" stroke="#e0322b"/></g>` +
+      `<g font-size="12" font-weight="700"><text x="18" y="40" fill="#e0322b">+</text><text x="18" y="54" fill="#1c1c1c">−</text><text x="18" y="194" fill="#1c1c1c">−</text><text x="18" y="208" fill="#e0322b">+</text>` +
+      `<text x="22" y="74" fill="#66594f">a</text><text x="22" y="174" fill="#66594f">j</text>` +
+      [1, 10, 20, 30].map(c => `<text x="${lx(c)}" y="126" text-anchor="middle" fill="#a94d25" font-size="9">${c}</text>`).join('') +
+      `<text x="${lx(15.5)}" y="16" text-anchor="middle" fill="currentColor">dùng 30 cột này</text><text x="${lx(47)}" y="16" text-anchor="middle" fill="currentColor" opacity=".6">để trống</text></g>`;
+    L.innerHTML = t;
+  }
+
+  // videos (all checked playable on 13/12/2026)
+  const PLAY = '<svg viewBox="0 0 52 36" aria-hidden="true"><rect width="52" height="36" rx="9" fill="var(--cu)"/><path d="M21 11 L35 18 L21 25Z" fill="#fff"/></svg>';
+  const card = ([id, t, note]) => `<a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">${PLAY}<span><b>${t}</b><small>${note}</small></span></a>`;
+  document.getElementById('vvi').innerHTML = [
+    ['UC9dE0_qMKE', 'Breadboard là gì?', '4 phút, hiểu breadboard'],
+    ['pZ48B5hTX04', 'Hướng dẫn sử dụng testboard trong Arduino', '4 phút, cắm dây trên testboard'],
+    ['QsOcoY75OaQ', 'Hướng dẫn kỹ thuật hàn linh kiện chân cắm', '3 phút, bước 1'],
+    ['dAzKpz57Hw4', 'Cách hàn bo mạch điện tử đơn giản cho học viên mới', '9 phút, hàn vào lỗ trên bo']
+  ].map(card).join('');
+  document.getElementById('ven').innerHTML = [
+    ['W6mixXsn-Vc', 'Breadboard tutorial: How to use a breadboard', '3 phút, cách lỗ nối với nhau'],
+    ['6WReFkfrUIk', 'How to Use a Breadboard', '7 phút, giải thích kỹ hơn'],
+    ['37mW1i_oEpA', 'How To Solder Pin Headers to an Arduino Pro Mini', '4 phút, bước 1, bo gần giống SuperMini'],
+    ['TFfMYYBRu30', 'How to solder pin headers', '6 phút, bước 1']
+  ].map(card).join('');
+}
+</script>
+</body>
+</html>
