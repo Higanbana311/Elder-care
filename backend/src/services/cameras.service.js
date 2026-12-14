@@ -129,7 +129,14 @@ function syncPath(cam) {
 // Lúc khởi động backend: khai lại mọi camera (MediaMTX không lưu cấu hình qua API khi khởi động lại)
 async function syncLivePaths() {
   if (!env.MEDIAMTX_API) return;
-  for (const cam of await Camera.find()) await syncPath(cam);
+  for (const cam of await Camera.find()) {
+    try {
+      await syncPath(cam);
+    } catch (err) {
+      // một camera hỏng dữ liệu (vd thiếu rtspUrl) không được làm sập cả backend lúc khởi động
+      console.error('Không khai được đường xem camera', cam.id, err.message);
+    }
+  }
 }
 
 // #26 POST /cameras/:id/live → { hlsUrl, token, expiresAt } (LLD §4.7, CFG-11).
