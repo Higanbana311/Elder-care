@@ -21,7 +21,8 @@ STEP = 0.2  # giây giữa 2 lần chạy model
 CLIP_SECONDS = 10  # độ dài clip gửi kèm
 COOLDOWN = 60  # nghỉ sau mỗi lần báo ngã, tránh báo lặp khi NCT còn nằm
 OFFLINE_AFTER = 30  # mất hình quá 30 s thì báo OFFLINE
-RETRY_WAIT = 5  # chờ trước khi mở lại luồng
+RETRY_WAIT = 5  # chờ trước khi mở lại luồng; mất liên tục thì gấp đôi mỗi lần
+RETRY_MAX = 60  # chờ tối đa giữa 2 lần thử (camera tắt lâu / địa chỉ sai không làm tràn log)
 FRAME_WIDTH = 640  # thu nhỏ khung hình: model chạy ở 640, bộ đệm clip nhẹ RAM
 # Vẽ khung người, bộ xương và trạng thái luật ngã lên ảnh / clip bằng chứng (C06, C07). AI_DRAW=0 để gửi ảnh trần.
 DRAW = os.environ.get('AI_DRAW', '1') != '0'
@@ -88,6 +89,7 @@ class CameraWatcher(threading.Thread):
     def run(self):
         cam_id = self.cam['id']
         last_ok = time.monotonic()
+        wait = RETRY_WAIT
         while not self.stopped.is_set():
             cap = cv2.VideoCapture(self.cam['rtspUrl'], cv2.CAP_FFMPEG,
                                    [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 10000, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 10000])
@@ -98,6 +100,9 @@ class CameraWatcher(threading.Thread):
                     break
                 now = time.monotonic()
                 last_ok = now
+                if wait > RETRY_WAIT:
+                    log.info('Camera %s: có hình lại', cam_id)
+                wait = RETRY_WAIT
                 self.set_status('ONLINE')
                 if now - last_step >= STEP:
                     last_step = now
@@ -110,8 +115,10 @@ class CameraWatcher(threading.Thread):
             self.timer.reset()
             if time.monotonic() - last_ok > OFFLINE_AFTER:
                 self.set_status('OFFLINE')
-            log.info('Camera %s: mất luồng, thử lại sau %d s', cam_id, RETRY_WAIT)  # không log rtspUrl: có mật khẩu
-            self.stopped.wait(RETRY_WAIT)
+            if wait == RETRY_WAIT:  # chỉ log lần đầu mất luồng, không log rtspUrl (có mật khẩu)
+                log.info('Camera %s: mất luồng, thử lại sau %d s (chờ lâu dần tới %d s)', cam_id, wait, RETRY_MAX)
+            self.stopped.wait(wait)
+            wait = min(wait * 2, RETRY_MAX)
 
     def process(self, frame, now):
         resting = now < self.cooldown_until  # vừa báo ngã: không đếm lại

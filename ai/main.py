@@ -5,6 +5,7 @@ Phát hiện ngã → POST /internal/detections (#78). Camera đọc được / 
 """
 import logging
 import os
+import subprocess
 import sys
 import time
 
@@ -78,6 +79,21 @@ def wait(seconds, watchers):
         cv2.waitKey(50)  # OpenCV chỉ vẽ cửa sổ trong waitKey
 
 
+def quiet_ffmpeg():
+    """Tắt log lỗi của ffmpeg ("[tcp @ ...] Failed to resolve hostname...") — camera mất luồng đã có log riêng.
+
+    OpenCV chỉ đọc OPENCV_FFMPEG_LOGLEVEL có sẵn lúc tiến trình khởi động (đặt bằng os.environ sau đó không ăn trên Windows),
+    nên đặt biến rồi chạy lại chính main.py một lần. True = đã chạy bản con, bản cha thoát.
+    """
+    if 'OPENCV_FFMPEG_LOGLEVEL' in os.environ:
+        return False
+    env = {**os.environ, 'OPENCV_FFMPEG_LOGLEVEL': '-8'}
+    try:
+        sys.exit(subprocess.call([sys.executable, *sys.argv], env=env))
+    except KeyboardInterrupt:  # Ctrl+C tới cả bản con; bản cha chỉ thoát êm
+        sys.exit(0)
+
+
 def main():
     sys.stderr.reconfigure(encoding='utf-8')  # Windows ghi log ra file / ống dẫn bằng cp1252 làm vỡ chữ Việt
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
@@ -111,4 +127,5 @@ def main():
 
 
 if __name__ == '__main__':
+    quiet_ffmpeg()
     main()
