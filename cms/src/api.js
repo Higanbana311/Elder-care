@@ -65,9 +65,5 @@ export async function callApi(method, path, body, token = localStorage.getItem('
     clearSession()
     window.location.href = '/login'
   }
-  if (err.code === 'PASSWORD_CHANGE_REQUIRED') {
-    // Mật khẩu tạm → phải đổi mật khẩu ở C03 trước
-    window.location.href = '/account'
-  }
   throw new ApiError(err.code, err.message, err.details)
 }

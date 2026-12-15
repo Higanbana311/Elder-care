@@ -122,8 +122,7 @@ function MainLayout() {
 
   // Chưa đăng nhập → C01
   if (!me) return <Navigate to="/login" replace />
-  // Mật khẩu tạm (QT-13) → chỉ được ở trang đổi mật khẩu
-  if (me.mustChangePassword && location.pathname !== '/account') return <Navigate to="/account" replace />
+  // Mật khẩu tạm: không bắt buộc đổi — vào mọi trang bình thường, trang Tài khoản có lời nhắc nên đổi
 
   return (
     // role-admin: bảng, nút, thẻ trạng thái có bộ màu riêng của Admin (index.css)

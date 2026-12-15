@@ -68,7 +68,7 @@ describe('FR-60 / FR-61 tài khoản', () => {
     expect(pw).toMatch(/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{12}$/);
     const login = await api('POST', '/auth/login', { body: { phone: '0912600004', password: pw, channel: 'APP' } });
     expect(login.body.data.me.mustChangePassword).toBe(true);
-    expect((await api('GET', '/responder/missions', { token: login.body.data.token })).body.error.code).toBe('PASSWORD_CHANGE_REQUIRED');
+    expect((await api('GET', '/responder/missions', { token: login.body.data.token })).status).toBe(200); // không bắt buộc đổi mật khẩu tạm
     expect((await api('POST', '/admin/users', { token: admin, body })).body.error.code).toBe('AUTH_PHONE_EXISTS');
   });
 
