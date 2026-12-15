@@ -85,7 +85,7 @@ export default function C10StaffPage() {
       title: '',
       render: (_, u) => (
         <Space wrap>
-          <Button size="small" onClick={() => open(u)}>
+          <Button size="small" type="primary" onClick={() => open(u)}>
             Sửa
           </Button>
           <UserActions user={u} onChanged={load} />

@@ -126,7 +126,8 @@ function MainLayout() {
   if (me.mustChangePassword && location.pathname !== '/account') return <Navigate to="/account" replace />
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
+    // role-admin: bảng, nút, thẻ trạng thái có bộ màu riêng của Admin (index.css)
+    <Layout style={{ minHeight: '100vh' }} className={me.role === 'ADMIN' ? 'role-admin' : undefined}>
       {/* NV theo dõi: âm báo + thông báo nổi khi có sự cố ở mọi trang (FR-43) */}
       {me.role === 'MONITOR' && <IncidentAlert />}
       {/* NV theo dõi: thông báo nổi khi Admin báo vòng tay cần kiểm tra (không âm báo) */}

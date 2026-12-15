@@ -191,10 +191,10 @@ function WearablesTab() {
       title: '',
       render: (_, w) => (
         <Space>
-          <Button size="small" onClick={() => setDetailId(w.id)}>
+          <Button size="small" color="primary" variant="outlined" onClick={() => setDetailId(w.id)}>
             Chi tiết
           </Button>
-          <Button size="small" onClick={() => openEdit(w)}>
+          <Button size="small" type="primary" onClick={() => openEdit(w)}>
             Sửa
           </Button>
           {menuItems(w).length > 0 && (
@@ -205,7 +205,9 @@ function WearablesTab() {
                 onClick: ({ key }) => (key === 'report' ? reportStaff(w) : action.open(w, key)),
               }}
             >
-              <Button size="small">Xử lý ▾</Button>
+              <Button size="small" color="primary" variant="outlined">
+                Xử lý ▾
+              </Button>
             </Dropdown>
           )}
         </Space>

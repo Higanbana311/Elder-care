@@ -45,12 +45,13 @@ export default function C09UsersPage() {
   }
 
   const columns = [
-    { title: 'Họ tên', dataIndex: 'fullName' },
-    { title: 'SĐT', dataIndex: 'phone' },
-    { title: 'Ngày đăng ký', dataIndex: 'createdAt', render: (d) => new Date(d).toLocaleDateString('vi-VN') },
+    { title: 'Họ tên', dataIndex: 'fullName', width: '22%', ellipsis: true },
+    { title: 'SĐT', dataIndex: 'phone', width: '16%' },
+    { title: 'Ngày đăng ký', dataIndex: 'createdAt', width: '16%', render: (d) => new Date(d).toLocaleDateString('vi-VN') },
     {
       title: 'NCT đang quản lý',
       dataIndex: 'elders',
+      width: '30%',
       render: (elders) =>
         elders?.length ? (
           <Space size={[0, 4]} wrap>
@@ -62,7 +63,7 @@ export default function C09UsersPage() {
           <Typography.Text type="secondary">Chưa có</Typography.Text>
         ),
     },
-    { title: 'Trạng thái', dataIndex: 'status', render: statusTag },
+    { title: 'Trạng thái', dataIndex: 'status', width: '16%', render: statusTag },
   ]
 
   return (
@@ -94,6 +95,7 @@ export default function C09UsersPage() {
       </Space>
       <Table
         rowKey="id"
+        tableLayout="fixed"
         loading={data === null}
         columns={columns}
         dataSource={data?.items ?? []}

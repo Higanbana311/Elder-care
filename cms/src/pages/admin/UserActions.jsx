@@ -60,15 +60,15 @@ export default function UserActions({ user, onChanged }) {
   return (
     <Space wrap onClick={(e) => e.stopPropagation()}>
       {user.status === 'ACTIVE' ? (
-        <Button danger size="small" onClick={() => setLockOpen(true)}>
+        <Button size="small" color="danger" variant="solid" onClick={() => setLockOpen(true)}>
           Khóa
         </Button>
       ) : (
-        <Button size="small" loading={busy} onClick={() => run('unlock', undefined, () => message.success('Đã mở khóa'))}>
+        <Button size="small" color="green" variant="solid" loading={busy} onClick={() => run('unlock', undefined, () => message.success('Đã mở khóa'))}>
           Mở khóa
         </Button>
       )}
-      <Button size="small" onClick={resetPassword}>
+      <Button size="small" color="orange" variant="solid" onClick={resetPassword}>
         Đặt lại mật khẩu
       </Button>
 
