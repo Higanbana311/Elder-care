@@ -80,6 +80,13 @@ router.post(
   /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { code: 'EC-0001', model: 'nRF52840-MAX30102-MPU6050 v2' } } } } */
   controller.createWearable,
 );
+// #70b Nhập nhiều vòng từ file Excel (dryRun: true = chỉ kiểm tra, không lưu)
+router.post(
+  '/wearables/import',
+  // #swagger.tags = ['Admin']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { dryRun: true, items: [{ row: 2, code: 'EC-0101', model: 'nRF52840-MAX30102-MPU6050 v2' }] } } } } */
+  controller.importWearables,
+);
 router.put(
   '/wearables/:id',
   // #swagger.tags = ['Admin']

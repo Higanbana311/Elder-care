@@ -4,6 +4,7 @@
 //   · POST /admin/wearables/:id/report — "Báo nhân viên trực" cho vòng Chờ kiểm tra (người nhận = NV theo dõi được phân công,
 //     chưa phân công → khoá + đường dẫn tới Phân công; đã báo chưa xử lý → khoá). Tự tải lại khi socket báo 'wearable.updated'.
 //   · #71b PATCH { model } (sửa model, mã vòng không đổi) · #71c GET /:id (chi tiết + nhật ký + cách xử lý — WearableDetail)
+//   · #70b POST /admin/wearables/import — nhập nhiều vòng từ file Excel (WearableImport: chọn file → kiểm tra → nhập)
 // Tab Camera: #72 GET /admin/cameras?q=&state= — chỉ xem, không có hình (QT-02).
 // Tab Vòng tay có 2 tab con: Kho vòng tay (bảng ở trên) · Đang dùng (WearablesInUse: giám sát đeo vòng, biểu đồ nhịp tim khi
 // mở rộng dòng). ?view=bands mở thẳng tab Đang dùng (từ thông báo nổi WearableAlert).
@@ -11,6 +12,7 @@ import { App, Badge, Button, Dropdown, Form, Input, Modal, Select, Space, Table,
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import WearablesInUse from './WearablesInUse.jsx'
+import WearableImport from './WearableImport.jsx'
 import { callApi } from '../../api.js'
 import { formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
@@ -55,6 +57,7 @@ function WearablesTab() {
   const action = useWearableAction(load)
   useSocketEvent('wearable.updated', load) // job chờ kiểm tra / nhân viên cập nhật / Admin khác → bảng tự cập nhật
   const [adding, setAdding] = useState(false)
+  const [importing, setImporting] = useState(false) // hộp nhập từ Excel
   const [saving, setSaving] = useState(false)
   const [form] = Form.useForm()
   const [editing, setEditing] = useState(null) // null = form sửa đóng · Wearable = đang sửa vòng đó
@@ -219,9 +222,11 @@ function WearablesTab() {
         <Button type="primary" onClick={() => setAdding(true)}>
           Nhập vòng tay
         </Button>
+        <Button onClick={() => setImporting(true)}>Nhập từ Excel</Button>
       </Space>
       <Table columns={columns} {...tableProps} locale={{ emptyText: 'Kho chưa có vòng tay' }} />
       {action.modal}
+      <WearableImport open={importing} onClose={() => setImporting(false)} onImported={load} />
       <WearableDetail wearableId={detailId} onClose={() => setDetailId(null)} onChanged={load} />
 
       <Modal title="Nhập vòng tay" open={adding} okText="Lưu" cancelText="Hủy" okButtonProps={{ loading: saving }} onOk={() => form.submit()} onCancel={() => setAdding(false)}>
@@ -261,6 +266,7 @@ function WearablesTab() {
 function CamerasTab() {
   const { set, tableProps } = useList('/admin/cameras', 'state')
   const columns = [
+    { title: 'Mã cam', dataIndex: 'serial', render: (s) => s ?? '—' },
     { title: 'Người cao tuổi', dataIndex: 'elder', render: (e) => e.fullName },
     { title: 'Tên camera', dataIndex: 'name' },
     { title: 'Phòng', dataIndex: 'roomLocation' },
@@ -270,7 +276,7 @@ function CamerasTab() {
   return (
     <>
       <Space style={{ marginBottom: 16 }}>
-        <Input.Search allowClear placeholder="Tìm tên NCT hoặc camera" style={{ width: 260 }} onSearch={(v) => set('q')(v.trim())} />
+        <Input.Search allowClear placeholder="Tìm tên NCT, camera hoặc mã cam" style={{ width: 260 }} onSearch={(v) => set('q')(v.trim())} />
         <Select allowClear placeholder="Trạng thái" style={{ width: 160 }} options={options(CAMERA_STATE)} onChange={set('filter')} />
       </Space>
       <Table columns={columns} {...tableProps} locale={{ emptyText: 'Chưa có camera' }} />

@@ -254,6 +254,54 @@ async function adminCreate(user, { code, model } = {}) {
   }
 }
 
+// #70b POST /admin/wearables/import { items: [{ row?, code, model }], dryRun? } — nhập nhiều vòng từ file Excel (CMS đọc file).
+//   Kiểm từng dòng: mã đúng mẫu, model bắt buộc, không trùng trong file, chưa có trong kho. dryRun = chỉ kiểm, không lưu
+//   (CMS xem trước). Dòng lỗi bỏ qua, dòng hợp lệ vẫn nhập. Tối đa IMPORT_MAX dòng một lần.
+//   → { items: [{ row, code, model, ok, created, error }], valid, invalid, created }
+const IMPORT_MAX = 500;
+async function adminImport(user, { items, dryRun } = {}) {
+  requireAdmin(user);
+  if (!Array.isArray(items) || items.length === 0 || items.length > IMPORT_MAX) {
+    throw new AppError('VALIDATION_ERROR', { details: [{ field: 'items', message: `File cần có 1–${IMPORT_MAX} dòng vòng tay` }] });
+  }
+  const rows = items.map((it, i) => {
+    const code = typeof it?.code === 'string' || typeof it?.code === 'number' ? String(it.code).trim().toUpperCase() : '';
+    const model = typeof it?.model === 'string' || typeof it?.model === 'number' ? String(it.model).trim() : '';
+    let error = null;
+    if (!code) error = 'Thiếu mã vòng';
+    else if (!/^[A-Z0-9-]{3,20}$/.test(code)) error = 'Mã vòng 3–20 ký tự, chỉ chữ, số và dấu -';
+    else if (modelError(model)) error = modelError(model);
+    return { row: Number.isInteger(it?.row) ? it.row : i + 1, code, model, error };
+  });
+  // Trùng trong file: dòng sau báo lỗi, dòng đầu vẫn nhập
+  const seen = new Map();
+  for (const r of rows) {
+    if (r.error) continue;
+    if (seen.has(r.code)) r.error = `Trùng mã với dòng ${seen.get(r.code)} trong file`;
+    else seen.set(r.code, r.row);
+  }
+  const existing = new Set(await Wearable.find({ code: { $in: [...seen.keys()] } }).distinct('code'));
+  for (const r of rows) if (!r.error && existing.has(r.code)) r.error = 'Mã vòng đã có trong kho';
+
+  let created = 0;
+  let lastId = null;
+  for (const r of rows) {
+    r.created = false;
+    if (r.error || dryRun) continue;
+    try {
+      lastId = (await adminCreate(user, { code: r.code, model: r.model })).id;
+      r.created = true;
+      created++;
+    } catch (err) {
+      r.error = err.details?.[0]?.message || err.message; // vd vừa có người nhập cùng mã
+    }
+  }
+  if (lastId) socket.emitWearableUpdated(lastId); // bảng kho của Admin khác tự tải lại (vòng mới chưa gán NCT)
+  const out = rows.map((r) => ({ row: r.row, code: r.code, model: r.model, ok: !r.error, created: r.created, error: r.error }));
+  const valid = out.filter((r) => r.ok).length;
+  return { items: out, valid, invalid: out.length - valid, created };
+}
+
 // Chuỗi tùy chọn / bắt buộc ≤ max ký tự → lỗi hoặc null
 function textError(v, { required, max, label }) {
   if (v !== undefined && v !== null && typeof v !== 'string') return `${label} không hợp lệ`;
@@ -612,6 +660,7 @@ module.exports = {
   autoPendingCheck,
   adminList,
   adminCreate,
+  adminImport,
   adminUpdate,
   adminReport,
   adminReports,
