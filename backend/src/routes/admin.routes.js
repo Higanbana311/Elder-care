@@ -115,6 +115,13 @@ router.patch(
 
 // #72 Camera của mọi NCT — chỉ xem (?q=&state=ONLINE|OFFLINE|DISABLED)
 router.get('/cameras', /* #swagger.tags = ['Admin'] */ controller.listCameras);
+// #72b Duyệt / từ chối camera người thân vừa thêm (reason bắt buộc khi REJECT)
+router.post(
+  '/cameras/:id/review',
+  // #swagger.tags = ['Admin']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { action: 'REJECT', reason: 'Serial không khớp với camera đã bán' } } } } */
+  controller.reviewCamera,
+);
 
 // #75 Thống kê (?from=&to=, mặc định 30 ngày) · #76 xuất CSV (&type=payments|incidents|missions)
 router.get('/stats', /* #swagger.tags = ['Admin'] */ controller.stats);

@@ -100,9 +100,13 @@ export default function CameraLive({ elderId }) {
           <Space key={c.id} style={{ width: '100%', justifyContent: 'space-between' }}>
             <span>
               {c.name} <Typography.Text type="secondary">· {c.roomLocation}</Typography.Text>{' '}
-              <Tag color={CAMERA_STATE[c.state][1]}>{CAMERA_STATE[c.state][0]}</Tag>
+              {c.approval && c.approval !== 'APPROVED' ? (
+                <Tag color="orange">{c.approval === 'PENDING' ? 'Chờ Admin duyệt' : 'Bị từ chối'}</Tag>
+              ) : (
+                <Tag color={CAMERA_STATE[c.state][1]}>{CAMERA_STATE[c.state][0]}</Tag>
+              )}
             </span>
-            <Button size="small" type="primary" disabled={c.state !== 'ONLINE'} onClick={() => setWatching(c)}>
+            <Button size="small" type="primary" disabled={c.state !== 'ONLINE' || (c.approval && c.approval !== 'APPROVED')} onClick={() => setWatching(c)}>
               Xem trực tiếp
             </Button>
           </Space>

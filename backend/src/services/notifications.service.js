@@ -23,6 +23,8 @@ const BODIES = {
   WEARABLE_CHECK_ASSIGNED: 'Bạn có vòng tay cần kiểm tra.',
   WEARABLE_CHECK_CANCELLED: 'Việc kiểm tra vòng tay đã được huỷ.',
   WEARABLE_CHECK_DONE: 'Vòng tay đã được kiểm tra.',
+  CAMERA_APPROVED: 'Camera đã được duyệt.',
+  CAMERA_REJECTED: 'Camera chưa được duyệt.',
 };
 
 // Kết quả kiểm tra vòng tay (WEARABLE_CHECK_DONE) — câu cho người thân
@@ -47,6 +49,8 @@ const CONTENTS = {
   WEARABLE_CHECK_ASSIGNED: (d) => `Kiểm tra ${d.device || 'vòng tay'} của ${d.name}.`,
   WEARABLE_CHECK_CANCELLED: (d) => `Việc kiểm tra vòng tay của ${d.name} đã huỷ hoặc đã được xử lý.`,
   WEARABLE_CHECK_DONE: (d) => `Vòng tay của ${d.name} ${CHECK_RESULT_TEXT[d.result] || 'đã được kiểm tra'}.`,
+  CAMERA_APPROVED: (d) => `Camera "${d.device}" của ${d.name} đã được duyệt, bắt đầu giám sát.`,
+  CAMERA_REJECTED: (d) => `Camera "${d.device}" của ${d.name} bị từ chối: ${d.reason}`,
 };
 
 const toNotification = (n) => ({

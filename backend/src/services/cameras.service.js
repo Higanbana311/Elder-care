@@ -3,6 +3,8 @@
 // api-spec #22–#26, #80. Địa chỉ RTSP có tài khoản camera nên mã hóa AES khi lưu và không bao giờ trả ra API.
 // Xem trực tiếp: mỗi camera bật giám sát là một đường "cam_<id>" trên MediaMTX (khai khi thêm / sửa / xóa và lúc khởi động);
 // #26 cấp token xem 5 phút; MediaMTX hỏi #80 mỗi lần có người đọc luồng.
+// Duyệt: camera người thân thêm ở trạng thái Chờ duyệt; Admin duyệt / từ chối ở C12 (#72b). Chưa duyệt thì không khai MediaMTX,
+// AI không phân tích, không xem trực tiếp. Sửa địa chỉ / serial của camera đã duyệt, hoặc sửa camera bị từ chối → chờ duyệt lại.
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
@@ -10,6 +12,8 @@ const mediamtx = require('../utils/mediamtx');
 const C = require('../config/constants');
 const Camera = require('../models/Camera.model');
 const Elder = require('../models/Elder.model');
+const Profile = require('../models/Profile.model');
+const User = require('../models/User.model');
 const { AppError } = require('../utils/errors');
 const { canAccessElder } = require('../utils/access');
 const { encrypt, decrypt } = require('../utils/crypto');
@@ -24,6 +28,13 @@ const check = require('../utils/validators');
 function requireFamily(user) {
   if (user.role !== 'FAMILY') throw new AppError('FORBIDDEN');
 }
+
+// Trạng thái duyệt: camera trước khi có bước duyệt không có trường → coi như đã duyệt
+function approvalOf(cam) {
+  return cam.approval || 'APPROVED';
+}
+// Điều kiện lọc camera đã duyệt (gồm camera cũ không có trường)
+const APPROVED_FILTER = { approval: { $nin: ['PENDING', 'REJECTED'] } };
 
 // Trạng thái hiển thị: tắt giám sát → DISABLED, còn lại theo dịch vụ AI báo (LLD §3)
 function cameraState(cam) {
@@ -41,6 +52,8 @@ function toCamera(cam) {
     roomLocation: cam.roomLocation,
     enabled: cam.enabled,
     state: cameraState(cam),
+    approval: approvalOf(cam),
+    rejectReason: approvalOf(cam) === 'REJECTED' ? cam.rejectReason || null : null,
     lastSeenAt: cam.lastSeenAt || null,
   };
 }
@@ -115,7 +128,7 @@ async function create(user, elderId, body) {
   const elder = await canAccessElder(user, elderId);
   if ((await Camera.countDocuments({ elderId: elder._id })) >= C.MAX_CAMERAS) throw new AppError('CAMERA_LIMIT');
   const { data, deviceCode } = await readInput(body, elder._id);
-  const cam = new Camera({ ...data, elderId: elder._id });
+  const cam = new Camera({ ...data, elderId: elder._id, approval: 'PENDING' }); // chờ Admin duyệt
   if (cam.provider === 'IMOU') {
     await imou.bind(cam.serial, deviceCode); // gắn vào tài khoản ElderCare trên cloud Imou
     if (await imou.isOnline(cam.serial).catch(() => false)) Object.assign(cam, { status: 'ONLINE', lastSeenAt: new Date(), statusChangedAt: new Date() });
@@ -129,7 +142,13 @@ async function create(user, elderId, body) {
 async function update(user, cameraId, body) {
   requireFamily(user);
   const cam = await findCamera(user, cameraId);
-  cam.set((await readInput(body, cam.elderId, cam)).data);
+  const { data } = await readInput(body, cam.elderId, cam);
+  // Đổi nguồn hình (địa chỉ RTSP / serial) của camera đã duyệt, hoặc sửa lại camera bị từ chối → gửi duyệt lại
+  const sourceChanged = Boolean(data.rtspUrl) || (data.serial || null) !== (cam.serial || null);
+  if (approvalOf(cam) === 'REJECTED' || (approvalOf(cam) === 'APPROVED' && sourceChanged)) {
+    Object.assign(data, { approval: 'PENDING', rejectReason: undefined, reviewedAt: undefined, reviewedBy: undefined });
+  }
+  cam.set(data);
   await saveCamera(cam);
   await syncPath(cam);
   return toCamera(cam);
@@ -147,7 +166,7 @@ async function remove(user, cameraId) {
 // Thẻ camera trong trang NCT (Elder.cameras ở api-spec §1.5)
 async function briefOfElder(elderId) {
   const cams = await Camera.find({ elderId }).sort({ createdAt: 1 });
-  return cams.map((c) => ({ id: c.id, serial: c.serial || null, name: c.name, state: cameraState(c) }));
+  return cams.map((c) => ({ id: c.id, serial: c.serial || null, name: c.name, state: cameraState(c), approval: approvalOf(c) }));
 }
 
 // QT-12: xóa hồ sơ NCT thì xóa luôn camera (gọi từ elders.service)
@@ -167,10 +186,10 @@ async function streamUrl(cam) {
   return cam.provider === 'IMOU' ? imou.liveUrl(cam.serial) : decrypt(cam.rtspUrl);
 }
 
-// Camera bật giám sát → khai đường trên MediaMTX; tắt → gỡ (không ai xem được camera đã tắt).
+// Camera bật giám sát và đã duyệt → khai đường trên MediaMTX; tắt / chưa duyệt → gỡ (không ai xem được).
 // Không lấy được link cloud Imou thì chỉ ghi log (lúc xem trực tiếp sẽ thử lại).
 async function syncPath(cam) {
-  if (!cam.enabled) return mediamtx.removePath(cam.id);
+  if (!cam.enabled || approvalOf(cam) !== 'APPROVED') return mediamtx.removePath(cam.id);
   try {
     await mediamtx.setPath(cam.id, await streamUrl(cam));
   } catch (err) {
@@ -197,6 +216,7 @@ async function syncLivePaths() {
 // Camera Imou: hỏi cloud xem camera có online không (cập nhật trạng thái luôn) rồi khai lại đường với link HLS mới.
 async function startLive(user, cameraId) {
   const cam = await findCamera(user, cameraId);
+  if (approvalOf(cam) !== 'APPROVED') throw new AppError('CAMERA_NOT_APPROVED');
   if (!env.MEDIAMTX_HLS || !cam.enabled) throw new AppError('LIVE_NOT_AVAILABLE');
   if (cam.provider === 'IMOU') {
     const online = await imou.isOnline(cam.serial).catch(() => false);
@@ -231,11 +251,11 @@ function liveAuth({ action, path, token, query } = {}) {
 
 // ---------- API nội bộ cho dịch vụ AI ----------
 
-// #77 GET /internal/cameras — camera bật giám sát của NCT có gói còn hiệu lực (QT-11). AI gọi mỗi 60 giây.
+// #77 GET /internal/cameras — camera bật giám sát, đã duyệt, của NCT có gói còn hiệu lực (QT-11). AI gọi mỗi 60 giây.
 async function listForAi() {
   const now = new Date();
   const paid = await Subscription.find({ status: 'ACTIVE', startDate: { $lte: now }, endDate: { $gt: now } }).distinct('elderId');
-  const cams = await Camera.find({ enabled: true, elderId: { $in: paid } });
+  const cams = await Camera.find({ enabled: true, elderId: { $in: paid }, ...APPROVED_FILTER });
   // rtspUrl = địa chỉ đọc hình (camera Imou: link HLS của cloud, OpenCV đọc được như RTSP). Không lấy được link → bỏ qua lượt này.
   const items = await Promise.all(
     cams.map(async (c) => {
@@ -276,22 +296,48 @@ async function setStatus(cameraId, { status } = {}) {
   if (status === 'OFFLINE') await notifications.notify([elder.familyId], 'DEVICE_OFFLINE', elder._id, { elderId: elder._id, device: `Camera "${cam.name}"` });
 }
 
-// #72 GET /admin/cameras?q=&state= [P] — Admin chỉ xem (FR-63, QT-02: không có luồng hình). q tìm theo tên NCT / tên camera / serial.
+// #72 GET /admin/cameras?q=&state=&approval= [P] — Admin xem (FR-63, QT-02: không có luồng hình) và duyệt. q tìm theo tên NCT /
+// tên camera / serial. Chờ duyệt lên đầu. Kèm người thân đã thêm (để liên hệ khi cần) và counts.PENDING (số trên tab Camera).
 async function adminList(user, query = {}) {
   if (user.role !== 'ADMIN') throw new AppError('FORBIDDEN');
-  const { q, state } = query;
-  check.throwIfInvalid({ state: check.oneOf(state || null, ['ONLINE', 'OFFLINE', 'DISABLED']) });
+  const { q, state, approval } = query;
+  check.throwIfInvalid({
+    state: check.oneOf(state || null, ['ONLINE', 'OFFLINE', 'DISABLED']),
+    approval: check.oneOf(approval || null, ['PENDING', 'APPROVED', 'REJECTED']),
+  });
   const { page, size, skip } = check.readPage(query);
   const conds = [];
   if (state === 'DISABLED') conds.push({ enabled: false });
   else if (state) conds.push({ enabled: true, status: state });
+  if (approval === 'APPROVED') conds.push(APPROVED_FILTER);
+  else if (approval) conds.push({ approval });
   if (q && q.trim()) {
     const re = new RegExp(check.escapeRegex(q.trim()), 'i');
     conds.push({ $or: [{ name: re }, { serial: re }, { elderId: { $in: await Elder.find({ fullName: re }).distinct('_id') } }] });
   }
   const filter = conds.length ? { $and: conds } : {};
-  const [cams, total] = await Promise.all([Camera.find(filter).sort({ createdAt: -1 }).skip(skip).limit(size), Camera.countDocuments(filter)]);
-  const name = new Map((await Elder.find({ _id: { $in: cams.map((c) => c.elderId) } })).map((e) => [e.id, e.fullName]));
+  // Chờ duyệt lên đầu (aggregate để sắp theo trường tính), rồi mới nhất trước
+  const [ids, total, pending] = await Promise.all([
+    Camera.aggregate([
+      { $match: filter },
+      { $addFields: { pendingFirst: { $cond: [{ $eq: ['$approval', 'PENDING'] }, 0, 1] } } },
+      { $sort: { pendingFirst: 1, createdAt: -1 } },
+      { $skip: skip },
+      { $limit: size },
+      { $project: { _id: 1 } },
+    ]),
+    Camera.countDocuments(filter),
+    Camera.countDocuments({ approval: 'PENDING' }),
+  ]);
+  const byId = new Map((await Camera.find({ _id: { $in: ids.map((d) => d._id) } })).map((c) => [c.id, c]));
+  const cams = ids.map((d) => byId.get(d._id.toString())).filter(Boolean);
+  const elders = await Elder.find({ _id: { $in: cams.map((c) => c.elderId) } });
+  const name = new Map(elders.map((e) => [e.id, e.fullName]));
+  const familyIds = elders.map((e) => e.familyId);
+  const [profiles, users] = await Promise.all([Profile.find({ userId: { $in: familyIds } }), User.find({ _id: { $in: familyIds } })]);
+  const famName = new Map(profiles.map((p) => [p.userId.toString(), p.fullName]));
+  const famPhone = new Map(users.map((u) => [u.id, u.phone]));
+  const familyOf = new Map(elders.map((e) => [e.id, { id: e.familyId.toString(), fullName: famName.get(e.familyId.toString()) || null, phone: famPhone.get(e.familyId.toString()) || null }]));
   const items = cams.map((c) => ({
     id: c.id,
     provider: c.provider || 'RTSP',
@@ -300,9 +346,39 @@ async function adminList(user, query = {}) {
     roomLocation: c.roomLocation,
     state: cameraState(c),
     lastSeenAt: c.lastSeenAt || null,
+    approval: approvalOf(c),
+    rejectReason: c.rejectReason || null,
+    reviewedAt: c.reviewedAt || null,
+    createdAt: c.createdAt,
     elder: { id: c.elderId.toString(), fullName: name.get(c.elderId.toString()) || null },
+    family: familyOf.get(c.elderId.toString()) || null,
   }));
-  return { items, page, size, total };
+  return { items, page, size, total, counts: { PENDING: pending } };
 }
 
-module.exports = { list, create, update, remove, briefOfElder, removeAllOfElder, syncLivePaths, startLive, liveAuth, listForAi, setStatus, refreshImouStatus, adminList };
+// #72b POST /admin/cameras/:id/review { action: APPROVE | REJECT, reason? } → camera như #72.
+// Chỉ camera đang Chờ duyệt. Từ chối cần lý do (≤ 200 ký tự, người thân thấy ở F10). Duyệt xong → khai MediaMTX, AI bắt đầu
+// phân tích ở lượt hỏi kế. Báo người thân (CAMERA_APPROVED / CAMERA_REJECTED).
+async function adminReview(user, cameraId, { action, reason } = {}) {
+  if (user.role !== 'ADMIN') throw new AppError('FORBIDDEN');
+  if (!mongoose.isValidObjectId(cameraId)) throw new AppError('NOT_FOUND');
+  const cam = await Camera.findById(cameraId);
+  if (!cam) throw new AppError('NOT_FOUND');
+  const why = typeof reason === 'string' ? reason.trim() : '';
+  check.throwIfInvalid({
+    action: check.oneOf(action || null, ['APPROVE', 'REJECT']) || (action ? null : 'Thiếu thao tác') || (approvalOf(cam) === 'PENDING' ? null : 'Camera không ở trạng thái chờ duyệt'),
+    reason: action !== 'REJECT' ? null : !why ? 'Vui lòng nhập lý do từ chối' : why.length > 200 ? 'Lý do tối đa 200 ký tự' : null,
+  });
+  const approved = action === 'APPROVE';
+  cam.set({ approval: approved ? 'APPROVED' : 'REJECTED', rejectReason: approved ? undefined : why, reviewedAt: new Date(), reviewedBy: user.id });
+  await cam.save();
+  await syncPath(cam);
+  const elder = await Elder.findById(cam.elderId);
+  if (elder) {
+    socket.emitElderUpdated(elder);
+    await notifications.notify([elder.familyId], approved ? 'CAMERA_APPROVED' : 'CAMERA_REJECTED', elder._id, { elderId: elder._id, device: cam.name, reason: why });
+  }
+  return toCamera(cam);
+}
+
+module.exports = { list, create, update, remove, briefOfElder, removeAllOfElder, syncLivePaths, startLive, liveAuth, listForAi, setStatus, refreshImouStatus, adminList, adminReview };

@@ -16,6 +16,7 @@ const Profile = require('../src/models/Profile.model');
 const Elder = require('../src/models/Elder.model');
 const Media = require('../src/models/Media.model');
 const Subscription = require('../src/models/Subscription.model');
+const Camera = require('../src/models/Camera.model');
 
 let server;
 let baseUrl;
@@ -83,6 +84,7 @@ beforeAll(async () => {
   const cam = (elderId) => api('POST', `/elders/${elderId}/cameras`, { token: fam, body: { serial: 'SN-' + elderId.slice(-8).toUpperCase(), name: 'Camera khách', roomLocation: 'Phòng khách', rtspUrl: 'rtsp://u:p@10.0.0.1/s' } });
   camX = (await cam(elderX)).body.data.id;
   camZ = (await cam(elderZ)).body.data.id;
+  await Camera.updateMany({}, { approval: 'APPROVED' }); // Admin đã duyệt (luồng duyệt test ở cameras.test.js)
 });
 
 afterAll(async () => {
@@ -154,7 +156,7 @@ describe('FR-30 / FR-43 / FR-44 sự cố', () => {
     const res = await api('GET', '/monitor/elders', { token: monA });
     expect(res.body.data.map((e) => e.fullName)).toEqual(['Bà Xuân', 'Ông Yên']);
     expect(res.body.data[0].openIncident).toMatchObject({ id: incidentId, status: 'NEW', source: 'CAMERA' });
-    expect(res.body.data[0].cameraStates).toEqual([{ id: camX, serial: 'SN-' + elderX.slice(-8).toUpperCase(), name: 'Camera khách', state: 'ONLINE' }]);
+    expect(res.body.data[0].cameraStates).toEqual([{ id: camX, serial: 'SN-' + elderX.slice(-8).toUpperCase(), name: 'Camera khách', state: 'ONLINE', approval: 'APPROVED' }]);
   });
 
   test('#57 khi còn NEW → lỗi; #53 nhận → IN_PROGRESS', async () => {
