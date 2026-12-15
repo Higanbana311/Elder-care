@@ -11,9 +11,9 @@ import time
 import requests
 from dotenv import load_dotenv
 
-from camera import CameraWatcher, Detector
+load_dotenv()  # nạp ai/.env trước khi import camera (camera.py đọc AI_DRAW lúc import)
 
-load_dotenv()
+from camera import CameraWatcher, Detector  # noqa: E402
 BACKEND_URL = os.environ.get('BACKEND_URL', 'http://localhost:3000/api/v1').rstrip('/')
 AI_SERVICE_TOKEN = os.environ['AI_SERVICE_TOKEN']  # trùng với backend/.env
 MODEL = os.environ.get('MODEL', 'yolo26n-pose.pt')  # lần đầu chạy Ultralytics tự tải về
