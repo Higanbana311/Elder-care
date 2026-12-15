@@ -3,6 +3,7 @@ import { Badge, Layout, Menu } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { callApi, getMe } from './api.js'
+import { useSocketEvent } from './socket.js'
 import C09UsersPage from './pages/admin/C09UsersPage.jsx'
 import C10StaffPage from './pages/admin/C10StaffPage.jsx'
 import C11PackagesPage from './pages/admin/C11PackagesPage.jsx'
@@ -18,6 +19,8 @@ import C06AlertsPage from './pages/monitor/C06AlertsPage.jsx'
 import C07IncidentPage from './pages/monitor/C07IncidentPage.jsx'
 import C08HistoryPage from './pages/monitor/C08HistoryPage.jsx'
 import IncidentAlert from './pages/monitor/IncidentAlert.jsx'
+import WearableChecksPage from './pages/monitor/WearableChecksPage.jsx'
+import WearableReportAlert from './pages/monitor/WearableReportAlert.jsx'
 
 export default function App() {
   return (
@@ -32,6 +35,7 @@ export default function App() {
           <Route path="/monitor" element={<C04MonitorPage />} />
           <Route path="/monitor/elders/:id" element={<C05ElderPage />} />
           <Route path="/alerts" element={<C06AlertsPage />} />
+          <Route path="/monitor/devices" element={<WearableChecksPage />} />
           <Route path="/incidents/:id" element={<C07IncidentPage />} />
           <Route path="/history" element={<C08HistoryPage />} />
           <Route path="/admin/users" element={<C09UsersPage />} />
@@ -58,6 +62,7 @@ const MENU = {
   MONITOR: [
     { key: '/monitor', label: 'Bảng theo dõi' },
     { key: '/alerts', label: 'Cảnh báo đang mở' },
+    { key: '/monitor/devices', label: 'Thiết bị cần xử lý' },
     { key: '/history', label: 'Lịch sử sự cố' },
     { key: '/account', label: 'Tài khoản' },
   ],
@@ -73,9 +78,13 @@ const MENU = {
 }
 
 // Số đếm đỏ trên menu (FSD §3.2): NV theo dõi — sự cố đang mở (C06) · Admin — NCT chưa phân công (C13)
-// + NCT không đeo vòng quá 12 giờ (Thiết bị). field = trường số đếm trong kết quả API.
+// + NCT không đeo vòng quá 12 giờ (Thiết bị). field = trường số đếm trong kết quả API; count(data) = tự đếm.
+// NV theo dõi — Thiết bị cần xử lý: vòng Admin đã báo mà mình chưa điều người (OPEN / ACCEPTED).
 const COUNTED = {
-  MONITOR: [{ key: '/alerts', path: '/incidents?status=open&size=1', field: 'total' }],
+  MONITOR: [
+    { key: '/alerts', path: '/incidents?status=open&size=1', field: 'total' },
+    { key: '/monitor/devices', path: '/wearable-checks', count: (list) => list.filter((w) => w.report && w.report.status !== 'DISPATCHED').length },
+  ],
   ADMIN: [
     { key: '/admin/assign', path: '/admin/elders?assigned=false&size=1', field: 'total' },
     { key: '/admin/devices', path: '/admin/not-worn', field: 'badge' }, // tháo quá 12 giờ + lâu không hoạt động → số đỏ ở "Thiết bị"
@@ -88,11 +97,14 @@ function useMenuCount(role, pathname) {
   const load = useCallback(() => {
     for (const c of COUNTED[role] ?? []) {
       callApi('GET', c.path)
-        .then((d) => setCount((old) => ({ ...old, [c.key]: d[c.field] })))
+        .then((d) => setCount((old) => ({ ...old, [c.key]: c.count ? c.count(d) : d[c.field] })))
         .catch(() => {})
     }
   }, [role])
   useEffect(load, [load, pathname])
+  // Vòng tay đổi / Admin vừa báo → đếm lại ngay (không chờ 30 giây)
+  useSocketEvent('wearable.updated', load)
+  useSocketEvent('wearable.report', load)
   useEffect(() => {
     const timer = setInterval(load, 30000)
     return () => clearInterval(timer)
@@ -115,6 +127,8 @@ function MainLayout() {
     <Layout style={{ minHeight: '100vh' }}>
       {/* NV theo dõi: âm báo + thông báo nổi khi có sự cố ở mọi trang (FR-43) */}
       {me.role === 'MONITOR' && <IncidentAlert />}
+      {/* NV theo dõi: thông báo nổi khi Admin báo vòng tay cần kiểm tra (không âm báo) */}
+      {me.role === 'MONITOR' && <WearableReportAlert />}
       {/* Admin: thông báo nổi khi NCT không đeo vòng quá 12 giờ */}
       {me.role === 'ADMIN' && <WearableAlert />}
       <Layout.Sider theme="light" width={220}>

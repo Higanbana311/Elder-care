@@ -379,7 +379,7 @@ lặp khi NCT còn nằm). Luồng đứt > 30 s → `PUT /internal/cameras/:id/
 | Thư mục | Nội dung |
 |---------|----------|
 | `shared/` | `api_client.dart` (Dio, gắn `Bearer` hoặc `X-Device-Key`, đổi `error.code` → câu hiển thị), `push.dart` (FCM `onMessage` / `onMessageOpenedApp` → điều hướng theo FSD §2.5), `session.dart` (`flutter_secure_storage`: token, deviceKey), F01–F03, F20 |
-| `elder_mode/` | E01–E04; `background/elder_service.dart` (foreground service): mỗi 60 s `GET /device/me`; nếu có `wearableCode` → quét BLE tên `EC-<code>`, nối, bật notify Heart Rate + `wornState` + `spo2` + `sosButton` + `fallAlert`, đọc pin mỗi 5 phút; mỗi CFG-04 thêm `{bpm, spo2, worn, battery, time}` vào đệm RAM (≤ 360 bản ghi) và `POST /device/heart-rate` gửi cả đệm, thành công thì xóa. `sosButton` / `fallAlert` = 1 → gọi đúng hàm gửi SOS của E03 với `cause` `SOS` / `FALL` (GPS, thử lại mỗi 10 s) và mở E04 qua full-screen intent; `PLAN_REQUIRED` → bỏ, không mở E04 |
+| `elder_mode/` | E01–E04; `background/elder_service.dart` (foreground service): mỗi 60 s `GET /device/me`; nếu có `wearableCode` → quét BLE tên `EC-<code>`, nối, bật notify Heart Rate + `wornState` + `spo2` + `sosButton` + `fallAlert`, đọc pin mỗi 5 phút; mỗi CFG-04 thêm `{bpm, spo2, worn, battery, time}` vào đệm RAM (≤ 1200 bản ghi) và `POST /device/heart-rate` gửi cả đệm, thành công thì xóa. `sosButton` / `fallAlert` = 1 → gọi đúng hàm gửi SOS của E03 với `cause` `SOS` / `FALL` (GPS, thử lại mỗi 10 s) và mở E04 qua full-screen intent; `PLAN_REQUIRED` → bỏ, không mở E04 |
 | `family_mode/` | F04–F19 |
 | `responder_mode/` | R01–R03 |
 
@@ -452,7 +452,7 @@ return incident
 - `createManual` (C05): yêu cầu không có sự cố mở → tạo `IN_PROGRESS`, `handledBy = user`, `source MANUAL`, `startedAt = now`; push `INCIDENT_NEW` người thân như trên.
 
 ### 4.3 Nhịp tim (FR-31)
-1. `device.heartRate({readings})` (≤ 360, `time` không ở tương lai, không cũ hơn 1 giờ): `plan.tier != ADVANCED` → `PLAN_REQUIRED`; vòng tay của NCT `ASSIGNED` không có → `WEARABLE_NOT_AVAILABLE`.
+1. `device.heartRate({readings})` (≤ 1200, `time` không ở tương lai, không cũ hơn 1 giờ): `plan.tier != ADVANCED` → `PLAN_REQUIRED`; vòng tay của NCT `ASSIGNED` không có → `WEARABLE_NOT_AVAILABLE`.
 2. `insertMany` các bản `worn=true`; cập nhật vòng tay từ bản mới nhất `{battery, worn, lastSeenAt, offlineNotified:false}`;
    `battery < CFG-06` và `lowBatteryNotifiedAt` khác ngày hôm nay → `WEARABLE_LOW_BATTERY`.
 3. Lấy bản ghi trong CFG-03 gần nhất → `isAbnormal(rows)`:

@@ -226,7 +226,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 - **Ngoại lệ:** `ELDER_HAS_ACTIVE_SUBSCRIPTION` → dialog.
 
 ### SCR-F06 — Trang NCT *(FR-10, FR-12, FR-33)*
-- **API:** `GET /elders/:id` (#12); có Advanced thì thêm `GET /elders/:id/heart-rate/latest` (#30) mỗi 10 giây. **Element:**
+- **API:** `GET /elders/:id` (#12); có Advanced thì thêm `GET /elders/:id/heart-rate/latest` (#30) mỗi CFG-04. **Element:**
 
   | # | Element | Hành vi |
   |---|---------|---------|
@@ -274,7 +274,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 - Không có Advanced → §2.3.
 
 ### SCR-F14 — Nhịp tim *(FR-42)*
-- **API:** `GET /elders/:id/heart-rate/latest` (#30) mỗi 5 giây khi màn mở (máy NCT gửi mỗi CFG-04); `GET /elders/:id/heart-rate?range=` (#29), tải lại mỗi phút.
+- **API:** `GET /elders/:id/heart-rate/latest` (#30) mỗi 2 giây khi màn mở (máy NCT gửi mỗi CFG-04); `GET /elders/:id/heart-rate?range=` (#29), tải lại mỗi phút.
 - **Phần số lớn theo trạng thái vòng** (không bao giờ hiện số cũ như số đang đo): **Trực tiếp** — chấm xanh "Trực tiếp · cập nhật {n}
   giây trước", tim đập theo nhịp, **{bpm} lần/phút** (đỏ nếu ngoài ngưỡng CFG-02), pin vòng; **Đang đo…** — đang đeo nhưng số mới
   nhất cũ hơn 30 giây so với lần cuối máy NCT gửi; **Chưa đeo vòng** — kèm "Lần đo gần nhất: {bpm} lúc …"; **Vòng mất kết nối** —

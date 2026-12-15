@@ -144,6 +144,7 @@ async function listForMonitor(user) {
       latestHeartRate: band ? await heartRateService.latestOf(e._id) : null,
       deviceState: e.device ? deviceState(e.device.lastSeenAt) : null,
       wearableState: band ? wearablesService.toWearable(band).state : null,
+      wearableStatus: band ? band.status : null, // ASSIGNED | PENDING_CHECK ("Chờ kiểm tra" — C04 hiện nhãn)
       cameraStates: await camerasService.briefOfElder(e._id),
     });
   }

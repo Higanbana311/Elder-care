@@ -1,5 +1,5 @@
 // SCR-C04 — Bảng theo dõi NCT (FR-40, FR-33) — NV theo dõi
-// API: #51 GET /monitor/elders. Tải lại khi có incident.* / elder.updated và mỗi 10 giây (CFG-04).
+// API: #51 GET /monitor/elders. Tải lại khi có incident.* / elder.updated và mỗi 3 giây (CFG-04).
 // Chạm dòng → C05 (chi tiết NCT, nút "Tạo sự cố"); nút "Xử lý" ở dòng có sự cố → C07.
 import { App, Button, Input, Table, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
@@ -10,7 +10,7 @@ import { SOURCE_LABELS, STATUS_LABELS, formatTime } from '../../labels.js'
 import PlanTag from '../../PlanTag.jsx'
 import { useSocketEvent } from '../../socket.js'
 
-const REFRESH_MS = 10000 // CFG-04
+const REFRESH_MS = 3000 // CFG-04
 
 export default function C04MonitorPage() {
   const [elders, setElders] = useState(null) // null = đang tải
@@ -32,6 +32,7 @@ export default function C04MonitorPage() {
   useSocketEvent('incident.new', load)
   useSocketEvent('incident.updated', load)
   useSocketEvent('elder.updated', load)
+  useSocketEvent('wearable.updated', load) // vòng chuyển / thôi "Chờ kiểm tra"
 
   const columns = [
     {
@@ -76,8 +77,24 @@ export default function C04MonitorPage() {
     {
       title: 'Vòng tay',
       dataIndex: 'wearableState',
-      render: (s) =>
-        s === 'ONLINE' ? 'Hoạt động' : s === 'OFFLINE' ? <Typography.Text type="danger">Mất kết nối</Typography.Text> : s === 'NEVER' ? 'Chưa kết nối' : '—',
+      render: (s, e) => (
+        <>
+          {s === 'ONLINE' ? 'Hoạt động' : s === 'OFFLINE' ? <Typography.Text type="danger">Mất kết nối</Typography.Text> : s === 'NEVER' ? 'Chưa kết nối' : '—'}
+          {/* Vòng "Chờ kiểm tra": nhãn cam, bấm mở "Thiết bị cần xử lý" — không tô đỏ dòng (đỏ chỉ dành cho sự cố) */}
+          {e.wearableStatus === 'PENDING_CHECK' && (
+            <Tag
+              color="orange"
+              style={{ marginLeft: 8, cursor: 'pointer' }}
+              onClick={(ev) => {
+                ev.stopPropagation()
+                navigate('/monitor/devices')
+              }}
+            >
+              Chờ kiểm tra
+            </Tag>
+          )}
+        </>
+      ),
     },
     {
       title: 'Máy NCT',

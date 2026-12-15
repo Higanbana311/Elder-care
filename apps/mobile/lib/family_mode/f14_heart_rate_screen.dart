@@ -1,4 +1,4 @@
-// SCR-F14 — Nhịp tim (FR-42). API #30 GET /elders/:id/heart-rate/latest (mỗi 5 giây khi màn mở; máy NCT gửi mỗi CFG-04 = 10 giây)
+// SCR-F14 — Nhịp tim (FR-42). API #30 GET /elders/:id/heart-rate/latest (mỗi 2 giây khi màn mở; máy NCT gửi mỗi CFG-04 = 3 giây)
 // · #29 GET /elders/:id/heart-rate?range=1h|24h|7d (biểu đồ trung bình theo phút / 10 phút / giờ + dải ngưỡng; tải lại mỗi phút).
 // Phần số lớn theo trạng thái vòng (HeartLive): Trực tiếp (tim đập theo nhịp, đỏ khi ngoài ngưỡng CFG-02) · Đang đo · Chưa đeo vòng ·
 // Mất kết nối · Chưa ghép vòng. Không bao giờ hiện số cũ như số đang đo. SpO2 chữ nhỏ, không tô đỏ (D-56; bỏ chữ "tham khảo" theo chủ dự án 2026-12-14).
@@ -55,7 +55,7 @@ class _HeartRateScreenState extends State<HeartRateScreen> with SecureScreen, Si
     loadLatest();
     loadChart();
     timers.addAll([
-      Timer.periodic(const Duration(seconds: 5), (_) => loadLatest()),
+      Timer.periodic(const Duration(seconds: 2), (_) => loadLatest()),
       Timer.periodic(const Duration(minutes: 1), (_) => loadChart()), // đường biểu đồ dài thêm theo thời gian
       Timer.periodic(const Duration(seconds: 1), (_) => setState(() {})), // chữ "cập nhật n giây trước"
     ]);

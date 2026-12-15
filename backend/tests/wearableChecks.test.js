@@ -12,6 +12,7 @@ const Elder = require('../src/models/Elder.model');
 const Wearable = require('../src/models/Wearable.model');
 const WearableEvent = require('../src/models/WearableEvent.model');
 const WearableReport = require('../src/models/WearableReport.model');
+const Notification = require('../src/models/Notification.model');
 const Subscription = require('../src/models/Subscription.model');
 const wearablesService = require('../src/services/wearables.service');
 const heartRateService = require('../src/services/heartRate.service');
@@ -137,10 +138,10 @@ describe('Admin báo nhân viên trực', () => {
 describe('API nhân viên cập nhật', () => {
   const put = (i, body, token) => api('PUT', `/wearable-checks/${bands[i].id}`, { token, body });
 
-  test('danh sách: NV theo dõi chỉ thấy vòng NCT của mình; NV hiện trường thấy tất cả; người thân / Admin không dùng được', async () => {
+  test('danh sách: NV theo dõi chỉ thấy vòng NCT của mình; NV hiện trường chỉ thấy vòng được điều cho mình; người thân / Admin không dùng được', async () => {
     expect((await api('GET', '/wearable-checks', { token: mon })).body.data.map((w) => w.code)).toEqual(['EC-0403', 'EC-0400']);
     expect((await api('GET', '/wearable-checks', { token: mon2 })).body.data).toEqual([]);
-    expect((await api('GET', '/wearable-checks', { token: resp })).body.data.map((w) => w.code).sort()).toEqual(['EC-0400', 'EC-0402', 'EC-0403']);
+    expect((await api('GET', '/wearable-checks', { token: resp })).body.data).toEqual([]); // chưa được điều vòng nào
     const mine = (await api('GET', '/wearable-checks', { token: mon })).body.data.find((w) => w.code === 'EC-0403');
     expect(mine).toMatchObject({ elder: { fullName: 'Ông Dư', address: '1 Lê Lợi' }, report: { message: expect.stringMatching(/EC-0403/) } });
     expect((await api('GET', '/wearable-checks', { token: fam })).body.error.code).toBe('FORBIDDEN');
@@ -152,7 +153,7 @@ describe('API nhân viên cập nhật', () => {
     expect((await put(3, { status: 'IN_STOCK', reason: 'x' }, mon)).body.error.details[0].field).toBe('status');
     expect((await put(3, { status: 'ASSIGNED', reason: 'x'.repeat(201) }, mon)).body.error.details[0].field).toBe('reason');
     expect((await put(3, { status: 'ASSIGNED', reason: 'x' }, mon2)).body.error.code).toBe('FORBIDDEN');
-    expect((await put(1, { status: 'BROKEN', reason: 'x' }, resp)).body.error.details[0].field).toBe('status'); // đang dùng
+    expect((await put(1, { status: 'BROKEN', reason: 'x' }, resp)).body.error.code).toBe('FORBIDDEN'); // NV hiện trường chưa được điều
     expect((await put(3, { status: 'ASSIGNED', reason: 'x' }, fam)).body.error.code).toBe('FORBIDDEN');
     expect(await status(3)).toBe('PENDING_CHECK');
   });
@@ -173,13 +174,119 @@ describe('API nhân viên cập nhật', () => {
     expect(reports[0]).toMatchObject({ status: 'RESOLVED', resolution: 'ASSIGNED', resolvedBy: { fullName: 'Theo dõi An' } });
   });
 
-  test('hỏng (NV theo dõi) / mất (NV hiện trường) → gỡ khỏi NCT; NCT ghép được vòng khác', async () => {
+  test('hỏng (NV theo dõi) → gỡ khỏi NCT, NCT ghép được vòng khác; NV hiện trường chưa được điều thì không cập nhật được', async () => {
     expect((await put(0, { status: 'BROKEN', reason: 'Vỡ cảm biến' }, mon)).body.data.status).toBe('BROKEN');
     expect((await Wearable.findById(bands[0]._id)).elderId).toBeUndefined();
-    expect((await put(2, { status: 'LOST', reason: 'Người thân báo mất' }, resp)).body.data.status).toBe('LOST');
-    expect((await Wearable.findById(bands[2]._id)).elderId).toBeUndefined();
+    expect((await put(2, { status: 'LOST', reason: 'Người thân báo mất' }, resp)).body.error.code).toBe('FORBIDDEN');
+    expect(await status(2)).toBe('PENDING_CHECK');
     // Admin: vòng hỏng / mất có thao tác hợp lệ của Admin (sửa xong / tìm thấy)
     expect((await api('PUT', `/admin/wearables/${bands[0].id}`, { token: admin, body: { action: 'RESTOCK' } })).body.data.status).toBe('IN_STOCK');
     await expect(Wearable.create({ code: 'EC-0498', model: 'v2', status: 'ASSIGNED', elderId: elders[0]._id })).resolves.toBeTruthy();
+  });
+});
+
+describe('NV theo dõi điều NV hiện trường kiểm tra vòng', () => {
+  let resp2, resp2User, respUser, cBands, cElders;
+  const post = (i, action, token, body) => api('POST', `/wearable-checks/${cBands[i].id}/${action}`, { token, body });
+  const put = (i, body, token) => api('PUT', `/wearable-checks/${cBands[i].id}`, { token, body });
+  const reportOf = (i) => WearableReport.findOne({ wearableId: cBands[i]._id }).sort({ createdAt: -1 });
+  const notes = (user, type) => Notification.countDocuments({ userId: user._id, type });
+
+  beforeAll(async () => {
+    respUser = await User.findOne({ phone: '0913000004' });
+    resp2User = await createUser('0913000006', 'RESPONDER', 'Hiện trường Dũng');
+    resp2 = tokenOf(resp2User, 'APP');
+    const mk = (fullName) => Elder.create({ fullName, dob: new Date('1945-01-01'), address: '9 Trần Phú', familyId: famUser._id, assignedTo: monUser._id });
+    cElders = [await mk('Ông Giáp'), await mk('Bà Hạnh'), await mk('Ông Ích')];
+    cBands = await Wearable.create(cElders.map((e, i) => ({ code: `EC-050${i}`, model: 'v2', status: 'PENDING_CHECK', elderId: e._id, lastSeenAt: hoursAgo(30) })));
+  });
+
+  test('chưa có lần Admin báo → không tiếp nhận / điều được; vòng vẫn hiện trong danh sách NV theo dõi', async () => {
+    expect((await post(0, 'accept', mon)).body.error.details).toEqual([{ field: 'report', message: 'Admin chưa báo nhân viên trực cho vòng này' }]);
+    expect((await post(0, 'dispatch', mon, { responderId: respUser.id })).body.error.details[0].field).toBe('report');
+    const row = (await api('GET', '/wearable-checks', { token: mon })).body.data.find((w) => w.code === 'EC-0500');
+    expect(row).toMatchObject({ report: null, family: { fullName: 'Người Thân', phone: '0913000005' } });
+  });
+
+  test('tiếp nhận: chỉ NV theo dõi phụ trách; OPEN → ACCEPTED; không tiếp nhận 2 lần', async () => {
+    for (const i of [0, 1, 2]) expect((await api('POST', `/admin/wearables/${cBands[i].id}/report`, { token: admin })).status).toBe(201);
+    expect((await post(0, 'accept', mon2)).body.error.code).toBe('FORBIDDEN');
+    expect((await post(0, 'accept', resp)).body.error.code).toBe('FORBIDDEN');
+    const res = await post(0, 'accept', mon);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ status: 'ACCEPTED', monitor: { fullName: 'Theo dõi An' } });
+    expect(res.body.data.acceptedAt).toBeTruthy();
+    expect((await post(0, 'accept', mon)).body.error.details[0].message).toBe('Đã tiếp nhận rồi');
+    // Admin thấy trạng thái lần báo
+    const row = (await api('GET', '/admin/wearables?status=PENDING_CHECK', { token: admin })).body.data.items.find((w) => w.code === 'EC-0500');
+    expect(row.openReport).toMatchObject({ status: 'ACCEPTED' });
+  });
+
+  test('danh sách NV hiện trường để điều: chỉ NV theo dõi; có Rảnh / Bận và số vòng đang được điều', async () => {
+    const list = (await api('GET', '/wearable-checks/responders', { token: mon })).body.data;
+    expect(list.map((r) => r.fullName).sort()).toEqual(['Hiện trường Cường', 'Hiện trường Dũng']);
+    expect(list[0]).toMatchObject({ availability: 'AVAILABLE', activeChecks: 0 });
+    expect((await api('GET', '/wearable-checks/responders', { token: resp })).body.error.code).toBe('FORBIDDEN');
+  });
+
+  test('điều: người không hợp lệ bị chặn; điều thành công → DISPATCHED, push NV hiện trường, KHÔNG chuyển Bận; NV hiện trường thấy vòng', async () => {
+    expect((await post(0, 'dispatch', mon, { responderId: 'x' })).body.error.details[0].field).toBe('responderId');
+    expect((await post(0, 'dispatch', mon, { responderId: monUser.id })).body.error.details[0].field).toBe('responderId');
+    expect((await post(0, 'dispatch', mon2, { responderId: respUser.id })).body.error.code).toBe('FORBIDDEN');
+    const res = await post(0, 'dispatch', mon, { responderId: respUser.id });
+    expect(res.body.data).toMatchObject({ status: 'DISPATCHED', responder: { fullName: 'Hiện trường Cường' } });
+    expect((await User.findById(respUser._id)).availability).not.toBe('BUSY');
+    expect(await notes(respUser, 'WEARABLE_CHECK_ASSIGNED')).toBe(1);
+    expect((await Notification.findOne({ userId: respUser._id, type: 'WEARABLE_CHECK_ASSIGNED' })).content).toBe('Kiểm tra Vòng EC-0500 của Ông Giáp.');
+    const mine = (await api('GET', '/wearable-checks', { token: resp })).body.data;
+    expect(mine.map((w) => w.code)).toEqual(['EC-0500']);
+    expect(mine[0]).toMatchObject({ elder: { fullName: 'Ông Giáp', address: '9 Trần Phú' }, report: { status: 'DISPATCHED' } });
+    expect((await api('GET', '/wearable-checks', { token: resp2 })).body.data).toEqual([]);
+    expect((await post(0, 'dispatch', mon, { responderId: respUser.id })).body.error.details[0].message).toBe('Đã điều nhân viên này rồi');
+    // Điều thẳng từ OPEN (chưa bấm tiếp nhận) → tự tiếp nhận
+    const direct = await post(1, 'dispatch', mon, { responderId: resp2User.id });
+    expect(direct.body.data.status).toBe('DISPATCHED');
+    expect(direct.body.data.acceptedAt).toBeTruthy();
+  });
+
+  test('đổi người → người cũ nhận "đã huỷ", không cập nhật được nữa; huỷ điều → về ACCEPTED', async () => {
+    expect((await post(0, 'dispatch', mon, { responderId: resp2User.id })).body.data.responder.fullName).toBe('Hiện trường Dũng');
+    expect(await notes(respUser, 'WEARABLE_CHECK_CANCELLED')).toBe(1);
+    expect((await api('GET', '/wearable-checks', { token: resp })).body.data).toEqual([]);
+    expect((await put(0, { status: 'ASSIGNED', reason: 'x' }, resp)).body.error.code).toBe('FORBIDDEN');
+
+    const res = await post(0, 'cancel-dispatch', mon);
+    expect(res.body.data).toMatchObject({ status: 'ACCEPTED', responder: null });
+    expect(await notes(resp2User, 'WEARABLE_CHECK_CANCELLED')).toBe(1);
+    expect((await post(0, 'cancel-dispatch', mon)).body.error.details[0].message).toBe('Chưa điều nhân viên hiện trường');
+  });
+
+  test('NV hiện trường cập nhật "Mất" → gỡ khỏi NCT, lần báo RESOLVED, người thân được báo', async () => {
+    await post(0, 'dispatch', mon, { responderId: respUser.id });
+    const res = await put(0, { status: 'LOST', reason: 'Không tìm thấy vòng ở nhà' }, resp);
+    expect(res.body.data.status).toBe('LOST');
+    expect((await Wearable.findById(cBands[0]._id)).elderId).toBeUndefined();
+    expect(await reportOf(0)).toMatchObject({ status: 'RESOLVED', resolution: 'LOST' });
+    expect(String((await reportOf(0)).resolvedBy)).toBe(respUser.id);
+    const n = await Notification.findOne({ userId: famUser._id, type: 'WEARABLE_CHECK_DONE' }).sort({ createdAt: -1 });
+    expect(n.content).toMatch(/Ông Giáp .*bị mất/);
+    expect((await api('GET', '/wearable-checks', { token: resp })).body.data).toEqual([]);
+  });
+
+  test('NV theo dõi tự đóng khi đã điều người (gọi người thân, chỉ hết pin) → NV hiện trường nhận "đã huỷ"', async () => {
+    const before = await notes(resp2User, 'WEARABLE_CHECK_CANCELLED');
+    const res = await put(1, { status: 'ASSIGNED', reason: 'Người thân sạc lại, vòng đã có tín hiệu' }, mon);
+    expect(res.body.data.status).toBe('ASSIGNED');
+    expect(await reportOf(1)).toMatchObject({ status: 'RESOLVED', resolution: 'ASSIGNED' });
+    expect(await notes(resp2User, 'WEARABLE_CHECK_CANCELLED')).toBe(before + 1);
+  });
+
+  test('người thân gỡ vòng khi đang điều → lần báo RESOLVED, NV hiện trường nhận "đã huỷ"', async () => {
+    await post(2, 'dispatch', mon, { responderId: respUser.id });
+    const before = await notes(respUser, 'WEARABLE_CHECK_CANCELLED');
+    await wearablesService.release(cElders[2]._id, famUser);
+    expect((await reportOf(2)).status).toBe('RESOLVED');
+    expect(await notes(respUser, 'WEARABLE_CHECK_CANCELLED')).toBe(before + 1);
+    expect((await post(2, 'cancel-dispatch', mon)).body.error.code).toBe('FORBIDDEN'); // vòng không còn gắn NCT
   });
 });

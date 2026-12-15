@@ -16,6 +16,9 @@ const HeartRateReading = require('../src/models/HeartRateReading.model');
 const { isAbnormal } = require('../src/services/heartRate.service');
 const deviceMonitor = require('../src/jobs/deviceMonitor');
 const notWorn = require('../src/services/notWorn.service');
+const push = require('../src/utils/push');
+
+jest.mock('../src/utils/push', () => ({ send: jest.fn(async () => []) }));
 
 let server;
 let baseUrl;
@@ -67,6 +70,7 @@ beforeAll(async () => {
   await Elder.updateMany({}, { assignedTo: monUser._id });
   const { code } = (await api('POST', `/elders/${elderA}/pair-code`, { token: fam })).body.data;
   keyA = (await api('POST', '/device/pair', { body: { code } })).body.data.deviceKey;
+  await api('PUT', '/device/push-token', { deviceKey: keyA, body: { fcmToken: 'token-may-nct-A' } });
   await Wearable.create([{ code: 'EC-0001', model: 'v2' }, { code: 'EC-0002', model: 'v2' }, { code: 'EC-0003', model: 'v2', status: 'BROKEN' }]);
 });
 
@@ -90,8 +94,10 @@ describe('FR-14 ghép / gỡ vòng tay', () => {
   });
 
   test('ghép (mã không phân biệt hoa thường) → ASSIGNED, F06 và máy NCT thấy vòng; NCT đã có vòng → WEARABLE_NOT_AVAILABLE', async () => {
+    push.send.mockClear();
     const res = await api('POST', `/elders/${elderA}/wearable`, { token: fam, body: { wearableCode: 'ec-0001' } });
     expect(res.status).toBe(201);
+    expect(push.send).toHaveBeenCalledWith(['token-may-nct-A'], expect.objectContaining({ type: 'WEARABLE_CHANGED' })); // máy NCT nối ngay
     expect(res.body.data).toMatchObject({ code: 'EC-0001', status: 'ASSIGNED', state: 'NEVER' });
     expect((await api('GET', `/elders/${elderA}`, { token: fam })).body.data.wearable.code).toBe('EC-0001');
     expect((await api('GET', '/device/me', { deviceKey: keyA })).body.data.wearableCode).toBe('EC-0001');
@@ -256,7 +262,9 @@ describe('Admin — vòng tay đang dùng: NCT không đeo vòng quá 12 giờ �
 });
 
 test('FR-14 gỡ vòng → IN_STOCK, máy NCT không còn mã vòng, gửi nhịp tim → WEARABLE_NOT_AVAILABLE', async () => {
+  push.send.mockClear();
   expect((await api('DELETE', `/elders/${elderA}/wearable`, { token: fam })).status).toBe(204);
+  expect(push.send).toHaveBeenCalledWith(['token-may-nct-A'], expect.objectContaining({ type: 'WEARABLE_CHANGED' }));
   expect(await Wearable.findOne({ code: 'EC-0001' })).toMatchObject({ status: 'IN_STOCK', elderId: undefined });
   expect((await api('GET', '/device/me', { deviceKey: keyA })).body.data.wearableCode).toBeNull();
   expect((await api('POST', '/device/heart-rate', { deviceKey: keyA, body: { readings: readings([80]) } })).body.error.code).toBe('WEARABLE_NOT_AVAILABLE');

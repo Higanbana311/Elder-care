@@ -19,6 +19,17 @@ const BODIES = {
   SUBSCRIPTION_ACTIVE: 'Gói dịch vụ đã được kích hoạt.',
   DEVICE_OFFLINE: 'Một thiết bị đã mất kết nối.',
   WEARABLE_LOW_BATTERY: 'Vòng tay sắp hết pin.',
+  WEARABLE_CHANGED: 'Vòng tay vừa được cập nhật.', // chỉ gửi máy NCT: E03 hỏi lại server để nối / ngắt vòng ngay
+  WEARABLE_CHECK_ASSIGNED: 'Bạn có vòng tay cần kiểm tra.',
+  WEARABLE_CHECK_CANCELLED: 'Việc kiểm tra vòng tay đã được huỷ.',
+  WEARABLE_CHECK_DONE: 'Vòng tay đã được kiểm tra.',
+};
+
+// Kết quả kiểm tra vòng tay (WEARABLE_CHECK_DONE) — câu cho người thân
+const CHECK_RESULT_TEXT = {
+  ASSIGNED: 'đã được khắc phục, hoạt động lại bình thường',
+  BROKEN: 'bị hỏng, trung tâm sẽ thu hồi và thay vòng khác',
+  LOST: 'được ghi nhận là bị mất, trung tâm sẽ liên hệ để thay vòng khác',
 };
 
 // Câu lưu trong danh sách thông báo (F20 — phải đăng nhập mới xem): ghi rõ NCT nào, thiết bị nào.
@@ -33,6 +44,9 @@ const CONTENTS = {
   SUBSCRIPTION_ACTIVE: (d) => `Gói dịch vụ của ${d.name} đã được kích hoạt.`,
   DEVICE_OFFLINE: (d) => `${d.device} của ${d.name} đã mất kết nối.`,
   WEARABLE_LOW_BATTERY: (d) => `Vòng tay của ${d.name} sắp hết pin (còn ${d.battery}%).`,
+  WEARABLE_CHECK_ASSIGNED: (d) => `Kiểm tra ${d.device || 'vòng tay'} của ${d.name}.`,
+  WEARABLE_CHECK_CANCELLED: (d) => `Việc kiểm tra vòng tay của ${d.name} đã huỷ hoặc đã được xử lý.`,
+  WEARABLE_CHECK_DONE: (d) => `Vòng tay của ${d.name} ${CHECK_RESULT_TEXT[d.result] || 'đã được kiểm tra'}.`,
 };
 
 const toNotification = (n) => ({
@@ -63,7 +77,8 @@ async function notify(userIds, type, refId, about = null) {
   }
 }
 
-// Gửi cho máy NCT (chỉ push, không lưu): INCIDENT_DISPATCHED → E04 "Người hỗ trợ đang đến", INCIDENT_CLOSED → về E03
+// Gửi cho máy NCT (chỉ push, không lưu): INCIDENT_DISPATCHED → E04 "Người hỗ trợ đang đến", INCIDENT_CLOSED → về E03,
+// WEARABLE_CHANGED → E03 nối vòng mới ghép / ngắt vòng vừa gỡ ngay, không chờ lượt hỏi 60 giây
 async function notifyDevice(elderId, type, refId) {
   try {
     const elder = await Elder.findById(elderId);

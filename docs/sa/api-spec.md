@@ -280,7 +280,7 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 - **#45 `POST /device/sos`** `{ location: {lat, lng, accuracyM, at}|null, cause?: "SOS"|"FALL" }` → `201 { incidentId|null, noPlan: bool }`.
   `noPlan = true` → E04 đọc "Đã báo người thân". `cause` mặc định `SOS` (nút trên E03 hoặc trên vòng). `FALL` (vòng tay phát hiện
   ngã — FR-34) → nguồn `WEARABLE_FALL`; cần Advanced còn hiệu lực, không có → `PLAN_REQUIRED` (máy NCT bỏ, không mở E04).
-- **#46 `POST /device/heart-rate`** Ⓐ `{ readings: [{bpm (20–250 \| `null` = vòng chưa đo được; chỉ lưu bản ghi đang đeo có bpm), spo2 (70–100)|null, worn: bool, battery (0–100), time}] }` (≤ 360, `time` trong
+- **#46 `POST /device/heart-rate`** Ⓐ `{ readings: [{bpm (20–250 \| `null` = vòng chưa đo được; chỉ lưu bản ghi đang đeo có bpm), spo2 (70–100)|null, worn: bool, battery (0–100), time}] }` (≤ 1200, `time` trong
   1 giờ qua) → `{ accepted: n }`. Lỗi: `WEARABLE_NOT_AVAILABLE` (không có vòng đã ghép). Máy NCT gặp `PLAN_REQUIRED` → bỏ đệm, ngừng gửi tới lần `GET /device/me` kế.
 
 ### 3.9 Nhân viên hiện trường
@@ -322,9 +322,23 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
 - **`POST /admin/wearables/:id/report`** → 201 *Report* — báo nhân viên trực cho vòng `PENDING_CHECK`; người nhận = `Elder.assignedTo`
   (chưa phân công → `VALIDATION_ERROR` ô `monitor`; đã báo chưa xử lý → ô `wearableId`). Nội dung: mã vòng, tên NCT, lần cuối có tín hiệu.
   `GET /admin/wearable-reports?wearableId=` → lịch sử báo. Socket `/cms`: `wearable.report` tới NV đó, `wearable.updated` tới Admin.
-- **`GET /wearable-checks`** (MONITOR: vòng NCT được phân công cho mình; RESPONDER: tất cả) → vòng `PENDING_CHECK`.
-  **`PUT /wearable-checks/:wearableId`** `{ status: "ASSIGNED"|"BROKEN"|"LOST", reason, note? }` → *Wearable* — chỉ từ `PENDING_CHECK`;
-  `BROKEN` / `LOST` gỡ khỏi NCT; lý do bắt buộc (≤ 200), ghi chú ≤ 500; đóng lần báo đang mở.
+- **Kiểm tra vòng "Chờ kiểm tra" — NV theo dõi / NV hiện trường** (2026-12-14). Lần báo (*Report*) có `status`:
+  `OPEN` (Admin vừa báo) → `ACCEPTED` (NV theo dõi tiếp nhận) → `DISPATCHED` (đã điều NV hiện trường, `responder`) → `RESOLVED`.
+  Mỗi vòng tối đa 1 lần báo chưa xong (`OPEN` | `ACCEPTED` | `DISPATCHED`). Điều đi **không** đổi Rảnh / Bận của NV hiện trường.
+  - **`GET /wearable-checks`** → vòng `PENDING_CHECK` mình được xử lý (MONITOR: NCT được phân công cho mình, kể cả chưa được Admin
+    báo — `report: null`; RESPONDER: chỉ vòng đang được điều cho mình) + `elder {id, fullName, address, phone}`,
+    `family {id, fullName, phone}`, `report {id, message, status, createdAt, acceptedAt, dispatchedAt, responder}`.
+  - **`GET /wearable-checks/responders`** (MONITOR) → `[{ id, fullName, phone, availability, activeChecks }]` (Rảnh trước).
+  - **`POST /wearable-checks/:wearableId/accept`** (MONITOR phụ trách) → *Report* `ACCEPTED`. Lỗi `VALIDATION_ERROR` ô `report`:
+    Admin chưa báo / đã tiếp nhận.
+  - **`POST /wearable-checks/:wearableId/dispatch`** `{ responderId }` (MONITOR phụ trách) → *Report* `DISPATCHED` — điều hoặc
+    đổi người (chưa tiếp nhận thì tự tiếp nhận). Push `WEARABLE_CHECK_ASSIGNED` cho người mới, `WEARABLE_CHECK_CANCELLED` cho người cũ.
+  - **`POST /wearable-checks/:wearableId/cancel-dispatch`** (MONITOR phụ trách) → *Report* `ACCEPTED`; push `WEARABLE_CHECK_CANCELLED`.
+  - **`PUT /wearable-checks/:wearableId`** `{ status: "ASSIGNED"|"BROKEN"|"LOST", reason, note? }` → *Wearable* — chỉ từ
+    `PENDING_CHECK`; MONITOR phụ trách luôn được (tự xử lý, không cần cử người), RESPONDER chỉ khi đang được điều vòng đó
+    (khác → `FORBIDDEN`). `BROKEN` / `LOST` gỡ khỏi NCT; lý do bắt buộc (≤ 200), ghi chú ≤ 500; lần báo → `RESOLVED`;
+    push `WEARABLE_CHECK_DONE` cho người thân (refId = NCT); NV theo dõi tự đóng khi đã điều người → `WEARABLE_CHECK_CANCELLED`.
+  - Socket `/cms` `wearable.updated` gửi Admin **và** NV theo dõi phụ trách NCT; người thân gỡ vòng → lần báo `RESOLVED`.
   Cũ: (`RECALL` gỡ khỏi NCT → `IN_STOCK`;
   `RESTOCK`: `BROKEN` → `IN_STOCK`).
 - **#72 `GET /admin/cameras?q=&state=`** [P] → `[{ id, name, roomLocation, state, lastSeenAt, elder: {id, fullName} }]` — không có luồng xem.

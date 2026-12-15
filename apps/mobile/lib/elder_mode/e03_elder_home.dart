@@ -22,7 +22,10 @@ import 'sos.dart';
 
 const _bandLabels = {
   'measuring': ('Vòng tay đang đo', primaryStrong),
-  'notWorn': ('Vòng tay chưa đeo', textElder), // cam cũ chỉ đạt 4:1 — chế độ NCT cần ≥ 7:1
+  'notWorn': (
+    'Vòng tay chưa đeo',
+    textElder,
+  ), // cam cũ chỉ đạt 4:1 — chế độ NCT cần ≥ 7:1
   'lowBattery': ('Vòng tay sắp hết pin — hãy sạc', textElder),
   'off': ('Mất kết nối vòng tay', emergency),
 };
@@ -36,7 +39,8 @@ class ElderHome extends StatefulWidget {
   State<ElderHome> createState() => _ElderHomeState();
 }
 
-class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+class _ElderHomeState extends State<ElderHome>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   Map<String, dynamic>? info;
   bool missingPermissions = false;
   String? error;
@@ -66,8 +70,13 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
     sub = pushEvents.stream.listen((data) {
       load();
       // E04 đang mở thì nó tự đổi sang "Người hỗ trợ đang đến" — không mở chồng màn thứ hai
-      if (data['type'] == 'INCIDENT_DISPATCHED' && mounted && !HelpScreen.isOpen) {
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen()));
+      if (data['type'] == 'INCIDENT_DISPATCHED' &&
+          mounted &&
+          !HelpScreen.isOpen) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const HelpScreen()),
+        );
       }
     });
   }
@@ -115,7 +124,10 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
         await BandService.instance.stop();
         await session.clearDeviceKey();
         if (mounted) {
-          Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const PairScreen()), (r) => false);
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const PairScreen()),
+            (r) => false,
+          );
         }
       } else if (e.code == 'NETWORK') {
         retry?.cancel();
@@ -130,7 +142,10 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
   // Giữ nút: chạy vòng tiến trình, rung ngay và mỗi giây
   void startHold() {
     HapticFeedback.heavyImpact();
-    vibrate = Timer.periodic(const Duration(seconds: 1), (_) => HapticFeedback.heavyImpact());
+    vibrate = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => HapticFeedback.heavyImpact(),
+    );
     hold.forward(from: 0);
   }
 
@@ -143,145 +158,207 @@ class _ElderHomeState extends State<ElderHome> with WidgetsBindingObserver, Sing
   Future<void> openHelp() async {
     vibrate?.cancel();
     triggerSos('SOS'); // gửi chạy riêng, E04 chỉ hiện trạng thái
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen()));
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const HelpScreen()),
+    );
     hold.reset();
     load();
   }
 
   @override
-  Widget build(BuildContext context) => Theme(data: elderTheme, child: Builder(builder: buildScreen));
+  Widget build(BuildContext context) => Theme(
+    data: elderTheme,
+    child: Builder(builder: buildScreen),
+  );
 
   Widget buildScreen(BuildContext context) {
     final now = DateTime.now();
-    final time = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final time =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     final size = MediaQuery.sizeOf(context).width * 0.75; // nút SOS ≥ 1/2 màn
     return Scaffold(
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              if (offline)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  color: const Color(0xFFFFE08A),
-                  child: const Text('Đang chờ mạng', textAlign: TextAlign.center, style: TextStyle(fontSize: 24)),
-                ),
-              // 1. Tên NCT, giờ, ngày — chưa tải xong thì vòng xoay lớn
-              if (info == null && error == null && !offline)
-                const SizedBox(width: 48, height: 48, child: CircularProgressIndicator(strokeWidth: 5))
-              else
-                Text(
-                  info?['elder']['fullName'] ?? '',
-                  style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
-                ),
-              Text('$time · ${formatDate(now.toIso8601String())}', style: const TextStyle(fontSize: 24)),
-              const Spacer(),
-
-              // 2. Nút SOS: giữ 3 giây
-              Semantics(
-                button: true,
-                label: 'Nút SOS. Giữ 3 giây để gọi trợ giúp',
-                child: Listener(
-                  onPointerDown: (_) => startHold(),
-                  onPointerUp: (_) => stopHold(),
-                  onPointerCancel: (_) => stopHold(),
-                  child: SizedBox(
-                    width: size,
-                    height: size,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Container(
-                          width: size,
-                          height: size,
-                          decoration: const BoxDecoration(color: emergency, shape: BoxShape.circle),
-                        ),
-                        AnimatedBuilder(
-                          animation: hold,
-                          builder: (_, _) => SizedBox(
-                            width: size - 16,
-                            height: size - 16,
-                            child: CircularProgressIndicator(value: hold.value, strokeWidth: 12, color: Colors.white),
-                          ),
-                        ),
-                        const Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'SOS',
-                              style: TextStyle(fontSize: 72, fontWeight: FontWeight.bold, color: Colors.white),
-                            ),
-                            Text('Giữ 3 giây', style: TextStyle(fontSize: 24, color: Colors.white)),
-                          ],
-                        ),
-                      ],
+          // Column co theo bề rộng widget con rộng nhất (nút SOS, chỉ 75% màn hình) nên cần ép full-width
+          // ở đây thì center mới canh giữa đúng theo cả màn hình, không phải theo riêng bề rộng nút SOS.
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              children: [
+                if (offline)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    color: const Color(0xFFFFE08A),
+                    child: const Text(
+                      'Đang chờ mạng',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 24),
                     ),
                   ),
+                // 1. Tên NCT, giờ, ngày — chưa tải xong thì vòng xoay lớn
+                if (info == null && error == null && !offline)
+                  const SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: CircularProgressIndicator(strokeWidth: 5),
+                  )
+                else
+                  Text(
+                    info?['elder']['fullName'] ?? '',
+                    style: const TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                Text(
+                  '$time · ${formatDate(now.toIso8601String())}',
+                  style: const TextStyle(fontSize: 24),
                 ),
-              ),
-              const Spacer(),
+                const Spacer(),
 
-              // 3. Trạng thái vòng tay — chỉ khi có vòng
-              ValueListenableBuilder<String?>(
-                valueListenable: BandService.instance.status,
-                builder: (_, status, _) {
-                  final label = _bandLabels[status];
-                  if (label == null) return const SizedBox.shrink();
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(label.$1, style: TextStyle(fontSize: 24, color: label.$2, fontWeight: FontWeight.bold)),
-                  );
-                },
-              ),
-
-              // 4. Dòng gói — chỉ khi không có gói còn hiệu lực
-              if (info != null && info!['plan'] == null)
-                const Text(
-                  'Chưa có gói dịch vụ — SOS sẽ báo người thân',
-                  style: TextStyle(fontSize: 24, color: textElder),
-                  textAlign: TextAlign.center,
-                ),
-              // 5. Banner thiếu quyền → E02
-              if (missingPermissions)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Material(
-                    color: const Color(0xFFFFE08A),
-                    borderRadius: BorderRadius.circular(12),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () =>
-                          Navigator.push(context, MaterialPageRoute(builder: (_) => const PermissionsScreen())),
-                      child: const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Row(
-                          children: [
-                            Icon(Icons.warning_amber_rounded, size: 32),
-                            SizedBox(width: 12),
-                            Expanded(child: Text('Điện thoại chưa đủ quyền', style: TextStyle(fontSize: 24))),
-                            Icon(Icons.chevron_right, size: 32),
-                          ],
-                        ),
+                // 2. Nút SOS: giữ 3 giây
+                Semantics(
+                  button: true,
+                  label: 'Nút SOS. Giữ 3 giây để gọi trợ giúp',
+                  child: Listener(
+                    onPointerDown: (_) => startHold(),
+                    onPointerUp: (_) => stopHold(),
+                    onPointerCancel: (_) => stopHold(),
+                    child: SizedBox(
+                      width: size,
+                      height: size,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Container(
+                            width: size,
+                            height: size,
+                            decoration: const BoxDecoration(
+                              color: emergency,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          AnimatedBuilder(
+                            animation: hold,
+                            builder: (_, _) => SizedBox(
+                              width: size - 16,
+                              height: size - 16,
+                              child: CircularProgressIndicator(
+                                value: hold.value,
+                                strokeWidth: 12,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'SOS',
+                                style: TextStyle(
+                                  fontSize: 72,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              Text(
+                                'Giữ 3 giây',
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-              if (error != null) ...[
-                Text(
-                  error!,
-                  style: const TextStyle(fontSize: 24, color: emergency),
-                  textAlign: TextAlign.center,
+                const Spacer(),
+
+                // 3. Trạng thái vòng tay — chỉ khi có vòng
+                ValueListenableBuilder<String?>(
+                  valueListenable: BandService.instance.status,
+                  builder: (_, status, _) {
+                    final label = _bandLabels[status];
+                    if (label == null) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        label.$1,
+                        style: TextStyle(
+                          fontSize: 24,
+                          color: label.$2,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    );
+                  },
                 ),
-                TextButton(
-                  onPressed: load,
-                  child: const Text('Thử lại', style: TextStyle(fontSize: 24)),
-                ),
+
+                // 4. Dòng gói — chỉ khi không có gói còn hiệu lực
+                if (info != null && info!['plan'] == null)
+                  const Text(
+                    'Chưa có gói dịch vụ — SOS sẽ báo người thân',
+                    style: TextStyle(fontSize: 24, color: textElder),
+                    textAlign: TextAlign.center,
+                  ),
+                // 5. Banner thiếu quyền → E02
+                if (missingPermissions)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Material(
+                      color: const Color(0xFFFFE08A),
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const PermissionsScreen(),
+                          ),
+                        ),
+                        child: const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              Icon(Icons.warning_amber_rounded, size: 32),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Điện thoại chưa đủ quyền',
+                                  style: TextStyle(fontSize: 24),
+                                ),
+                              ),
+                              Icon(Icons.chevron_right, size: 32),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (error != null) ...[
+                  Text(
+                    error!,
+                    style: const TextStyle(fontSize: 24, color: emergency),
+                    textAlign: TextAlign.center,
+                  ),
+                  TextButton(
+                    onPressed: load,
+                    child: const Text(
+                      'Thử lại',
+                      style: TextStyle(fontSize: 24),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

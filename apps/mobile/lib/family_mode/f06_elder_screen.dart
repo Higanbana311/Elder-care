@@ -1,6 +1,6 @@
 // SCR-F06 — Trang người cao tuổi (FR-10, FR-12, FR-33, FR-45).
 // Mở từ: chạm thẻ ở F04, sau khi thêm mới ở F05, hoặc chạm thông báo đẩy (SOS chưa có gói, máy mất kết nối, vòng tay yếu pin).
-// API: #12 GET /elders/:id · #30 GET /elders/:id/heart-rate/latest (chỉ khi có Advanced, mỗi 10 giây) · #17 DELETE /elders/:id/device
+// API: #12 GET /elders/:id · #30 GET /elders/:id/heart-rate/latest (chỉ khi có Advanced, mỗi 3 giây) · #17 DELETE /elders/:id/device
 //
 // Bố cục từ trên xuống:
 //   Thanh tiêu đề: tên người cao tuổi.
@@ -11,7 +11,7 @@
 //   4. Nhóm "Khác": Hồ sơ y tế (F08), Gói dịch vụ (F15), Lịch sử sự cố (F18).
 //
 // Luồng chính:
-//   Bước 1: Mở màn → gọi GET /elders/:id. Có Advanced thì gọi thêm nhịp tim mới nhất, rồi cứ 10 giây gọi lại.
+//   Bước 1: Mở màn → gọi GET /elders/:id. Có Advanced thì gọi thêm nhịp tim mới nhất, rồi cứ 3 giây gọi lại.
 //   Bước 2: Đang tải → vòng xoay. Lỗi → khung lỗi + nút thử lại.
 //   Bước 3: Chạm 1 ô / 1 dòng → mở màn đó. Quay về → tải lại trang này. Kéo xuống cũng tải lại.
 //   Gỡ máy: ô Máy người cao tuổi → bảng dưới → "Gỡ máy" → hỏi xác nhận → DELETE /elders/:id/device → tải lại.
@@ -53,14 +53,14 @@ class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
   Map<String, dynamic>? elder; // thông tin người cao tuổi từ máy chủ · null = chưa tải xong
   Map<String, dynamic>? heartRate; // nhịp tim mới nhất (#30) · null = chưa có / không có Advanced
   ApiError? error; // lỗi khi tải · null = không có lỗi
-  Timer? heartRateTimer; // gọi lại nhịp tim mỗi 10 giây khi màn đang mở
+  Timer? heartRateTimer; // gọi lại nhịp tim mỗi CFG-04 khi màn đang mở
 
   // initState() chạy 1 lần khi màn vừa mở → tải dữ liệu ngay
   @override
   void initState() {
     super.initState();
     load();
-    heartRateTimer = Timer.periodic(const Duration(seconds: 10), (_) => loadHeartRate());
+    heartRateTimer = Timer.periodic(const Duration(seconds: 3), (_) => loadHeartRate());
   }
 
   @override

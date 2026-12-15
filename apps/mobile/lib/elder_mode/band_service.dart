@@ -3,7 +3,7 @@
 // Bước 1: E03 nhận wearableCode từ GET /device/me → setCode(code)
 // Bước 2: quét BLE tên = mã vòng (vd "EC-0001"), nối, đọc đặc tính wearableCode để chắc đúng vòng
 // Bước 3: bật notify nhịp tim / đang đeo / SpO2 / nút SOS / ngã; đọc pin lúc nối và mỗi 5 phút
-// Bước 4: mỗi CFG-04 (10 giây) thêm 1 bản ghi vào đệm (≤ 360) và gửi cả đệm POST /device/heart-rate (#46); gửi được thì xóa
+// Bước 4: mỗi CFG-04 (3 giây) thêm 1 bản ghi vào đệm (≤ 1200) và gửi cả đệm POST /device/heart-rate (#46); gửi được thì xóa
 // Bước 5: vòng báo SOS / ngã → triggerSos('SOS' | 'FALL') (gửi luôn, kể cả khi tắt màn hình) → đưa app lên + mở E04
 // Mất kết nối → quét lại sau 5 giây. Một dịch vụ nền (thông báo cố định) giữ app sống khi tắt màn hình.
 // shortcut: BLE chạy trong isolate chính, dịch vụ nền chỉ giữ tiến trình; người dùng vuốt tắt app thì ngắt — chuyển BLE vào
@@ -29,8 +29,8 @@ final _spo2Char = _ec(4);
 final _sosChar = _ec(5);
 final _fallChar = _ec(6);
 
-const _sampleEvery = Duration(seconds: 10); // CFG-04
-const _maxBuffer = 360; // 1 giờ gửi bù
+const _sampleEvery = Duration(seconds: 3); // CFG-04
+const _maxBuffer = 1200; // 1 giờ gửi bù
 
 // Dịch vụ nền không làm gì: chỉ để Android không dừng app khi tắt màn hình
 @pragma('vm:entry-point')
@@ -197,7 +197,7 @@ class BandService {
     return true;
   }
 
-  // Mỗi 10 giây: thêm 1 bản ghi (đeo, pin luôn có) rồi gửi cả đệm, để người thân thấy "Chưa đeo" / "Đang đo" (F14).
+  // Mỗi CFG-04: thêm 1 bản ghi (đeo, pin luôn có) rồi gửi cả đệm, để người thân thấy "Chưa đeo" / "Đang đo" (F14).
   // bpm chỉ gửi khi đang đeo và vòng vừa đo trong 30 giây; còn lại gửi null, không bao giờ gửi lại số cũ.
   Future<void> _sample() async {
     if (_device == null) return;

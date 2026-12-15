@@ -150,7 +150,7 @@ sequenceDiagram
   thứ hai lỗi trùng khóa → chuyển sang gộp.
 
 ### 4.3 Nhịp tim (FR-31, FR-42)
-1. Vòng tay notify nhịp tim và SpO2 mỗi 1 s → máy NCT lấy giá trị mới nhất mỗi CFG-04 (10 s) kèm `spo2`, `worn`, `battery`.
+1. Vòng tay notify nhịp tim và SpO2 mỗi 1 s → máy NCT lấy giá trị mới nhất mỗi CFG-04 (3 s) kèm `spo2`, `worn`, `battery`.
    SpO2 chỉ lưu và hiển thị, không vào quy tắc bất thường (D-56).
 2. `POST /device/heart-rate {readings[]}` → `heartRate.service`: kiểm gói **Advanced** còn hiệu lực (QT-11) → `insertMany` vào
    time-series → cập nhật `wearables.lastSeenAt`, `battery`, `worn`.
