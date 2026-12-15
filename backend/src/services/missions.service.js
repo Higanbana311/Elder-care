@@ -53,11 +53,13 @@ async function toMissions(missions) {
 }
 
 // MissionDetail: + NCT (kèm nhóm máu, tiền sử bệnh, thuốc đang dùng), vị trí, nguồn sự cố cho R02
+// + ảnh bằng chứng của chính NV này (source RESPONDER) cho R03 xem lại lịch sử (chỉ ảnh của mình, không lộ ảnh camera)
 async function toDetail(mission) {
-  const [[base], elder, incident] = await Promise.all([
+  const [[base], elder, incident, photo] = await Promise.all([
     toMissions([mission]),
     Elder.findById(mission.elderId),
     Incident.findById(mission.incidentId),
+    Media.findOne({ incidentId: mission.incidentId, source: 'RESPONDER', status: 'READY' }).sort({ capturedAt: -1 }),
   ]);
   return {
     ...base,
@@ -72,6 +74,7 @@ async function toDetail(mission) {
     },
     location: incident.location || null,
     incidentSource: incident.source,
+    photoUrl: photo ? media.signedUrl(photo) : null,
   };
 }
 

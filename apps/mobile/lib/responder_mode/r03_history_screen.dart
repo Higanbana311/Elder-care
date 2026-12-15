@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
 import '../shared/theme.dart';
+import 'r03b_history_detail_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -83,6 +84,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         for (final m in list)
                           Card(
                             child: ListTile(
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => HistoryDetailScreen(missionId: m['id'])),
+                              ),
                               title: Text(m['elder']['fullName']),
                               subtitle: Text(
                                 '${m['elder']['address']}\n'
