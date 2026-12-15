@@ -40,6 +40,16 @@ global.fetch = jest.fn(async (url, opts) => {
     }
     return new Response(PLAYLIST, { headers: { 'content-type': 'application/vnd.apple.mpegurl' } });
   }
+  if (u.includes('broken.imoulife.com')) {
+    // máy chủ Imou gửi được một ít rồi đứt (mạng 4G chập chờn)
+    const body = new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode('TS'));
+        setTimeout(() => c.error(new Error('ECONNRESET giả')), 50);
+      },
+    });
+    return new Response(body, { headers: { 'content-type': 'video/mp2t' } });
+  }
   if (u.includes('.imoulife.com') || u.includes('.easy4ipcloud.com')) return new Response('TSDATA', { headers: { 'content-type': 'video/mp2t' } });
   return realFetch(url, opts);
 });
@@ -149,4 +159,13 @@ test('link cloud hết hạn → backend lấy link mới và thử lại một 
   imouLive.forget(camId);
   expect((await live(`/live/imou/cam_${camId}/index.m3u8?token=${token}`)).status).toBe(404);
   await Camera.updateOne({ _id: camId }, { provider: 'IMOU' });
+});
+
+test('đoạn video bị đứt giữa chừng → backend KHÔNG sập, vẫn trả lời yêu cầu sau', async () => {
+  const token = (await api('POST', `/cameras/${camId}/live`, { token: family })).body.data.token;
+  const u = Buffer.from('http://broken.imoulife.com/x.ts').toString('base64url');
+  await live(`/live/imou/cam_${camId}/seg?u=${u}&token=${token}`).then((r) => r.text()).catch(() => null);
+  await new Promise((r) => setTimeout(r, 200));
+  const res = await live(`/live/imou/cam_${camId}/index.m3u8?token=${token}`);
+  expect(res.status).toBe(200);
 });

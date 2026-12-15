@@ -4,7 +4,7 @@
 //   GET /live/imou/cam_<id>/index.m3u8?token=  → playlist của cloud, địa chỉ từng đoạn đổi thành seg?u=…&token=…
 //   GET /live/imou/cam_<id>/seg?u=&token=      → tải đoạn .ts từ máy chủ Imou rồi chuyển nguyên cho trình phát
 // Token = vé xem 5 phút của #26 (header "Authorization: Bearer" hoặc ?token). Chỉ chuyển tiếp tới máy chủ của Imou (chặn SSRF).
-const { Readable } = require('stream');
+const { Readable, pipeline } = require('stream');
 const Camera = require('../models/Camera.model');
 const imou = require('./imou.service');
 
@@ -64,6 +64,27 @@ async function playlist(cameraId, token) {
   return rewrite(await res.text(), url, token);
 }
 
+// Chuyển nội dung fetch sang res. pipeline bắt lỗi giữa chừng (mạng đứt) — luồng lỗi không ai nghe sẽ làm SẬP cả backend.
+// Người xem đóng trình phát → huỷ luôn kết nối tới máy chủ nguồn.
+async function relay(url, res, fallbackType) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT); // chỉ giới hạn lúc chờ máy chủ trả lời, không cắt lúc đang tải
+  res.on('close', () => ctrl.abort());
+  let upstream;
+  try {
+    upstream = await fetch(url, { signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+  res.status(upstream.status);
+  res.set('content-type', upstream.headers.get('content-type') || fallbackType);
+  res.set('cache-control', 'no-cache');
+  if (!upstream.body) return res.end();
+  pipeline(Readable.fromWeb(upstream.body), res, (err) => {
+    if (err) ctrl.abort();
+  });
+}
+
 // Chuyển một đoạn video từ máy chủ Imou sang res. u = địa chỉ gốc (base64url). Không phải máy chủ Imou → 400.
 async function pipeSegment(u, res) {
   let target;
@@ -73,12 +94,7 @@ async function pipeSegment(u, res) {
     target = '';
   }
   if (!isImouUrl(target)) return res.status(400).end();
-  const upstream = await fetch(target, { signal: AbortSignal.timeout(TIMEOUT) });
-  res.status(upstream.status);
-  res.set('content-type', upstream.headers.get('content-type') || 'video/mp2t');
-  res.set('cache-control', 'no-cache');
-  if (!upstream.body) return res.end();
-  Readable.fromWeb(upstream.body).pipe(res);
+  return relay(target, res, 'video/mp2t');
 }
 
-module.exports = { playlist, pipeSegment, playlistUrl, isImouUrl, rewrite, forget: (id) => urls.delete(id) };
+module.exports = { relay, playlist, pipeSegment, playlistUrl, isImouUrl, rewrite, forget: (id) => urls.delete(id) };

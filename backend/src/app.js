@@ -1,6 +1,6 @@
 // Tạo Express app: chống spam → routes → xử lý lỗi.
 // Tách khỏi server.js để test có thể dùng app mà không cần mở cổng.
-const { Readable } = require('stream');
+const { Readable, pipeline } = require('stream');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const swaggerUi = require('swagger-ui-express');
@@ -98,16 +98,22 @@ app.get('/live/imou/:cam/seg', async (req, res) => {
 // và qua Tailscale Funnel). Giữ nguyên ?token và header Authorization — MediaMTX tự kiểm qua #80.
 app.get('/live/*splat', async (req, res) => {
   if (!env.MEDIAMTX_HLS) return res.status(503).end();
+  const ctrl = new AbortController();
+  res.on('close', () => ctrl.abort()); // người xem đóng → huỷ kết nối tới MediaMTX
   try {
     const upstream = await fetch(env.MEDIAMTX_HLS + req.originalUrl.slice('/live'.length), {
       headers: req.headers.authorization ? { authorization: req.headers.authorization } : {},
+      signal: ctrl.signal,
     });
     res.status(upstream.status);
     for (const h of ['content-type', 'cache-control']) if (upstream.headers.get(h)) res.set(h, upstream.headers.get(h));
     if (!upstream.body) return res.end();
-    Readable.fromWeb(upstream.body).pipe(res);
+    // pipeline: luồng đứt giữa chừng chỉ đóng yêu cầu này, không làm sập backend
+    pipeline(Readable.fromWeb(upstream.body), res, (err) => {
+      if (err) ctrl.abort();
+    });
   } catch {
-    res.status(502).end();
+    if (!res.headersSent) res.status(502).end();
   }
 });
 
