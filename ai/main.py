@@ -20,6 +20,8 @@ MODEL = os.environ.get('MODEL', 'yolo26n-pose.pt')  # lần đầu chạy Ultral
 FALL_CONFIDENCE = float(os.environ.get('FALL_CONFIDENCE', '0.6'))  # CFG-07
 FALL_SECONDS = float(os.environ.get('FALL_SECONDS', '10'))  # CFG-07
 REFRESH = 60  # giây giữa 2 lần lấy danh sách camera
+# AI_SHOW=1: mở cửa sổ xem trực tiếp hình đã vẽ khung người và trạng thái luật ngã (demo trên máy chạy AI)
+SHOW = os.environ.get('AI_SHOW', '0') == '1'
 
 log = logging.getLogger('ai')
 
@@ -61,6 +63,21 @@ class Backend:
         log.error('Camera %s: bỏ phát hiện lúc %s sau 3 lần gửi lỗi', cam_id, detected_at)
 
 
+def wait(seconds, watchers):
+    """Chờ tới lần lấy danh sách camera sau; AI_SHOW=1 thì vừa chờ vừa hiện cửa sổ của từng camera."""
+    if not SHOW:
+        time.sleep(seconds)
+        return
+    import cv2
+
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        for w in list(watchers.values()):
+            if w.latest is not None:
+                cv2.imshow(f"ElderCare AI - {w.cam.get('name') or w.cam['id']}", w.latest)
+        cv2.waitKey(50)  # OpenCV chỉ vẽ cửa sổ trong waitKey
+
+
 def main():
     sys.stderr.reconfigure(encoding='utf-8')  # Windows ghi log ra file / ống dẫn bằng cp1252 làm vỡ chữ Việt
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
@@ -73,20 +90,24 @@ def main():
             wanted = {c['id']: c for c in backend.cameras()}
         except requests.RequestException as e:
             log.warning('Không lấy được danh sách camera (%s)', e)
-            time.sleep(REFRESH)
+            wait(REFRESH, watchers)
             continue
         # Camera bị tắt / hết gói / đổi địa chỉ → dừng luồng cũ
         for cam_id, w in list(watchers.items()):
             if cam_id not in wanted or wanted[cam_id]['rtspUrl'] != w.cam['rtspUrl']:
                 w.stop()
                 del watchers[cam_id]
+                if SHOW:
+                    import cv2
+
+                    cv2.destroyAllWindows()
                 log.info('Camera %s: ngừng phân tích', cam_id)
         for cam_id, cam in wanted.items():
             if cam_id not in watchers:
                 watchers[cam_id] = CameraWatcher(cam, detector, backend, FALL_SECONDS)
                 watchers[cam_id].start()
                 log.info('Camera %s: bắt đầu phân tích', cam_id)
-        time.sleep(REFRESH)
+        wait(REFRESH, watchers)
 
 
 if __name__ == '__main__':

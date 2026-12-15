@@ -13,6 +13,7 @@ os.environ.setdefault('OPENCV_FFMPEG_CAPTURE_OPTIONS', 'rtsp_transport;tcp')
 import cv2  # noqa: E402
 
 from fall_rule import FallTimer, is_lying  # noqa: E402
+from overlay import draw, status_of  # noqa: E402
 
 log = logging.getLogger('camera')
 
@@ -22,6 +23,8 @@ COOLDOWN = 60  # nghỉ sau mỗi lần báo ngã, tránh báo lặp khi NCT cò
 OFFLINE_AFTER = 30  # mất hình quá 30 s thì báo OFFLINE
 RETRY_WAIT = 5  # chờ trước khi mở lại luồng
 FRAME_WIDTH = 640  # thu nhỏ khung hình: model chạy ở 640, bộ đệm clip nhẹ RAM
+# Vẽ khung người, bộ xương và trạng thái luật ngã lên ảnh / clip bằng chứng (C06, C07). AI_DRAW=0 để gửi ảnh trần.
+DRAW = os.environ.get('AI_DRAW', '1') != '0'
 
 
 class Detector:
@@ -34,17 +37,14 @@ class Detector:
         self.min_conf = min_conf
         self.lock = threading.Lock()
 
-    def lying_confidence(self, frame):
-        """Độ tin cậy cao nhất trong số người đang nằm; không ai nằm thì 0."""
+    def analyze(self, frame):
+        """Trả (kết quả model, [(khung, độ tin cậy, đang nằm)]) cho mọi người thấy trong hình."""
         with self.lock:
             r = self.model(frame, conf=self.min_conf, verbose=False)[0]
         if r.keypoints is None:
-            return 0.0
-        best = 0.0
-        for box, conf, kpts in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist(), r.keypoints.data.tolist()):
-            if is_lying(box, kpts):
-                best = max(best, conf)
-        return best
+            return r, []
+        return r, [(box, conf, is_lying(box, kpts))
+                   for box, conf, kpts in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist(), r.keypoints.data.tolist())]
 
 
 def shrink(frame):
@@ -80,6 +80,7 @@ class CameraWatcher(threading.Thread):
         self.timer = FallTimer(fall_seconds)
         self.cooldown_until = 0.0
         self.status = None
+        self.latest = None  # khung hình đã vẽ gần nhất (cửa sổ AI_SHOW trong main.py)
 
     def stop(self):
         self.stopped.set()
@@ -113,11 +114,20 @@ class CameraWatcher(threading.Thread):
             self.stopped.wait(RETRY_WAIT)
 
     def process(self, frame, now):
-        self.frames.append(frame)
-        if now < self.cooldown_until:
+        resting = now < self.cooldown_until  # vừa báo ngã: không đếm lại
+        if resting and not DRAW:
+            self.frames.append(frame)
             return
-        conf = self.detector.lying_confidence(frame)
-        if not self.timer.update(now, conf > 0):
+        result, people = self.detector.analyze(frame)
+        conf = max((c for _, c, lying in people if lying), default=0.0)
+        fell = not resting and self.timer.update(now, conf > 0)
+        if DRAW:
+            # Vẽ đúng kết quả model và bộ đếm vừa dùng để quyết định → ảnh khớp với lúc báo ngã
+            status, color = status_of(self.timer.elapsed(now), self.timer.need, bool(people), fell or (resting and conf > 0))
+            frame = draw(frame, result, people, status, color, self.detector.min_conf, self.timer.need)
+            self.latest = frame
+        self.frames.append(frame)
+        if not fell:
             return
         self.timer.reset()
         self.cooldown_until = now + COOLDOWN

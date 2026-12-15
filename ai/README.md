@@ -8,6 +8,7 @@ rồi áp luật: **thân nằm ngang + khung người rộng hơn cao, độ ti
 | `main.py` | Mỗi 60 s lấy danh sách camera từ backend (#77), mở / đóng luồng cho từng camera; gọi API nội bộ |
 | `camera.py` | 1 luồng / camera: đọc RTSP, chạy model mỗi 0,2 s, giữ 10 s hình gần nhất, cắt clip MP4, báo ONLINE / OFFLINE (#79) |
 | `fall_rule.py` | Luật "nằm" và bộ đếm thời gian nằm — phần duy nhất cần hiểu để giải thích cách phát hiện |
+| `overlay.py` | Vẽ khung người, bộ xương 17 khớp và trạng thái luật ngã lên ảnh / clip bằng chứng và cửa sổ demo |
 | `test_fall_rule.py` | Kiểm luật, không cần GPU / camera |
 
 Phát hiện ngã → `POST /internal/detections` (#78) kèm ảnh JPG + clip 10 s, thử lại 3 lần mỗi 5 s; sau đó nghỉ 60 s ở camera đó
@@ -33,6 +34,18 @@ copy .env.example .env   # điền AI_SERVICE_TOKEN giống backend/.env
 ```
 
 Backend phải đang chạy. Chỉ camera **bật giám sát** của NCT **có gói còn hiệu lực** mới được phân tích (QT-11).
+
+## Xem cách AI nhận diện (demo)
+
+Ảnh và clip gửi kèm sự cố (C06, C07) đã được **vẽ sẵn** bộ xương 17 khớp và khung từng người:
+khung **xanh** = đứng / ngồi, **vàng** = đang nằm (dải trên ghi "Đang nằm 3,2 / 10 giây"), **đỏ** = đã báo ngã.
+Hình vẽ lấy đúng kết quả model và bộ đếm dùng để quyết định báo ngã. Muốn gửi ảnh trần thì đặt `AI_DRAW=0`.
+
+Mở cửa sổ xem trực tiếp trên máy chạy AI (cùng một lần đọc camera, không chạy model thêm):
+
+```powershell
+$env:AI_SHOW = '1'; .venv\Scripts\python main.py
+```
 
 ## Thử khi chưa có camera thật
 

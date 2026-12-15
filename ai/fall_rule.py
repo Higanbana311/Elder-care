@@ -58,5 +58,9 @@ class FallTimer:
             self.since = None
         return self.since is not None and now - self.since >= self.need
 
+    def elapsed(self, now):
+        """Số giây đã nằm liên tục (0 nếu không nằm) — để vẽ "Đang nằm 3,2 / 10 giây"."""
+        return 0.0 if self.since is None else now - self.since
+
     def reset(self):
         self.since = None
