@@ -9,6 +9,10 @@ const router = express.Router();
 // Vòng đang "Chờ kiểm tra" mình được xử lý (kèm NCT, người thân, lần cuối có tín hiệu, lần báo chưa xong + NV hiện trường)
 router.get('/', /* #swagger.tags = ['WearableChecks'] */ controller.list);
 
+// Lần báo đã xong (tab "Đã xử lý"): NV theo dõi — NCT mình phụ trách; NV hiện trường — vòng mình đã cập nhật.
+// ?result=ASSIGNED|BROKEN|LOST|REMOVED &from= &to= (lúc xong) &page= &size= → { items, page, size, total }
+router.get('/history', /* #swagger.tags = ['WearableChecks'] */ controller.history);
+
 // NV theo dõi: danh sách NV hiện trường để điều (Rảnh trước, kèm số vòng đang được điều cho họ)
 router.get('/responders', /* #swagger.tags = ['WearableChecks'] */ controller.responders);
 

@@ -26,6 +26,8 @@ const wearableReportSchema = new mongoose.Schema(
     resolvedAt: { type: Date },
     resolvedBy: { type: ObjectId, ref: 'User' }, // nhân viên cập nhật vòng (trống = vòng bị gỡ khỏi NCT)
     resolution: { type: String, enum: WEARABLE_CHECK_RESULTS }, // vòng được cập nhật sang trạng thái nào
+    reason: { type: String }, // lý do lúc cập nhật vòng (bản sao từ lịch sử vòng) — tab "Đã xử lý"
+    note: { type: String }, // ghi chú lúc cập nhật vòng
   },
   { timestamps: true, collection: 'wearable_reports' },
 );
@@ -37,5 +39,6 @@ wearableReportSchema.index(
 wearableReportSchema.index({ wearableId: 1, createdAt: -1 });
 wearableReportSchema.index({ monitorId: 1, status: 1, createdAt: -1 });
 wearableReportSchema.index({ responderId: 1, status: 1 });
+wearableReportSchema.index({ status: 1, resolvedAt: -1 }); // tab "Đã xử lý" (GET /wearable-checks/history)
 
 module.exports = mongoose.model('WearableReport', wearableReportSchema);

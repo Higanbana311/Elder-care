@@ -4,13 +4,15 @@
 // API: GET /wearable-checks · GET /wearable-checks/responders · POST /wearable-checks/:id/accept | dispatch | cancel-dispatch
 //      · PUT /wearable-checks/:id. Tải lại khi socket wearable.updated / wearable.report và mỗi 30 giây.
 // Việc thiết bị không khẩn: không âm báo, không tô đỏ (đỏ dành cho sự cố).
-import { Alert, App, Button, Form, Input, Modal, Radio, Space, Spin, Table, Tag, Typography } from 'antd'
+// Tab "Đã xử lý" (WearableCheckHistory): các lần đã xong — vòng rời danh sách này khi nhân viên cập nhật kết quả.
+import { Alert, App, Button, Form, Input, Modal, Radio, Space, Spin, Table, Tabs, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { callApi } from '../../api.js'
 import { errorWithRetry } from '../../ErrorBlock.jsx'
 import { formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
+import WearableCheckHistory from './WearableCheckHistory.jsx'
 
 // Trạng thái lần báo → [nhãn, màu]
 const REPORT_STATUS = {
@@ -182,13 +184,25 @@ export default function WearableChecksPage() {
         Vòng tay không có tín hiệu quá 24 giờ của người cao tuổi bạn phụ trách. Trong lúc chờ, người cao tuổi không có dữ liệu
         nhịp tim và phát hiện ngã từ vòng — nên gọi người thân trước, nhiều khi chỉ là hết pin.
       </Typography.Paragraph>
-      <Table
-        rowKey="id"
-        loading={items === null}
-        columns={columns}
-        dataSource={items ?? []}
-        pagination={false}
-        locale={{ emptyText: 'Không có vòng tay nào cần xử lý' }}
+      <Tabs
+        destroyOnHidden
+        items={[
+          {
+            key: 'open',
+            label: `Đang xử lý${items?.length ? ` (${items.length})` : ''}`,
+            children: (
+              <Table
+                rowKey="id"
+                loading={items === null}
+                columns={columns}
+                dataSource={items ?? []}
+                pagination={false}
+                locale={{ emptyText: 'Không có vòng tay nào cần xử lý' }}
+              />
+            ),
+          },
+          { key: 'done', label: 'Đã xử lý', children: <WearableCheckHistory /> },
+        ]}
       />
 
       <Modal

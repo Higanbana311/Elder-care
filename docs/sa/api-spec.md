@@ -328,6 +328,11 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
   - **`GET /wearable-checks`** → vòng `PENDING_CHECK` mình được xử lý (MONITOR: NCT được phân công cho mình, kể cả chưa được Admin
     báo — `report: null`; RESPONDER: chỉ vòng đang được điều cho mình) + `elder {id, fullName, address, phone}`,
     `family {id, fullName, phone}`, `report {id, message, status, createdAt, acceptedAt, dispatchedAt, responder}`.
+  - **`GET /wearable-checks/history?result=&from=&to=&page=&size=`** (2026-12-16) → `{ items, page, size, total }` — tab
+    "Đã xử lý": lần báo `RESOLVED`, mới xong trước. MONITOR: NCT mình phụ trách hoặc lần mình đã nhận; RESPONDER: lần mình đã
+    cập nhật vòng. Mỗi dòng = *Report* + `wearable {id, code}`, `elder {id, fullName}`, `reason`, `note` (lý do / ghi chú lúc
+    cập nhật). `result`: `ASSIGNED` | `BROKEN` | `LOST` | `REMOVED` (vòng bị gỡ khỏi NCT trước khi xong — `resolution` trống);
+    `from` / `to` lọc theo `resolvedAt`. FAMILY / ADMIN → `FORBIDDEN`.
   - **`GET /wearable-checks/responders`** (MONITOR) → `[{ id, fullName, phone, availability, activeChecks }]` (Rảnh trước).
   - **`POST /wearable-checks/:wearableId/accept`** (MONITOR phụ trách) → *Report* `ACCEPTED`. Lỗi `VALIDATION_ERROR` ô `report`:
     Admin chưa báo / đã tiếp nhận.
