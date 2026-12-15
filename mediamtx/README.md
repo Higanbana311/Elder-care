@@ -1,6 +1,10 @@
 # MediaMTX — xem camera trực tiếp (FR-41)
 
 Chuyển luồng RTSP của camera IP sang HLS để app (F12) và CMS (C05, C07) xem được. Backend quyết định ai được xem:
+
+> **Camera Imou không cần MediaMTX** (2026-12-16): backend chuyển tiếp thẳng HLS của cloud Imou (`imouLive.service`), chỉ cần
+> khoá `IMOU_*` trong `backend/.env`. MediaMTX chỉ còn cần cho camera loại "Camera khác (RTSP)".
+
 - `POST /api/v1/cameras/:id/live` (#26) cấp token xem 5 phút.
 - MediaMTX hỏi `POST /api/v1/internal/live-auth` (#80) mỗi lần có người đọc luồng.
 

@@ -61,6 +61,39 @@ app.use('/api/v1/packages', require('./routes/packages.routes'));
 app.use('/api/v1/payments', require('./routes/payments.routes'));
 
 // Không route nào khớp → 404
+// Xem camera Imou trực tiếp (FR-41): backend chuyển tiếp HLS của cloud Imou, không cần MediaMTX (imouLive.service).
+// Token = vé xem 5 phút (header "Authorization: Bearer" hoặc ?token), đúng camera.
+function imouLiveCamera(req, res) {
+  const auth = req.headers.authorization || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : String(req.query.token || '');
+  const ok = require('./services/cameras.service').liveAuth({ action: 'read', path: req.params.cam, token });
+  if (!ok) {
+    res.status(401).end();
+    return null;
+  }
+  return { id: req.params.cam.slice('cam_'.length), token };
+}
+app.get('/live/imou/:cam/index.m3u8', async (req, res) => {
+  const cam = imouLiveCamera(req, res);
+  if (!cam) return;
+  try {
+    const text = await require('./services/imouLive.service').playlist(cam.id, cam.token);
+    if (text === null) return res.status(404).end();
+    res.set('content-type', 'application/vnd.apple.mpegurl').set('cache-control', 'no-cache').send(text);
+  } catch (err) {
+    console.error('Xem camera Imou:', err.message);
+    res.status(502).end();
+  }
+});
+app.get('/live/imou/:cam/seg', async (req, res) => {
+  if (!imouLiveCamera(req, res)) return;
+  try {
+    await require('./services/imouLive.service').pipeSegment(req.query.u, res);
+  } catch {
+    if (!res.headersSent) res.status(502).end();
+  }
+});
+
 // Xem camera trực tiếp (FR-41): chuyển /live/* sang máy chủ HLS của MediaMTX để app / CMS chỉ cần một địa chỉ (cả khi dev
 // và qua Tailscale Funnel). Giữ nguyên ?token và header Authorization — MediaMTX tự kiểm qua #80.
 app.get('/live/*splat', async (req, res) => {

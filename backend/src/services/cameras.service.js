@@ -17,6 +17,7 @@ const Subscription = require('../models/Subscription.model');
 const socket = require('../socket');
 const notifications = require('./notifications.service');
 const imou = require('./imou.service');
+const imouLive = require('./imouLive.service');
 const check = require('../utils/validators');
 
 // ---------- Hàm phụ ----------
@@ -140,7 +141,7 @@ async function remove(user, cameraId) {
   requireFamily(user);
   const cam = await findCamera(user, cameraId);
   await cam.deleteOne();
-  await mediamtx.removePath(cam.id);
+  await syncPath({ id: cam.id, provider: cam.provider, enabled: false }); // RTSP: gỡ đường MediaMTX; Imou: quên link cloud
   if (cam.provider === 'IMOU') await imou.unbind(cam.serial); // người nhà gắn lại vào Imou Life được
 }
 
@@ -155,7 +156,7 @@ async function removeAllOfElder(elderId) {
   const cams = await Camera.find({ elderId });
   await Camera.deleteMany({ elderId });
   for (const c of cams) {
-    await mediamtx.removePath(c.id);
+    await syncPath({ id: c.id, provider: c.provider, enabled: false });
     if (c.provider === 'IMOU') await imou.unbind(c.serial);
   }
 }
@@ -167,9 +168,10 @@ async function streamUrl(cam) {
   return cam.provider === 'IMOU' ? imou.liveUrl(cam.serial) : decrypt(cam.rtspUrl);
 }
 
-// Camera bật giám sát → khai đường trên MediaMTX; tắt → gỡ (không ai xem được camera đã tắt).
-// Không lấy được link cloud Imou thì chỉ ghi log (lúc xem trực tiếp sẽ thử lại).
+// Camera RTSP bật giám sát → khai đường trên MediaMTX; tắt → gỡ (không ai xem được camera đã tắt).
+// Camera Imou không đi qua MediaMTX (imouLive.service) → chỉ quên link cloud đã nhớ (máy không chạy MediaMTX vẫn xem được).
 async function syncPath(cam) {
+  if (cam.provider === 'IMOU') return imouLive.forget(cam.id);
   if (!cam.enabled) return mediamtx.removePath(cam.id);
   try {
     await mediamtx.setPath(cam.id, await streamUrl(cam));
@@ -194,22 +196,27 @@ async function syncLivePaths() {
 // #26 POST /cameras/:id/live → { hlsUrl, token, expiresAt } (LLD §4.7, CFG-11).
 // Người thân của NCT hoặc NV theo dõi được giao (canAccessElder chặn Admin — QT-02). Camera phải bật và ONLINE.
 // Trình phát gửi token ở header "Authorization: Bearer" cho mọi yêu cầu HLS (URL đoạn video không mang theo ?token).
-// Camera Imou: hỏi cloud xem camera có online không (cập nhật trạng thái luôn) rồi khai lại đường với link HLS mới.
+// Camera Imou: hỏi cloud xem camera có online không (cập nhật trạng thái luôn), lấy link HLS mới rồi xem thẳng qua backend
+// (/live/imou/..., không cần MediaMTX). Camera RTSP: qua MediaMTX (/live/cam_<id>/...), cần MEDIAMTX_HLS.
 async function startLive(user, cameraId) {
   const cam = await findCamera(user, cameraId);
-  if (!env.MEDIAMTX_HLS || !cam.enabled) throw new AppError('LIVE_NOT_AVAILABLE');
+  if (!cam.enabled) throw new AppError('LIVE_NOT_AVAILABLE');
+  let path;
   if (cam.provider === 'IMOU') {
     const online = await imou.isOnline(cam.serial).catch(() => false);
     await setStatus(cam.id, { status: online ? 'ONLINE' : 'OFFLINE' });
     if (!online) throw new AppError('LIVE_NOT_AVAILABLE');
-    const url = await imou.liveUrl(cam.serial).catch(() => null);
+    const url = await imouLive.playlistUrl(cam.id, true).catch(() => null);
     if (!url) throw new AppError('LIVE_NOT_AVAILABLE');
     await imou.warmUp(url); // bật luồng trên cloud trước, trình phát không bị hết giờ chờ
-    await mediamtx.setPath(cam.id, url);
-  } else if (cam.status !== 'ONLINE') throw new AppError('LIVE_NOT_AVAILABLE');
+    path = `imou/cam_${cam.id}`;
+  } else {
+    if (!env.MEDIAMTX_HLS || cam.status !== 'ONLINE') throw new AppError('LIVE_NOT_AVAILABLE');
+    path = `cam_${cam.id}`;
+  }
   const token = jwt.sign({ purpose: 'live', cam: cam.id }, env.JWT_SECRET, { expiresIn: C.LIVE_MINUTES * 60 });
   return {
-    hlsUrl: `${env.PUBLIC_URL}/live/cam_${cam.id}/index.m3u8?token=${token}`,
+    hlsUrl: `${env.PUBLIC_URL}/live/${path}/index.m3u8?token=${token}`,
     token,
     expiresAt: new Date(jwt.decode(token).exp * 1000),
   };
