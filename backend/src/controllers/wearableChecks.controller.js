@@ -7,6 +7,11 @@ async function list(req, res) {
   res.json({ data: await wearablesService.staffList(user) });
 }
 
+async function history(req, res) {
+  const { user } = await authService.checkLogin(req);
+  res.json({ data: await wearablesService.staffHistory(user, req.query) });
+}
+
 async function responders(req, res) {
   const { user } = await authService.checkLogin(req);
   res.json({ data: await wearablesService.staffResponders(user) });
@@ -32,4 +37,4 @@ async function update(req, res) {
   res.json({ data: await wearablesService.staffUpdate(user, req.params.wearableId, req.body) });
 }
 
-module.exports = { list, responders, accept, dispatch, cancelDispatch, update };
+module.exports = { list, history, responders, accept, dispatch, cancelDispatch, update };

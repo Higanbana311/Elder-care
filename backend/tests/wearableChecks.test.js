@@ -289,4 +289,31 @@ describe('NV theo dõi điều NV hiện trường kiểm tra vòng', () => {
     expect(await notes(respUser, 'WEARABLE_CHECK_CANCELLED')).toBe(before + 1);
     expect((await post(2, 'cancel-dispatch', mon)).body.error.code).toBe('FORBIDDEN'); // vòng không còn gắn NCT
   });
+
+  test('tab "Đã xử lý": NV theo dõi thấy các lần đã xong (mới trước) kèm mã vòng, NCT, kết quả, lý do; lọc theo kết quả; NV hiện trường chỉ thấy lần mình cập nhật', async () => {
+    const hist = (token, q = '') => api('GET', '/wearable-checks/history' + q, { token });
+    const res = await hist(mon);
+    expect(res.status).toBe(200);
+    const codes = res.body.data.items.map((r) => r.wearable.code);
+    expect(codes.slice(0, 3)).toEqual(['EC-0502', 'EC-0501', 'EC-0500']); // mới xong trước
+    const lost = res.body.data.items.find((r) => r.wearable.code === 'EC-0500');
+    expect(lost).toMatchObject({
+      status: 'RESOLVED', resolution: 'LOST', reason: 'Không tìm thấy vòng ở nhà', elder: { fullName: 'Ông Giáp' },
+      resolvedBy: { fullName: 'Hiện trường Cường' }, responder: { fullName: 'Hiện trường Cường' },
+    });
+    expect(lost.createdAt && lost.acceptedAt && lost.dispatchedAt && lost.resolvedAt).toBeTruthy();
+    expect(res.body.data.items.find((r) => r.wearable.code === 'EC-0502')).toMatchObject({ resolution: null, reason: 'Người thân gỡ vòng' });
+    expect(res.body.data.total).toBeGreaterThanOrEqual(3);
+    // lọc
+    expect((await hist(mon, '?result=LOST')).body.data.items.map((r) => r.wearable.code)).toEqual(['EC-0500']);
+    expect((await hist(mon, '?result=REMOVED')).body.data.items.map((r) => r.wearable.code)).toEqual(['EC-0502']);
+    expect((await hist(mon, '?from=2100-01-01')).body.data.items).toEqual([]);
+    expect((await hist(mon, '?result=x')).body.error.details[0].field).toBe('result');
+    expect((await hist(mon, '?size=1')).body.data).toMatchObject({ size: 1, page: 1 });
+    // NV theo dõi khác: không có NCT nào → trống; NV hiện trường Dũng bị huỷ ở EC-0501 (NV theo dõi tự đóng) → không thấy
+    expect((await hist(mon2)).body.data.items).toEqual([]);
+    expect((await hist(resp)).body.data.items.map((r) => r.wearable.code)).toEqual(['EC-0500']);
+    expect((await hist(resp2)).body.data.items).toEqual([]);
+    expect((await hist(fam)).body.error.code).toBe('FORBIDDEN');
+  });
 });

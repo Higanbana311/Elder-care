@@ -136,7 +136,7 @@ async function release(elderId, user) {
     await logEvent(w._id, 'UNPAIR', { fromStatus: w.status, toStatus: 'IN_STOCK', elderId, reason: user ? 'Người thân gỡ vòng' : 'Xóa hồ sơ NCT', user });
     const active = await WearableReport.findOneAndUpdate(
       { wearableId: w._id, status: { $in: WEARABLE_REPORT_ACTIVE } },
-      { $set: { status: 'RESOLVED', resolvedAt: new Date() } },
+      { $set: { status: 'RESOLVED', resolvedAt: new Date(), reason: user ? 'Người thân gỡ vòng' : 'Xóa hồ sơ NCT' } },
     );
     await notifyCancelled(active, elderId);
     emitUpdated(w._id, elderId);
@@ -482,6 +482,62 @@ async function staffList(user) {
   });
 }
 
+// GET /wearable-checks/history?result=&from=&to=&page=&size= → { items, page, size, total } — tab "Đã xử lý" (mới xong trước).
+// NV theo dõi: lần báo đã xong của NCT mình phụ trách hoặc mình đã nhận. NV hiện trường: lần mình đã cập nhật vòng.
+// result: ASSIGNED / BROKEN / LOST, hoặc REMOVED = vòng bị gỡ khỏi NCT trước khi kiểm tra xong (người thân gỡ, xóa NCT).
+// from / to lọc theo lúc xong.
+async function staffHistory(user, query = {}) {
+  requireStaff(user);
+  const { result, from, to } = query;
+  check.throwIfInvalid({
+    result: check.oneOf(result || null, [...WEARABLE_CHECK_RESULTS, 'REMOVED']),
+    from: from && isNaN(new Date(from)) ? 'Thời điểm không hợp lệ' : null,
+    to: to && isNaN(new Date(to)) ? 'Thời điểm không hợp lệ' : null,
+  });
+  const { page, size, skip } = check.readPage(query);
+  const conds = [{ status: 'RESOLVED' }];
+  if (user.role === 'RESPONDER') {
+    conds.push({ resolvedBy: user._id });
+  } else {
+    const mine = await Elder.find({ assignedTo: user._id }).distinct('_id');
+    conds.push({ $or: [{ elderId: { $in: mine } }, { monitorId: user._id }] });
+  }
+  if (result) conds.push({ resolution: result === 'REMOVED' ? null : result });
+  if (from) conds.push({ resolvedAt: { $gte: new Date(from) } });
+  if (to) conds.push({ resolvedAt: { $lte: new Date(to) } });
+  const filter = { $and: conds };
+  const [reports, total] = await Promise.all([
+    WearableReport.find(filter).sort({ resolvedAt: -1 }).skip(skip).limit(size),
+    WearableReport.countDocuments(filter),
+  ]);
+  const [bands, elders, base] = await Promise.all([
+    Wearable.find({ _id: { $in: reports.map((r) => r.wearableId) } }),
+    Elder.find({ _id: { $in: reports.map((r) => r.elderId) } }),
+    toReports(reports),
+  ]);
+  const codeOf = new Map(bands.map((b) => [b.id, b.code]));
+  const elderOf = new Map(elders.map((e) => [e.id, e.fullName]));
+  const items = await Promise.all(
+    reports.map(async (r, i) => {
+      let { reason, note } = r;
+      if (reason === undefined && r.resolvedAt) {
+        // Lần báo xong trước khi có trường reason: lấy từ lịch sử vòng ghi cùng lúc
+        const t = r.resolvedAt.getTime();
+        const ev = await WearableEvent.findOne({ wearableId: r.wearableId, createdAt: { $gte: new Date(t - 5000), $lte: new Date(t + 5000) } }).sort({ createdAt: -1 });
+        ({ reason, note } = ev || {});
+      }
+      return {
+        ...base[i],
+        wearable: { id: r.wearableId.toString(), code: codeOf.get(r.wearableId.toString()) || null },
+        elder: { id: r.elderId.toString(), fullName: elderOf.get(r.elderId.toString()) || null },
+        reason: reason || null,
+        note: note || null,
+      };
+    }),
+  );
+  return { items, page, size, total };
+}
+
 // GET /wearable-checks/responders → NV hiện trường đang hoạt động (Rảnh trước) + số vòng đang được điều cho họ — hộp chọn ở CMS
 async function staffResponders(user) {
   requireMonitor(user);
@@ -592,7 +648,7 @@ async function staffUpdate(user, wearableId, { status, reason, note } = {}) {
   });
   await WearableReport.updateMany(
     { wearableId: before._id, status: { $in: WEARABLE_REPORT_ACTIVE } },
-    { $set: { status: 'RESOLVED', resolvedAt: new Date(), resolvedBy: user._id, resolution: status } },
+    { $set: { status: 'RESOLVED', resolvedAt: new Date(), resolvedBy: user._id, resolution: status, reason: reason.trim(), note: (note || '').trim() } },
   );
   if (report && user.role === 'MONITOR') await notifyCancelled(report, before.elderId);
   const elder = await Elder.findById(before.elderId);
@@ -618,6 +674,7 @@ module.exports = {
   adminDetail,
   adminUpdateModel,
   staffList,
+  staffHistory,
   staffUpdate,
   staffResponders,
   staffAccept,
