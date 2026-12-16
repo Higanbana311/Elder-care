@@ -375,7 +375,8 @@ class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
       if (elder['device'] != null && elder['device']['state'] != 'ONLINE') 'Máy người cao tuổi mất kết nối',
       if (hasAdvanced && elder['wearable'] != null && elder['wearable']['state'] != 'ONLINE') 'Vòng tay mất kết nối',
       if (hasAdvanced && (elder['wearable']?['battery'] ?? 100) < 20) 'Vòng tay sắp hết pin',
-      if ((elder['cameras'] as List).any((c) => c['state'] == 'OFFLINE')) 'Có camera mất kết nối',
+      if ((elder['cameras'] as List).any((c) => _approved(c) && c['state'] == 'OFFLINE')) 'Có camera mất kết nối',
+      if ((elder['cameras'] as List).any((c) => c['approval'] == 'REJECTED')) 'Có camera bị từ chối, cần sửa lại',
     ];
     if (problems.isNotEmpty) {
       return banner(color: _warn, icon: Icons.info_outline, title: 'Cần kiểm tra', lines: problems);
@@ -550,16 +551,24 @@ class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
     );
   }
 
-  // Ô Camera → F10: số camera, số mất kết nối
+  // Ô Camera → F10: số camera, số mất kết nối (chỉ camera đã duyệt), số bị từ chối / chờ duyệt
   Widget cameraTile(Map<String, dynamic> elder) {
     final cameras = elder['cameras'] as List;
-    final offline = cameras.where((camera) => camera['state'] == 'OFFLINE').length;
+    final offline = cameras.where((camera) => _approved(camera) && camera['state'] == 'OFFLINE').length;
+    final rejected = cameras.where((camera) => camera['approval'] == 'REJECTED').length;
+    final pending = cameras.where((camera) => camera['approval'] == 'PENDING').length;
     return tile(
       icon: Icons.videocam_outlined,
       title: 'Camera',
       value: cameras.isEmpty ? 'Chưa có' : '${cameras.length} camera',
-      note: offline > 0 ? '$offline mất kết nối' : (cameras.isEmpty ? 'Chạm để thêm' : 'Đều đang hoạt động'),
-      color: cameras.isEmpty ? textMuted : (offline > 0 ? danger : _ok),
+      note: offline > 0
+          ? '$offline mất kết nối'
+          : rejected > 0
+          ? '$rejected bị từ chối'
+          : pending > 0
+          ? '$pending chờ duyệt'
+          : (cameras.isEmpty ? 'Chạm để thêm' : 'Đều đang hoạt động'),
+      color: cameras.isEmpty ? textMuted : (offline > 0 || rejected > 0 ? danger : (pending > 0 ? _warn : _ok)),
       onTap: () => openScreen(CamerasScreen(elderId: widget.elderId)),
     );
   }
@@ -622,3 +631,6 @@ class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
     );
   }
 }
+
+// Camera đã được Admin duyệt (camera cũ không có trường approval = đã duyệt)
+bool _approved(dynamic camera) => (camera['approval'] ?? 'APPROVED') == 'APPROVED';

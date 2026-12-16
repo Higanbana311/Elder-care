@@ -1,5 +1,6 @@
 // SCR-F10 — Camera (FR-13, FR-33, FR-41). API #22 GET /elders/:id/cameras
-// Mỗi camera: tên, phòng, chip trạng thái, lần hoạt động cuối, nút xem trực tiếp (F12, chỉ khi đang hoạt động).
+// Mỗi camera: tên, phòng, chip trạng thái, lần hoạt động cuối, nút xem trực tiếp (F12, chỉ khi đã duyệt và đang hoạt động).
+// Camera mới thêm / vừa đổi nguồn hình chờ Admin duyệt: chip "Chờ duyệt"; bị từ chối: chip "Bị từ chối" + lý do (sửa lại để gửi duyệt lại).
 // Chạm → F11 sửa, nút "+" → F11 thêm (ẩn khi đủ 4 camera).
 //
 // Mở từ: F06 (trang người cao tuổi) → mục "Camera".
@@ -9,7 +10,7 @@
 //   Bước 1: Mở màn → tải danh sách camera (hiện vòng xoay trong lúc chờ).
 //   Bước 2: Lỗi → hiện câu lỗi + nút "Thử lại". Chưa có camera → hiện nút "Thêm camera".
 //   Bước 3: Có camera → mỗi camera một thẻ. Kéo xuống để tải lại.
-//   Bước 4: Camera đang hoạt động → bấm nút ▶ để xem trực tiếp (F12).
+//   Bước 4: Camera đã duyệt và đang hoạt động → bấm nút ▶ để xem trực tiếp (F12).
 //   Bước 5: Chạm thẻ → F11 sửa. Bấm "+" → F11 thêm. Quay về từ F11 → tự tải lại.
 import 'package:flutter/material.dart';
 
@@ -26,6 +27,13 @@ const cameraStateLabels = {
   'OFFLINE': 'Mất kết nối',
   'DISABLED': 'Đã tắt giám sát',
 };
+
+// Chip duyệt (camera chưa được Admin duyệt thì hiện chip này thay chip trạng thái)
+const cameraApprovalLabels = {
+  'PENDING': 'Chờ duyệt',
+  'REJECTED': 'Bị từ chối',
+};
+const _pendingColor = Color(0xFFB26A00);
 
 class CamerasScreen extends StatefulWidget {
   const CamerasScreen({super.key, required this.elderId});
@@ -152,13 +160,16 @@ class _CamerasScreenState extends State<CamerasScreen> {
     );
   }
 
-  // Thẻ một camera: nút ▶ (chỉ khi ONLINE), tên, phòng + lần hoạt động cuối, chữ trạng thái. Chạm → sửa.
+  // Thẻ một camera: nút ▶ (chỉ khi đã duyệt và ONLINE), tên, phòng + lần hoạt động cuối, chữ trạng thái / duyệt. Chạm → sửa.
   Widget buildCameraCard(dynamic camera) {
     final state = camera['state'];
-    final isOnline = state == 'ONLINE';
+    final approval = camera['approval'] ?? 'APPROVED'; // camera cũ không có trường = đã duyệt
+    final approved = approval == 'APPROVED';
+    final canWatch = approved && state == 'ONLINE';
+    final rejectReason = camera['rejectReason'];
     return Card(
       child: ListTile(
-        leading: isOnline
+        leading: canWatch
             ? IconButton(
                 tooltip: 'Xem trực tiếp',
                 icon: const Icon(Icons.play_circle_fill, color: primary),
@@ -166,11 +177,24 @@ class _CamerasScreenState extends State<CamerasScreen> {
               )
             : const Icon(Icons.videocam_outlined),
         title: Text(camera['name']),
-        subtitle: Text(cameraSubtitle(camera), style: const TextStyle(color: textMuted)),
-        trailing: Text(
-          cameraStateLabels[state] ?? state,
-          style: TextStyle(color: state == 'OFFLINE' ? danger : textMuted),
+        subtitle: Text(
+          approval == 'REJECTED' && rejectReason != null
+              ? '${cameraSubtitle(camera)}\nLý do: $rejectReason · chạm để sửa và gửi duyệt lại'
+              : approval == 'PENDING'
+              ? '${cameraSubtitle(camera)}\nĐang chờ trung tâm duyệt'
+              : cameraSubtitle(camera),
+          style: const TextStyle(color: textMuted),
         ),
+        isThreeLine: !approved,
+        trailing: approved
+            ? Text(
+                cameraStateLabels[state] ?? state,
+                style: TextStyle(color: state == 'OFFLINE' ? danger : textMuted),
+              )
+            : Text(
+                cameraApprovalLabels[approval] ?? approval,
+                style: TextStyle(color: approval == 'REJECTED' ? danger : _pendingColor),
+              ),
         onTap: () => openForm(camera),
       ),
     );

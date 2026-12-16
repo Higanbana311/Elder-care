@@ -14,6 +14,8 @@ const wearableSchema = new mongoose.Schema(
     notWornAlertedAt: { type: Date }, // lần gần nhất hệ thống tự cảnh báo CMS vì tháo quá NOT_WORN_ALERT_HOURS
     notWornAlertCount: { type: Number }, // số lần đã cảnh báo trong lần tháo này (nhắc lại mỗi NOT_WORN_ALERT_HOURS)
     lastSeenAt: { type: Date },
+    // NV đánh dấu "Đã khắc phục" (Chờ kiểm tra → ASSIGNED) lúc nào: job tính lại 24 giờ từ mốc này nếu vòng vẫn chưa có tín hiệu
+    checkedAt: { type: Date },
     offlineNotified: { type: Boolean, default: false }, // QT-10
     lowBatteryNotifiedAt: { type: Date },
   },

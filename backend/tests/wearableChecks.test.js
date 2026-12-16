@@ -174,6 +174,15 @@ describe('API nhân viên cập nhật', () => {
     expect(reports[0]).toMatchObject({ status: 'RESOLVED', resolution: 'ASSIGNED', resolvedBy: { fullName: 'Theo dõi An' } });
   });
 
+  test('vừa khắc phục mà vòng chưa gửi dữ liệu lại → job không đẩy về Chờ kiểm tra; quá 24 giờ kể từ lúc khắc phục mới chuyển', async () => {
+    // EC-0403: lastSeenAt 48 giờ trước, vừa được đánh dấu khắc phục ở test trên
+    expect(await wearablesService.autoPendingCheck()).toBe(0);
+    expect(await status(3)).toBe('ASSIGNED');
+    await Wearable.updateOne({ _id: bands[3]._id }, { $set: { checkedAt: hoursAgo(25) } });
+    expect(await wearablesService.autoPendingCheck()).toBe(1);
+    expect(await status(3)).toBe('PENDING_CHECK');
+  });
+
   test('hỏng (NV theo dõi) → gỡ khỏi NCT, NCT ghép được vòng khác; NV hiện trường chưa được điều thì không cập nhật được', async () => {
     expect((await put(0, { status: 'BROKEN', reason: 'Vỡ cảm biến' }, mon)).body.data.status).toBe('BROKEN');
     expect((await Wearable.findById(bands[0]._id)).elderId).toBeUndefined();

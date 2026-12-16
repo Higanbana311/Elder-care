@@ -161,7 +161,7 @@ async function pair(user, elderId, { wearableCode } = {}) {
       { code: wearableCode.trim().toUpperCase(), status: 'IN_STOCK' },
       {
         $set: { status: 'ASSIGNED', elderId: elder._id, offlineNotified: false },
-        $unset: { battery: 1, worn: 1, lastSeenAt: 1, lowBatteryNotifiedAt: 1, notWornSince: 1, notWornAlertedAt: 1, notWornAlertCount: 1 },
+        $unset: { battery: 1, worn: 1, lastSeenAt: 1, checkedAt: 1, lowBatteryNotifiedAt: 1, notWornSince: 1, notWornAlertedAt: 1, notWornAlertCount: 1 },
       },
       { new: true },
     );
@@ -188,14 +188,16 @@ async function unpair(user, elderId) {
 // ---------- Job (deviceMonitor, mỗi 60 s) ----------
 
 // Vòng đang dùng không có tín hiệu (lastSeenAt) quá PENDING_CHECK_AFTER_HOURS → PENDING_CHECK, giữ elderId.
-// Vòng chưa từng có tín hiệu (lastSeenAt trống) không xét. Cập nhật có điều kiện: hai lần chạy chồng nhau chỉ chuyển 1 lần.
-// Trả số vòng vừa chuyển.
+// Vòng chưa từng có tín hiệu (lastSeenAt trống) không xét. NV vừa đánh dấu "Đã khắc phục" (checkedAt) → đợi thêm
+// PENDING_CHECK_AFTER_HOURS tính từ lúc đó (vd hết pin, người thân đang sạc), không chuyển lại ngay ở lượt job kế.
+// Cập nhật có điều kiện: hai lần chạy chồng nhau chỉ chuyển 1 lần. Trả số vòng vừa chuyển.
 async function autoPendingCheck() {
   const cutoff = new Date(Date.now() - PENDING_CHECK_MS);
-  const bands = await Wearable.find({ status: 'ASSIGNED', lastSeenAt: { $lt: cutoff } });
+  const due = { status: 'ASSIGNED', lastSeenAt: { $lt: cutoff }, $or: [{ checkedAt: null }, { checkedAt: { $lt: cutoff } }] };
+  const bands = await Wearable.find(due);
   let moved = 0;
   for (const b of bands) {
-    const r = await Wearable.updateOne({ _id: b._id, status: 'ASSIGNED', lastSeenAt: { $lt: cutoff } }, { $set: { status: 'PENDING_CHECK' } });
+    const r = await Wearable.updateOne({ _id: b._id, ...due }, { $set: { status: 'PENDING_CHECK' } });
     if (!r.modifiedCount) continue;
     moved++;
     await logEvent(b._id, 'AUTO_PENDING_CHECK', {
@@ -683,7 +685,8 @@ async function staffUpdate(user, wearableId, { status, reason, note } = {}) {
   } else if (!report || report.status !== 'DISPATCHED' || !report.responderId.equals(user._id)) {
     throw new AppError('FORBIDDEN');
   }
-  const update = status === 'ASSIGNED' ? { $set: { status } } : { $set: { status }, $unset: { elderId: 1 } };
+  // Đã khắc phục: ghi checkedAt để job 24 giờ không đẩy vòng về Chờ kiểm tra khi vòng chưa kịp gửi dữ liệu lại
+  const update = status === 'ASSIGNED' ? { $set: { status, checkedAt: new Date() } } : { $set: { status }, $unset: { elderId: 1, checkedAt: 1 } };
   const before = await Wearable.findOneAndUpdate({ _id: band._id, status: 'PENDING_CHECK' }, update);
   if (!before) throw new AppError('VALIDATION_ERROR', { details: [{ field: 'status', message: 'Vòng không ở trạng thái "Chờ kiểm tra"' }] });
   await logEvent(before._id, CHECK_EVENTS[status], {

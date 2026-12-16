@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 
 import '../elder_mode/e04_help_screen.dart';
 import '../family_mode/f06_elder_screen.dart';
+import '../family_mode/f10_cameras_screen.dart';
 import '../family_mode/f19_incident_screen.dart';
 import '../responder_mode/r02_mission_screen.dart';
 import '../responder_mode/r04_wearable_check_screen.dart';
@@ -154,6 +155,8 @@ void openFromPush(Map<String, dynamic> data) {
       nav.push(MaterialPageRoute(builder: (_) => WearableCheckScreen(reportId: id))); // id = lần báo
     case 'SOS_NO_PLAN' || 'DEVICE_OFFLINE' || 'WEARABLE_LOW_BATTERY' || 'WEARABLE_CHECK_DONE':
       nav.push(MaterialPageRoute(builder: (_) => ElderScreen(elderId: id)));
+    case 'CAMERA_APPROVED' || 'CAMERA_REJECTED':
+      nav.push(MaterialPageRoute(builder: (_) => CamerasScreen(elderId: id))); // id = elderId → F10 (thấy lý do từ chối)
     case 'SUBSCRIPTION_ACTIVE':
       openPackages(nav, id); // id = elderId → F15
     case 'INCIDENT_NEW' || 'INCIDENT_DISPATCHED' || 'INCIDENT_CLOSED':
