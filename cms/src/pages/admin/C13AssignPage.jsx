@@ -2,17 +2,21 @@
 // API: #73 GET /admin/elders?assigned=false|true&monitorId= · #74 PUT /admin/elders/assign · #59 GET /admin/users?role=MONITOR
 // Tab "Chưa phân công": NCT có gói còn hiệu lực, chưa giao ai hoặc người được giao đã bị khóa (QT-14).
 // Tab "Đã phân công": lọc theo nhân viên. Chọn nhiều dòng → "Giao cho…" → chọn NV theo dõi → lưu.
+// Tab + bộ lọc nằm trên đường dẫn (F5 / gửi link / quay lại vẫn đúng): /admin/assign = Chưa phân công,
+// /admin/assign?assigned=true[&monitorId=…] = Đã phân công (lọc theo nhân viên).
 // NCT được chọn có sự cố đang mở (hasOpenIncident) → hộp xác nhận "Sự cố đang mở của … sẽ chuyển sang {tên}" trước khi lưu.
 import { App, Button, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { callApi } from '../../api.js'
 import { formatDate } from '../../labels.js'
 import PlanTag from '../../PlanTag.jsx'
 
 
 export default function C13AssignPage() {
-  const [tab, setTab] = useState('false') // giá trị ?assigned=
-  const [monitorId, setMonitorId] = useState(null) // lọc ở tab "Đã phân công"
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('assigned') === 'true' ? 'true' : 'false' // giá trị ?assigned=
+  const monitorId = tab === 'true' ? params.get('monitorId') : null // lọc ở tab "Đã phân công"
   const [page, setPage] = useState(1)
   const [result, setResult] = useState({ items: [], total: 0 })
   const [unassignedTotal, setUnassignedTotal] = useState(0)
@@ -25,19 +29,23 @@ export default function C13AssignPage() {
   const [saving, setSaving] = useState(false)
   const { message, modal } = App.useApp()
 
-  // Tải bảng NCT theo tab + trang (#73); luôn cập nhật số đếm của tab "Chưa phân công"
+  // Tải bảng NCT theo tab + trang (#73); luôn cập nhật số đếm của tab "Chưa phân công".
+  // Chỉ nhận kết quả của lần tải mới nhất: đổi tab nhanh thì kết quả tab cũ về sau không ghi đè bảng tab mới.
+  const latest = useRef(0)
   const load = useCallback(async () => {
+    const id = ++latest.current
     setLoading(true)
     try {
       let path = `/admin/elders?assigned=${tab}&page=${page}`
       if (tab === 'true' && monitorId) path += `&monitorId=${monitorId}`
-      setResult(await callApi('GET', path))
-      const todo = await callApi('GET', '/admin/elders?assigned=false&size=1')
+      const [list, todo] = await Promise.all([callApi('GET', path), callApi('GET', '/admin/elders?assigned=false&size=1')])
+      if (id !== latest.current) return
+      setResult(list)
       setUnassignedTotal(todo.total)
     } catch (e) {
-      message.error(e.message)
+      if (id === latest.current) message.error(e.message)
     }
-    setLoading(false)
+    if (id === latest.current) setLoading(false)
   }, [tab, page, monitorId, message])
 
   // Danh sách NV theo dõi đang hoạt động kèm số NCT đang giao (#59)
@@ -50,6 +58,11 @@ export default function C13AssignPage() {
     }
   }, [message])
 
+  // Đổi tab / bộ lọc → bỏ dữ liệu của tab cũ ngay (cột của hai tab khác nhau), rồi tải lại
+  useEffect(() => {
+    setResult({ items: [], total: 0 })
+  }, [tab, monitorId])
+
   useEffect(() => {
     load()
   }, [load])
@@ -58,10 +71,15 @@ export default function C13AssignPage() {
     loadMonitors()
   }, [loadMonitors])
 
+  // Đổi tab / bộ lọc = đổi đường dẫn (có lịch sử để bấm "Quay lại")
   function changeTab(key) {
-    setTab(key)
+    setParams(key === 'true' ? { assigned: 'true' } : {})
     setPage(1)
     select([], [])
+  }
+  function changeMonitor(id) {
+    setParams(id ? { assigned: 'true', monitorId: id } : { assigned: 'true' })
+    setPage(1)
   }
 
   function select(keys, rows) {
@@ -91,7 +109,9 @@ export default function C13AssignPage() {
     setSaving(true)
     try {
       const data = await callApi('PUT', '/admin/elders/assign', { elderIds: selected, monitorId: target })
-      message.success(`Đã giao ${data.updated} người cao tuổi`)
+      const name = monitors.find((m) => m.id === target)?.fullName ?? ''
+      message.success(`Đã giao ${data.updated} người cao tuổi cho ${name} — xem ở tab "Đã phân công"`)
+      window.dispatchEvent(new Event('menu-count-refresh')) // số đỏ "Phân công" trên menu đếm lại ngay
       setAssignOpen(false)
       setTarget(null)
       select([], [])
@@ -125,11 +145,14 @@ export default function C13AssignPage() {
       : {
           title: 'Nhân viên theo dõi',
           dataIndex: 'assignedTo',
-          render: (a) => (
-            <>
-              {a.fullName} {a.status === 'LOCKED' && <Tag color="red">Đã khóa</Tag>}
-            </>
-          ),
+          render: (a) =>
+            a ? (
+              <>
+                {a.fullName ?? '—'} {a.status === 'LOCKED' && <Tag color="red">Đã khóa</Tag>}
+              </>
+            ) : (
+              <Tag>Chưa phân công</Tag>
+            ),
         },
   ]
 
@@ -142,10 +165,7 @@ export default function C13AssignPage() {
             placeholder="Lọc theo nhân viên"
             style={{ width: 260 }}
             value={monitorId}
-            onChange={(v) => {
-              setMonitorId(v ?? null)
-              setPage(1)
-            }}
+            onChange={(v) => changeMonitor(v ?? null)}
             options={monitors.map((m) => ({ value: m.id, label: m.fullName }))}
           />
         )}

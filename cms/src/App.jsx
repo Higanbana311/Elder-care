@@ -1,6 +1,6 @@
 // Bản đồ trang của CMS (FSD §3) và khung trang có menu trái (FSD §3.2).
 import { Badge, Layout, Menu } from 'antd'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { callApi, getMe } from './api.js'
 import { useSocketEvent } from './socket.js'
@@ -93,20 +93,58 @@ const COUNTED = {
 }
 
 // Đếm lại khi đổi trang (vừa nhận / giao xong) và mỗi 30 giây (như C06) → { [key menu]: số }. Nhiều mục cùng key thì cộng dồn.
+// Gom lượt: nhiều yêu cầu đếm dồn tới (loạt sự kiện socket, đổi trang liên tục…) chỉ thành 1 lượt gọi, cách lượt trước
+// ít nhất MENU_MIN_GAP_MS và không chồng lượt đang chạy — tránh vượt giới hạn 300 lần gọi / phút / IP của backend.
+const MENU_MIN_GAP_MS = 2000
 function useMenuCount(role, pathname) {
   const [count, setCount] = useState({})
-  const load = useCallback(() => {
+  const busy = useRef(false) // đang có lượt gọi
+  const lastAt = useRef(0) // lúc lượt trước xong
+  const timer = useRef(null) // lượt đã hẹn (chỉ một)
+
+  const run = useCallback(() => {
+    timer.current = null
+    if (busy.current) {
+      timer.current = setTimeout(run, MENU_MIN_GAP_MS) // lượt trước chưa xong → hẹn lại
+      return
+    }
+    busy.current = true
     const list = COUNTED[role] ?? []
-    Promise.all(list.map((c) => callApi('GET', c.path).then((d) => (c.count ? c.count(d) : d[c.field])).catch(() => 0))).then((nums) => {
-      const next = {}
-      list.forEach((c, i) => (next[c.key] = (next[c.key] ?? 0) + (nums[i] || 0)))
-      setCount(next)
-    })
+    Promise.all(list.map((c) => callApi('GET', c.path).then((d) => (c.count ? c.count(d) : d[c.field])).catch(() => 0)))
+      .then((nums) => {
+        const next = {}
+        list.forEach((c, i) => (next[c.key] = (next[c.key] ?? 0) + (nums[i] || 0)))
+        setCount(next)
+      })
+      .finally(() => {
+        busy.current = false
+        lastAt.current = Date.now()
+      })
   }, [role])
+
+  // Xin đếm lại: đã có lượt hẹn thì thôi; chưa đủ khoảng cách thì hẹn tới lúc đủ
+  const load = useCallback(() => {
+    if (timer.current) return
+    timer.current = setTimeout(run, Math.max(0, lastAt.current + MENU_MIN_GAP_MS - Date.now()))
+  }, [run])
+  // Gỡ trang: huỷ lượt đã hẹn và xoá dấu "đã hẹn" (StrictMode gỡ rồi gắn lại — còn dấu thì không bao giờ đếm lại được)
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+      timer.current = null
+    },
+    [],
+  )
+
   useEffect(load, [load, pathname])
   // Vòng tay đổi / Admin vừa báo → đếm lại ngay (không chờ 30 giây)
   useSocketEvent('wearable.updated', load)
   useSocketEvent('wearable.report', load)
+  // Trang vừa đổi dữ liệu mà không đổi đường dẫn (VD giao NCT ở Phân công) → đếm lại ngay
+  useEffect(() => {
+    window.addEventListener('menu-count-refresh', load)
+    return () => window.removeEventListener('menu-count-refresh', load)
+  }, [load])
   useEffect(() => {
     const timer = setInterval(load, 30000)
     return () => clearInterval(timer)
