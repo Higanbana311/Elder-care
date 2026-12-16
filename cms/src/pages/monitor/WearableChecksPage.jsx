@@ -160,9 +160,11 @@ export default function WearableChecksPage() {
                 Tiếp nhận
               </Button>
             )}
-            <Button size="small" type={s === 'ACCEPTED' ? 'primary' : 'default'} onClick={() => openDispatch(w)}>
-              {s === 'DISPATCHED' ? 'Đổi người' : 'Điều nhân viên'}
-            </Button>
+            {s !== 'OPEN' && (
+              <Button size="small" type={s === 'ACCEPTED' ? 'primary' : 'default'} onClick={() => openDispatch(w)}>
+                {s === 'DISPATCHED' ? 'Đổi người' : 'Điều nhân viên'}
+              </Button>
+            )}
             {s === 'DISPATCHED' && (
               <Button size="small" danger onClick={() => cancelDispatch(w)}>
                 Huỷ điều
@@ -224,11 +226,6 @@ export default function WearableChecksPage() {
               <Alert type="warning" message="Chưa có nhân viên hiện trường nào đang hoạt động" />
             ) : (
               <>
-                <Alert
-                  type="info"
-                  style={{ marginBottom: 12 }}
-                  message="Nhân viên vẫn ở trạng thái Rảnh / Bận như cũ — nhiệm vụ cứu hộ luôn được ưu tiên hơn kiểm tra vòng."
-                />
                 <Form.Item
                   name="responderId"
                   initialValue={dialog.band.report?.responder?.id}
