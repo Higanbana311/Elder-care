@@ -54,6 +54,7 @@ module.exports = {
   packageSubscribers: handle((u, req) => billingService.adminPackageSubscribers(u, req.params.id)),
   listWearables: handle((u, req) => wearablesService.adminList(u, req.query)),
   createWearable: handle((u, req) => wearablesService.adminCreate(u, req.body), 201),
+  importWearables: handle((u, req) => wearablesService.adminImport(u, req.body)),
   updateWearable: handle((u, req) => wearablesService.adminUpdate(u, req.params.id, req.body)),
   wearableDetail: handle((u, req) => wearablesService.adminDetail(u, req.params.id)),
   listNotWorn: handle((u) => notWornService.list(u)),
@@ -62,6 +63,7 @@ module.exports = {
   listWearableReports: handle((u, req) => wearablesService.adminReports(u, req.query)),
   updateWearableModel: handle((u, req) => wearablesService.adminUpdateModel(u, req.params.id, req.body)),
   listCameras: handle((u, req) => camerasService.adminList(u, req.query)),
+  reviewCamera: handle((u, req) => camerasService.adminReview(u, req.params.id, req.body)),
   stats: handle((u, req) => adminService.stats(u, req.query)),
   exportStats,
 };

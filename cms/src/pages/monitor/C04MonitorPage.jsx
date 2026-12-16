@@ -67,7 +67,8 @@ export default function C04MonitorPage() {
     {
       title: 'Camera',
       dataIndex: 'cameraStates',
-      render: (cams) => {
+      render: (all) => {
+        const cams = all.filter((c) => !c.approval || c.approval === 'APPROVED') // camera chờ duyệt / bị từ chối chưa giám sát
         if (cams.length === 0) return '—'
         const online = cams.filter((c) => c.state === 'ONLINE').length
         const offline = cams.some((c) => c.state === 'OFFLINE')

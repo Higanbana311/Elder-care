@@ -1430,6 +1430,36 @@
         }
       }
     },
+    "/api/v1/admin/wearables/import": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "dryRun": true,
+                "items": [
+                  {
+                    "row": 2,
+                    "code": "EC-0101",
+                    "model": "nRF52840-MAX30102-MPU6050 v2"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/wearables/{id}": {
       "put": {
         "tags": [
@@ -1456,9 +1486,31 @@
           "content": {
             "application/json": {
               "example": {
-                "action": "MARK_BROKEN"
+                "action": "MARK_LOST",
+                "note": "Người thân báo rơi mất khi đi chợ 12/12"
               }
             }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": ""
           }
         }
       },
@@ -1494,6 +1546,78 @@
         }
       }
     },
+    "/api/v1/admin/not-worn": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/not-worn/{elderId}/heart-rate": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "elderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/wearables/{id}/report": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/wearable-reports": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/v1/admin/cameras": {
       "get": {
         "tags": [
@@ -1503,6 +1627,40 @@
         "responses": {
           "default": {
             "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/cameras/{id}/review": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "action": "REJECT",
+                "reason": "Serial không khớp với camera đã bán"
+              }
+            }
           }
         }
       }
@@ -1756,6 +1914,146 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/wearable-checks/": {
+      "get": {
+        "tags": [
+          "WearableChecks"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/wearable-checks/responders": {
+      "get": {
+        "tags": [
+          "WearableChecks"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/wearable-checks/{wearableId}/accept": {
+      "post": {
+        "tags": [
+          "WearableChecks"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "wearableId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/wearable-checks/{wearableId}/dispatch": {
+      "post": {
+        "tags": [
+          "WearableChecks"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "wearableId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "responderId": "6650a1b2c3d4e5f6a7b8c9d0"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/wearable-checks/{wearableId}/cancel-dispatch": {
+      "post": {
+        "tags": [
+          "WearableChecks"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "wearableId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/wearable-checks/{wearableId}": {
+      "put": {
+        "tags": [
+          "WearableChecks"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "wearableId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "status": "ASSIGNED",
+                "reason": "Vòng hết pin, đã sạc lại",
+                "note": "Nhắc NCT sạc mỗi tối"
+              }
+            }
           }
         }
       }

@@ -4,19 +4,24 @@
 //   · POST /admin/wearables/:id/report — "Báo nhân viên trực" cho vòng Chờ kiểm tra (người nhận = NV theo dõi được phân công,
 //     chưa phân công → khoá + đường dẫn tới Phân công; đã báo chưa xử lý → khoá). Tự tải lại khi socket báo 'wearable.updated'.
 //   · #71b PATCH { model } (sửa model, mã vòng không đổi) · #71c GET /:id (chi tiết + nhật ký + cách xử lý — WearableDetail)
-// Tab Camera: #72 GET /admin/cameras?q=&state= — chỉ xem, không có hình (QT-02).
+//   · #70b POST /admin/wearables/import — nhập nhiều vòng từ file Excel (WearableImport: chọn file → kiểm tra → nhập)
+// Tab Camera: #72 GET /admin/cameras?q=&state=&approval= — không có hình (QT-02). Camera người thân thêm phải được duyệt:
+//   #72b POST /admin/cameras/:id/review { action: APPROVE | REJECT, reason } — Chờ duyệt lên đầu bảng, số chờ duyệt ở nhãn tab.
+//   ?tab=cameras mở thẳng tab Camera (bấm số đỏ ở menu Thiết bị khi có camera chờ duyệt).
 // Tab Vòng tay có 2 tab con: Kho vòng tay (bảng ở trên) · Đang dùng (WearablesInUse: giám sát đeo vòng, biểu đồ nhịp tim khi
 // mở rộng dòng). ?view=bands mở thẳng tab Đang dùng (từ thông báo nổi WearableAlert).
 import { App, Badge, Button, Dropdown, Form, Input, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import WearablesInUse from './WearablesInUse.jsx'
+import WearableImport from './WearableImport.jsx'
 import { callApi } from '../../api.js'
 import { formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
 import WearableDetail, { BAND_STATE, REPORT_STATUS, WEARABLE_STATUS, actionsOf, useWearableAction } from './WearableDetail.jsx'
 
 const CAMERA_STATE = { ONLINE: ['Hoạt động', 'green'], OFFLINE: ['Mất kết nối', 'red'], DISABLED: ['Tắt giám sát', 'default'] }
+const CAMERA_APPROVAL = { PENDING: ['Chờ duyệt', 'orange'], APPROVED: ['Đã duyệt', 'green'], REJECTED: ['Từ chối', 'red'] }
 const tag = (map) => (v) => <Tag color={map[v][1]}>{map[v][0]}</Tag>
 const options = (map) => Object.entries(map).map(([value, [label]]) => ({ value, label }))
 
@@ -30,6 +35,7 @@ function useList(path, filterKey) {
     const p = new URLSearchParams({ page: query.page })
     if (query.q) p.set('q', query.q)
     if (query.filter) p.set(filterKey, query.filter)
+    for (const [k, v] of Object.entries(query)) if (!['q', 'filter', 'page'].includes(k) && v) p.set(k, v) // bộ lọc thêm, vd approval
     callApi('GET', `${path}?${p}`)
       .then(setData)
       .catch((e) => message.error(e.message))
@@ -55,6 +61,7 @@ function WearablesTab() {
   const action = useWearableAction(load)
   useSocketEvent('wearable.updated', load) // job chờ kiểm tra / nhân viên cập nhật / Admin khác → bảng tự cập nhật
   const [adding, setAdding] = useState(false)
+  const [importing, setImporting] = useState(false) // hộp nhập từ Excel
   const [saving, setSaving] = useState(false)
   const [form] = Form.useForm()
   const [editing, setEditing] = useState(null) // null = form sửa đóng · Wearable = đang sửa vòng đó
@@ -155,7 +162,16 @@ function WearablesTab() {
     { title: 'Người cao tuổi', dataIndex: 'elder', render: (e) => e?.fullName ?? '—' },
     {
       title: 'Nhân viên phụ trách', // NV theo dõi được phân công cho NCT — người sẽ nhận "Báo nhân viên trực"
-      render: (_, w) => (!w.elder ? '—' : w.monitor ? w.monitor.fullName : <Tag color="orange">Chưa phân công</Tag>),
+      render: (_, w) =>
+        !w.elder ? (
+          '—'
+        ) : w.monitor ? (
+          <Link to={`/admin/assign?assigned=true&monitorId=${w.monitor.id}`}>{w.monitor.fullName}</Link>
+        ) : (
+          <Link to="/admin/assign">
+            <Tag color="orange">Chưa phân công</Tag>
+          </Link>
+        ),
     },
     {
       title: 'Kết nối', // FR-33: trạng thái vòng + đang đeo
@@ -175,10 +191,10 @@ function WearablesTab() {
       title: '',
       render: (_, w) => (
         <Space>
-          <Button size="small" onClick={() => setDetailId(w.id)}>
+          <Button size="small" color="primary" variant="outlined" onClick={() => setDetailId(w.id)}>
             Chi tiết
           </Button>
-          <Button size="small" onClick={() => openEdit(w)}>
+          <Button size="small" type="primary" onClick={() => openEdit(w)}>
             Sửa
           </Button>
           {menuItems(w).length > 0 && (
@@ -189,7 +205,9 @@ function WearablesTab() {
                 onClick: ({ key }) => (key === 'report' ? reportStaff(w) : action.open(w, key)),
               }}
             >
-              <Button size="small">Xử lý ▾</Button>
+              <Button size="small" color="primary" variant="outlined">
+                Xử lý ▾
+              </Button>
             </Dropdown>
           )}
         </Space>
@@ -219,9 +237,11 @@ function WearablesTab() {
         <Button type="primary" onClick={() => setAdding(true)}>
           Nhập vòng tay
         </Button>
+        <Button onClick={() => setImporting(true)}>Nhập từ Excel</Button>
       </Space>
       <Table columns={columns} {...tableProps} locale={{ emptyText: 'Kho chưa có vòng tay' }} />
       {action.modal}
+      <WearableImport open={importing} onClose={() => setImporting(false)} onImported={load} />
       <WearableDetail wearableId={detailId} onClose={() => setDetailId(null)} onChanged={load} />
 
       <Modal title="Nhập vòng tay" open={adding} okText="Lưu" cancelText="Hủy" okButtonProps={{ loading: saving }} onOk={() => form.submit()} onCancel={() => setAdding(false)}>
@@ -258,22 +278,122 @@ function WearablesTab() {
   )
 }
 
-function CamerasTab() {
-  const { set, tableProps } = useList('/admin/cameras', 'state')
+// Duyệt camera người thân thêm. onChanged: báo trang (số chờ duyệt ở nhãn tab) và menu đếm lại.
+function CamerasTab({ onChanged }) {
+  const { load, set, tableProps, query } = useList('/admin/cameras', 'state')
+  const [rejecting, setRejecting] = useState(null) // camera đang mở hộp từ chối
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(null) // id camera đang gửi
+  const { message, modal } = App.useApp()
+
+  async function review(c, action, why) {
+    setBusy(c.id)
+    try {
+      await callApi('POST', `/admin/cameras/${c.id}/review`, { action, reason: why })
+      message.success(action === 'APPROVE' ? `Đã duyệt camera "${c.name}"` : `Đã từ chối camera "${c.name}"`)
+      setRejecting(null)
+      setReason('')
+      load()
+      onChanged()
+      window.dispatchEvent(new Event('menu-count-refresh')) // số đỏ "Thiết bị" trên menu
+    } catch (e) {
+      message.error(e.details?.[0]?.message || e.message)
+    }
+    setBusy(null)
+  }
+
+  function approve(c) {
+    modal.confirm({
+      title: `Duyệt camera "${c.name}"?`,
+      content: `Camera của ${c.elder.fullName} sẽ bắt đầu được giám sát và xem trực tiếp được.`,
+      okText: 'Duyệt',
+      cancelText: 'Hủy',
+      onOk: () => review(c, 'APPROVE'),
+    })
+  }
+
   const columns = [
+    { title: 'Mã cam', dataIndex: 'serial', render: (s) => s ?? '—' },
     { title: 'Người cao tuổi', dataIndex: 'elder', render: (e) => e.fullName },
+    {
+      title: 'Người thân thêm',
+      dataIndex: 'family',
+      render: (f) =>
+        f ? (
+          <>
+            {f.fullName ?? '—'}
+            <br />
+            <Typography.Text type="secondary">{f.phone}</Typography.Text>
+          </>
+        ) : (
+          '—'
+        ),
+    },
     { title: 'Tên camera', dataIndex: 'name' },
     { title: 'Phòng', dataIndex: 'roomLocation' },
-    { title: 'Trạng thái', dataIndex: 'state', render: tag(CAMERA_STATE) },
+    { title: 'Loại', dataIndex: 'provider', render: (p) => (p === 'IMOU' ? 'Imou' : 'RTSP') },
+    { title: 'Ngày thêm', dataIndex: 'createdAt', render: (t) => (t ? formatTime(t) : '—') },
+    {
+      title: 'Duyệt',
+      dataIndex: 'approval',
+      render: (a, c) => (
+        <>
+          {tag(CAMERA_APPROVAL)(a)}
+          {a === 'REJECTED' && c.rejectReason && (
+            <div>
+              <Typography.Text type="secondary">{c.rejectReason}</Typography.Text>
+            </div>
+          )}
+        </>
+      ),
+    },
+    { title: 'Trạng thái', dataIndex: 'state', render: (s, c) => (c.approval === 'APPROVED' ? tag(CAMERA_STATE)(s) : '—') },
     { title: 'Hoạt động lần cuối', dataIndex: 'lastSeenAt', render: (t) => (t ? formatTime(t) : 'Chưa có') },
+    {
+      title: '',
+      render: (_, c) =>
+        c.approval === 'PENDING' && (
+          <Space>
+            <Button size="small" color="green" variant="solid" loading={busy === c.id} onClick={() => approve(c)}>
+              Duyệt
+            </Button>
+            <Button size="small" color="danger" variant="solid" disabled={busy === c.id} onClick={() => setRejecting(c)}>
+              Từ chối
+            </Button>
+          </Space>
+        ),
+    },
   ]
   return (
     <>
-      <Space style={{ marginBottom: 16 }}>
-        <Input.Search allowClear placeholder="Tìm tên NCT hoặc camera" style={{ width: 260 }} onSearch={(v) => set('q')(v.trim())} />
+      <Space style={{ marginBottom: 16 }} wrap>
+        <Input.Search allowClear placeholder="Tìm tên NCT, camera hoặc mã cam" style={{ width: 260 }} onSearch={(v) => set('q')(v.trim())} />
+        <Select allowClear placeholder="Duyệt" style={{ width: 160 }} options={options(CAMERA_APPROVAL)} value={query.approval ?? null} onChange={set('approval')} />
         <Select allowClear placeholder="Trạng thái" style={{ width: 160 }} options={options(CAMERA_STATE)} onChange={set('filter')} />
       </Space>
-      <Table columns={columns} {...tableProps} locale={{ emptyText: 'Chưa có camera' }} />
+      <Table columns={columns} {...tableProps} scroll={{ x: 'max-content' }} locale={{ emptyText: 'Chưa có camera' }} />
+
+      <Modal
+        title={rejecting ? `Từ chối camera "${rejecting.name}"` : 'Từ chối camera'}
+        open={!!rejecting}
+        okText="Từ chối"
+        cancelText="Hủy"
+        okButtonProps={{ danger: true, disabled: !reason.trim(), loading: !!busy }}
+        onOk={() => review(rejecting, 'REJECT', reason.trim())}
+        onCancel={() => {
+          setRejecting(null)
+          setReason('')
+        }}
+      >
+        <Typography.Paragraph type="secondary">Người thân sẽ nhận thông báo kèm lý do, sửa lại thông tin camera rồi gửi duyệt lại.</Typography.Paragraph>
+        <Input.TextArea
+          placeholder="Lý do từ chối (bắt buộc), vd: Serial không khớp với camera đã bán"
+          maxLength={200}
+          showCount
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </Modal>
     </>
   )
 }
@@ -281,11 +401,20 @@ function CamerasTab() {
 export default function C12DevicesPage() {
   const [params] = useSearchParams()
   const view = params.get('view') // bands = mở thẳng tab con Đang dùng (từ thông báo nổi); còn lại = Kho vòng tay
+  const [pending, setPending] = useState(0) // số camera chờ duyệt (nhãn tab Camera)
+  const loadPending = useCallback(() => {
+    callApi('GET', '/admin/cameras?approval=PENDING&size=1')
+      .then((d) => setPending(d.counts.PENDING))
+      .catch(() => {})
+  }, [])
+  useEffect(loadPending, [loadPending])
   return (
     <>
       <Typography.Title level={3}>Thiết bị</Typography.Title>
       <Tabs
         destroyOnHidden
+        key={params.get('tab') || 'wearables'} // đổi ?tab= khi đang ở trang → mở lại đúng tab
+        defaultActiveKey={params.get('tab') === 'cameras' ? 'cameras' : 'wearables'}
         items={[
           {
             key: 'wearables',
@@ -301,7 +430,15 @@ export default function C12DevicesPage() {
               />
             ),
           },
-          { key: 'cameras', label: 'Camera', children: <CamerasTab /> },
+          {
+            key: 'cameras',
+            label: (
+              <Badge count={pending} size="small" offset={[8, -2]}>
+                Camera
+              </Badge>
+            ),
+            children: <CamerasTab onChanged={loadPending} />,
+          },
         ]}
       />
     </>

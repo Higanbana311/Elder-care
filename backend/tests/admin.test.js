@@ -68,7 +68,7 @@ describe('FR-60 / FR-61 tài khoản', () => {
     expect(pw).toMatch(/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{12}$/);
     const login = await api('POST', '/auth/login', { body: { phone: '0912600004', password: pw, channel: 'APP' } });
     expect(login.body.data.me.mustChangePassword).toBe(true);
-    expect((await api('GET', '/responder/missions', { token: login.body.data.token })).body.error.code).toBe('PASSWORD_CHANGE_REQUIRED');
+    expect((await api('GET', '/responder/missions', { token: login.body.data.token })).status).toBe(200); // không bắt buộc đổi mật khẩu tạm
     expect((await api('POST', '/admin/users', { token: admin, body })).body.error.code).toBe('AUTH_PHONE_EXISTS');
   });
 
@@ -265,6 +265,29 @@ describe('FR-63 thiết bị', () => {
     expect((await api('GET', '/admin/wearables?status=BROKEN', { token: admin })).body.data.total).toBe(0);
   });
 
+  test('#70b nhập từ file: dryRun chỉ kiểm; lỗi từng dòng (mẫu mã, thiếu model, trùng trong file, đã có trong kho); dòng hợp lệ vẫn nhập', async () => {
+    const items = [
+      { row: 2, code: 'ec-0201', model: 'nRF52840 v2' },
+      { row: 3, code: 'EC 0202', model: 'nRF52840 v2' },
+      { row: 4, code: 'EC-0203', model: '' },
+      { row: 5, code: 'EC-0201', model: 'nRF52840 v2' },
+      { row: 6, code: 'EC-0001', model: 'nRF52840 v2' }, // đã nhập ở test #70
+      { row: 7, code: 'EC-0204', model: 'nRF52840 v3' },
+    ];
+    const check = await api('POST', '/admin/wearables/import', { token: admin, body: { items, dryRun: true } });
+    expect(check.body.data).toMatchObject({ valid: 2, invalid: 4, created: 0 });
+    expect(check.body.data.items.map((r) => [r.row, r.ok])).toEqual([[2, true], [3, false], [4, false], [5, false], [6, false], [7, true]]);
+    expect(check.body.data.items[3].error).toBe('Trùng mã với dòng 2 trong file');
+    expect(check.body.data.items[4].error).toBe('Mã vòng đã có trong kho');
+    expect((await api('GET', '/admin/wearables?q=EC-020', { token: admin })).body.data.total).toBe(0);
+
+    const res = await api('POST', '/admin/wearables/import', { token: admin, body: { items } });
+    expect(res.body.data).toMatchObject({ valid: 2, invalid: 4, created: 2 });
+    expect((await api('GET', '/admin/wearables?q=EC-020', { token: admin })).body.data.items.map((w) => w.code).sort()).toEqual(['EC-0201', 'EC-0204']);
+    expect((await api('POST', '/admin/wearables/import', { token: admin, body: { items: [] } })).body.error.details[0].field).toBe('items');
+    expect((await api('POST', '/admin/wearables/import', { token: fam, body: { items } })).status).toBe(403);
+  });
+
   test('#71 thu hồi vòng đang gán → IN_STOCK, gỡ NCT; hỏng → BROKEN; thu hồi vòng hỏng → lỗi; nhập lại kho', async () => {
     const elder = await Elder.findOne();
     const w = await Wearable.findOneAndUpdate({ code: 'EC-0001' }, { status: 'ASSIGNED', elderId: elder._id }, { new: true });
@@ -344,7 +367,11 @@ describe('FR-63 thiết bị', () => {
     const elder = await Elder.findOne();
     await Camera.create({ elderId: elder._id, name: 'Cam khách', roomLocation: 'Phòng khách', rtspUrl: 'enc', enabled: false });
     const res = (await api('GET', '/admin/cameras?state=DISABLED&q=hoa', { token: admin })).body.data;
-    expect(res.items).toEqual([{ id: expect.any(String), provider: 'RTSP', serial: null, name: 'Cam khách', roomLocation: 'Phòng khách', state: 'DISABLED', lastSeenAt: null, elder: { id: elder.id, fullName: 'Bà Hoa' } }]);
+    // Camera tạo trước khi có bước duyệt (không có trường approval) → coi như đã duyệt; kèm người thân đã thêm
+    expect(res.items).toEqual([
+      expect.objectContaining({ provider: 'RTSP', serial: null, name: 'Cam khách', roomLocation: 'Phòng khách', state: 'DISABLED', lastSeenAt: null, approval: 'APPROVED', rejectReason: null, elder: { id: elder.id, fullName: 'Bà Hoa' }, family: expect.objectContaining({ id: elder.familyId.toString() }) }),
+    ]);
+    expect(res.counts).toEqual({ PENDING: 0 });
     expect((await api('GET', '/admin/cameras?state=ONLINE', { token: admin })).body.data.total).toBe(0);
   });
 });

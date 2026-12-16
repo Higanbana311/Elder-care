@@ -1,6 +1,6 @@
 // SCR-C03 — Tài khoản (FR-04, FR-05)
 // API: #6 GET /me · #7 PUT /me/profile · #8 PUT /me/password · #5 POST /auth/logout
-// Tài khoản đang dùng mật khẩu tạm (mustChangePassword, QT-13) → chỉ hiện form đổi mật khẩu.
+// Tài khoản đang dùng mật khẩu tạm (mustChangePassword): không bắt buộc đổi — trang vẫn đủ hồ sơ, chỉ có lời nhắc nên đổi.
 import { App, Button, Card, Descriptions, Form, Input, Spin, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -50,13 +50,11 @@ export default function C03AccountPage() {
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
       })
-      const wasForced = me.mustChangePassword
       const newMe = { ...me, mustChangePassword: false }
       saveSession(data.token, newMe)
       setMe(newMe)
       passwordForm.resetFields()
       message.success('Đã đổi mật khẩu')
-      if (wasForced) navigate('/') // đổi xong mật khẩu tạm → vào trang chủ
     } catch (e) {
       if (e.code === 'VALIDATION_ERROR') passwordForm.setFields(e.formErrors())
       else if (e.code === 'AUTH_WRONG_PASSWORD') passwordForm.setFields([{ name: 'currentPassword', errors: [e.message] }])
@@ -90,7 +88,7 @@ export default function C03AccountPage() {
     <Card title="Đổi mật khẩu" style={{ maxWidth: 480, marginBottom: 24 }}>
       {me.mustChangePassword && (
         <Typography.Paragraph type="warning">
-          Bạn đang dùng mật khẩu tạm. Vui lòng đổi mật khẩu để tiếp tục.
+          Bạn đang dùng mật khẩu tạm do Quản trị viên cấp. Nên đổi sang mật khẩu của riêng bạn (không bắt buộc).
         </Typography.Paragraph>
       )}
       <Form form={passwordForm} layout="vertical" onFinish={changePassword}>
@@ -135,9 +133,6 @@ export default function C03AccountPage() {
       </Form>
     </Card>
   )
-
-  // Mật khẩu tạm: chỉ có form đổi mật khẩu
-  if (me.mustChangePassword) return passwordCard
 
   return (
     <>

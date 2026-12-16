@@ -19,3 +19,91 @@
 .row-danger > td {
   background: #fff1f0 !important;
 }
+
+/* Nút nổi lên khi rê chuột (mọi nút có nền / viền; bỏ nút dạng chữ, nút liền ô tìm kiếm và nút đang tắt) */
+.ant-btn {
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s;
+}
+.ant-btn:not(:disabled):not(.ant-btn-variant-link):not(.ant-btn-variant-text):not(.ant-input-search-button):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+}
+.ant-btn:not(:disabled):not(.ant-btn-variant-link):not(.ant-btn-variant-text):not(.ant-input-search-button):active {
+  transform: translateY(0);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+/* Ô tìm kiếm: viền rõ, bo góc cả nút kính lúp bên phải */
+.ant-input-search .ant-input-search-button {
+  border-color: #9aa5ae;
+}
+
+/* Nút lọc dạng chip (VD số vòng theo trạng thái ở Thiết bị): có viền bo góc, nổi lên khi rê chuột */
+.ant-tag-checkable {
+  border: 1px solid #9aa5ae;
+  border-radius: 8px;
+  padding: 2px 10px;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    background 0.2s;
+}
+.ant-tag-checkable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+}
+.ant-tag-checkable-checked {
+  border-color: #0b6e79;
+}
+
+/* Máy tắt hiệu ứng động: vẫn nổi lên nhưng không trượt mượt */
+@media (prefers-reduced-motion: reduce) {
+  .ant-btn,
+  .ant-tag-checkable {
+    transition: none;
+  }
+}
+
+/* ===== Admin (role-admin): bảng dữ liệu, thẻ trạng thái ===== */
+/* Bảng: tiêu đề nền xanh ngọc nhạt chữ đậm, dòng xen kẽ, rê chuột tô sáng dòng */
+.role-admin .ant-table-thead > tr > th {
+  background: #e3f1f2;
+  color: #0b4f57;
+  font-weight: 600;
+  border-bottom: 2px solid #0b6e79;
+}
+.role-admin .ant-table-thead > tr > th::before {
+  background-color: #b9d9dc !important; /* vạch ngăn cột */
+}
+.role-admin .ant-table-tbody > tr:nth-child(even) > td {
+  background: #f7fbfb;
+}
+.role-admin .ant-table-tbody > tr.ant-table-row:hover > td {
+  background: #d6eef0 !important;
+}
+.role-admin .ant-table {
+  border: 1px solid #d3e3e5;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* Thẻ trạng thái: bo tròn, chữ đậm, nền đậm hơn mặc định để dễ phân biệt */
+.role-admin .ant-table .ant-tag,
+.role-admin .ant-drawer .ant-tag {
+  border-radius: 10px;
+  font-weight: 600;
+  padding-inline: 10px;
+}
+.role-admin .ant-tag-green { background: #d9f7be; border-color: #95de64; color: #237804; }
+.role-admin .ant-tag-red { background: #ffd8d6; border-color: #ff9c96; color: #a8071a; }
+.role-admin .ant-tag-orange { background: #ffe7ba; border-color: #ffc069; color: #ad4e00; }
+.role-admin .ant-tag-gold { background: #fff1b8; border-color: #ffd666; color: #874d00; }
+.role-admin .ant-tag-blue { background: #d6e4ff; border-color: #85a5ff; color: #10239e; }
+.role-admin .ant-tag-purple { background: #efdbff; border-color: #d3adf7; color: #531dab; }
+.role-admin .ant-tag-default,
+.role-admin .ant-tag:not([class*='ant-tag-']) { background: #eef0f2; border-color: #c9ced3; color: #3d4852; }

@@ -116,14 +116,14 @@ test('FR-04: đổi mật khẩu → token cũ hết hiệu lực, token mới d
   expect((await api('GET', '/me', { token: ok.body.data.token })).status).toBe(200);
 });
 
-test('QT-13: còn cờ phải đổi mật khẩu → chỉ gọi được /me, đổi mật khẩu, đăng xuất', async () => {
+test('Mật khẩu tạm: không bắt buộc đổi — vẫn gọi được mọi API, /me báo mustChangePassword để nhắc', async () => {
   await createUser('0912000005', 'RESPONDER', { mustChangePassword: true, availability: 'BUSY' });
   const login = await api('POST', '/auth/login', { body: { phone: '0912000005', password: 'Matkhau123', channel: 'APP' } });
   const token = login.body.data.token;
 
-  expect((await api('GET', '/me', { token })).body.data.availability).toBe('BUSY');
-  const blocked = await api('PUT', '/me/profile', { token, body: { fullName: 'Tên Mới' } });
-  expect(blocked.body.error.code).toBe('PASSWORD_CHANGE_REQUIRED');
+  expect((await api('GET', '/me', { token })).body.data).toMatchObject({ availability: 'BUSY', mustChangePassword: true });
+  const res = await api('PUT', '/me/profile', { token, body: { fullName: 'Tên Mới' } });
+  expect(res.status).toBe(200);
 });
 
 test('FR-05 + push token + đăng xuất', async () => {

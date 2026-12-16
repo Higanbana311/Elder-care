@@ -2,7 +2,7 @@
 //   RTSP: camera IP cùng mạng với máy chủ, lấy hình bằng rtspUrl
 //   IMOU: camera Wi-Fi Imou ở bất kỳ mạng nào, lấy hình qua cloud Imou theo serial (imou.service)
 const mongoose = require('mongoose');
-const { CAMERA_STATUS } = require('../utils/enums');
+const { CAMERA_STATUS, CAMERA_APPROVAL } = require('../utils/enums');
 
 const cameraSchema = new mongoose.Schema(
   {
@@ -15,6 +15,12 @@ const cameraSchema = new mongoose.Schema(
     enabled: { type: Boolean, default: true }, // bật giám sát; tắt thì AI không phân tích
     status: { type: String, enum: CAMERA_STATUS, default: 'OFFLINE' }, // do dịch vụ AI báo (FR-33)
     statusChangedAt: { type: Date },
+    // Admin duyệt camera người thân thêm (C12 → Camera). Chưa duyệt / bị từ chối: không khai MediaMTX, AI không phân tích,
+    // không xem trực tiếp. Không có trường (camera trước khi có bước duyệt) = đã duyệt.
+    approval: { type: String, enum: CAMERA_APPROVAL },
+    rejectReason: { type: String }, // lý do từ chối, người thân thấy ở F10
+    reviewedAt: { type: Date },
+    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     lastSeenAt: { type: Date },
   },
   { timestamps: true },

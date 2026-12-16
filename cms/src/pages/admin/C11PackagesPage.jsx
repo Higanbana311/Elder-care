@@ -235,10 +235,10 @@ export default function C11PackagesPage() {
       width: 150,
       render: (_, pkg) => (
         <Space>
-          <Button size="small" onClick={() => openEditForm(pkg)}>
+          <Button size="small" type="primary" onClick={() => openEditForm(pkg)}>
             Sửa
           </Button>
-          <Button size="small" onClick={() => openHistory(pkg)}>
+          <Button size="small" color="primary" variant="outlined" onClick={() => openHistory(pkg)}>
             Lịch sử
           </Button>
         </Space>

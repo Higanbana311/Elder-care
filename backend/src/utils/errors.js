@@ -25,6 +25,7 @@ const ERRORS = {
   MISSION_INVALID_TRANSITION: { status: 409, message: 'Không thể chuyển sang trạng thái này' },
   RESPONDER_HAS_ACTIVE_MISSION: { status: 409, message: 'Bạn đang có nhiệm vụ chưa hoàn tất' },
   LIVE_NOT_AVAILABLE: { status: 409, message: 'Camera đang mất kết nối' },
+  CAMERA_NOT_APPROVED: { status: 409, message: 'Camera chưa được Admin duyệt' },
   RATE_LIMITED: { status: 429, message: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.' },
   PAYMENT_GATEWAY_ERROR: { status: 502, message: 'Cổng thanh toán đang lỗi. Vui lòng thử lại.' },
   INTERNAL_ERROR: { status: 500, message: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.' },

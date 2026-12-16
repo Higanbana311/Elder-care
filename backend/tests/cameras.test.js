@@ -114,7 +114,7 @@ test('FR-13: sửa bỏ trống rtspUrl giữ địa chỉ cũ; tắt giám sát
   expect((await Camera.findById(id)).rtspUrl).toBe(before);
 
   const elder = await api('GET', `/elders/${elderId}`, { token: familyA });
-  expect(elder.body.data.cameras).toEqual([{ id, serial: serialOf('Camera khách'), name: 'Camera khách', state: 'DISABLED' }]);
+  expect(elder.body.data.cameras).toEqual([{ id, serial: serialOf('Camera khách'), name: 'Camera khách', state: 'DISABLED', approval: 'PENDING' }]);
 });
 
 test('FR-13: tối đa 4 camera → CAMERA_LIMIT', async () => {
@@ -212,6 +212,8 @@ describe('FR-41 xem trực tiếp (#26, #80)', () => {
 
   beforeAll(async () => {
     camId = (await api('POST', `/elders/${elderId}/cameras`, { token: familyA, body: cam('Camera xem thử') })).body.data.id;
+    expect((await api('POST', `/cameras/${camId}/live`, { token: familyA })).body.error.code).toBe('CAMERA_NOT_APPROVED'); // chưa duyệt
+    await Camera.updateOne({ _id: camId }, { approval: 'APPROVED' });
   });
 
   test('camera OFFLINE → LIVE_NOT_AVAILABLE; người thân khác → FORBIDDEN', async () => {
@@ -246,5 +248,51 @@ describe('FR-41 xem trực tiếp (#26, #80)', () => {
   test('tắt giám sát → LIVE_NOT_AVAILABLE', async () => {
     await api('PUT', `/cameras/${camId}`, { token: familyA, body: { ...cam('Camera xem thử'), rtspUrl: '', enabled: false } });
     expect((await api('POST', `/cameras/${camId}/live`, { token: familyA })).body.error.code).toBe('LIVE_NOT_AVAILABLE');
+  });
+});
+
+describe('Duyệt camera (#72, #72b)', () => {
+  let admin;
+  let id;
+  const review = (body, token = admin) => api('POST', `/admin/cameras/${id}/review`, { token, body });
+
+  beforeAll(async () => {
+    admin = adminToken(await createUser('0912300020', 'ADMIN', 'Quản trị duyệt'));
+    await Camera.deleteMany({ elderId }); // tránh giới hạn 4 camera / NCT
+    id = (await api('POST', `/elders/${elderId}/cameras`, { token: familyA, body: cam('Camera duyệt') })).body.data.id;
+  });
+
+  test('người thân thêm → Chờ duyệt, Admin thấy đầu bảng kèm người thân, counts.PENDING; chỉ Admin duyệt được', async () => {
+    expect((await api('GET', `/elders/${elderId}/cameras`, { token: familyA })).body.data[0]).toMatchObject({ id, approval: 'PENDING', rejectReason: null });
+    const list = (await api('GET', '/admin/cameras?approval=PENDING', { token: admin })).body.data;
+    expect(list.counts.PENDING).toBe(1);
+    expect(list.items).toEqual([expect.objectContaining({ id, approval: 'PENDING', family: expect.objectContaining({ phone: expect.any(String) }) })]);
+    expect((await review({ action: 'APPROVE' }, familyA)).status).toBe(403);
+  });
+
+  test('từ chối cần lý do; từ chối → REJECTED + báo người thân; sửa lại → Chờ duyệt lại', async () => {
+    expect((await review({ action: 'REJECT' })).body.error.details[0].field).toBe('reason');
+    expect((await review({ action: 'XYZ' })).body.error.details[0].field).toBe('action');
+    const res = await review({ action: 'REJECT', reason: 'Serial không khớp' });
+    expect(res.body.data).toMatchObject({ approval: 'REJECTED', rejectReason: 'Serial không khớp' });
+    const notes = (await api('GET', '/notifications', { token: familyA })).body.data.items;
+    expect(notes[0]).toMatchObject({ type: 'CAMERA_REJECTED', content: expect.stringContaining('Serial không khớp') });
+    expect((await review({ action: 'APPROVE' })).body.error.details[0].field).toBe('action'); // không còn chờ duyệt
+
+    const again = await api('PUT', `/cameras/${id}`, { token: familyA, body: { ...cam('Camera duyệt'), rtspUrl: '' } });
+    expect(again.body.data).toMatchObject({ approval: 'PENDING', rejectReason: null });
+  });
+
+  test('duyệt → APPROVED, xem trực tiếp được; đổi tên giữ duyệt, đổi địa chỉ RTSP → chờ duyệt lại', async () => {
+    expect((await review({ action: 'APPROVE' })).body.data).toMatchObject({ approval: 'APPROVED' });
+    expect((await api('GET', '/notifications', { token: familyA })).body.data.items[0].type).toBe('CAMERA_APPROVED');
+    await Camera.updateOne({ _id: id }, { status: 'ONLINE' });
+    expect((await api('POST', `/cameras/${id}/live`, { token: familyA })).status).toBe(201);
+
+    const renamed = await api('PUT', `/cameras/${id}`, { token: familyA, body: { ...cam('Camera duyệt'), name: 'Camera duyệt 2', rtspUrl: '' } });
+    expect(renamed.body.data.approval).toBe('APPROVED');
+    const moved = await api('PUT', `/cameras/${id}`, { token: familyA, body: { ...cam('Camera duyệt'), name: 'Camera duyệt 2', rtspUrl: 'rtsp://admin:mk@192.168.1.11:554/s1' } });
+    expect(moved.body.data.approval).toBe('PENDING');
+    expect((await api('POST', `/cameras/${id}/live`, { token: familyA })).body.error.code).toBe('CAMERA_NOT_APPROVED');
   });
 });

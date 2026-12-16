@@ -64,8 +64,8 @@ async function recordFailure(user, errorCode) {
 
 // ---------- Kiểm đăng nhập (controller gọi ở dòng đầu) ----------
 
-// Khi tài khoản còn cờ "phải đổi mật khẩu" (QT-13) thì chỉ được gọi các API này
-const ALLOWED_WHEN_MUST_CHANGE = ['GET /api/v1/me', 'PUT /api/v1/me/password', 'POST /api/v1/auth/logout'];
+// Mật khẩu tạm (mustChangePassword): KHÔNG chặn API nữa — nhân viên đổi hay không tùy ý. Cờ chỉ để CMS / app nhắc
+// "bạn đang dùng mật khẩu tạm" và tắt khi đổi mật khẩu (#8).
 
 // Đọc "Authorization: Bearer <token>" và giải mã. Thiếu / sai / hết hạn → AUTH_TOKEN_INVALID
 function readToken(req) {
@@ -86,11 +86,6 @@ async function checkLogin(req) {
   const user = await User.findById(payload.sub);
   if (!user || user.tokenVersion !== payload.tv) throw new AppError('AUTH_TOKEN_INVALID');
   if (user.status === 'LOCKED') throw new AppError('AUTH_LOCKED');
-
-  const api = req.method + ' ' + req.originalUrl.split('?')[0];
-  if (user.mustChangePassword && !ALLOWED_WHEN_MUST_CHANGE.includes(api)) {
-    throw new AppError('PASSWORD_CHANGE_REQUIRED');
-  }
   return { user, channel: payload.ch };
 }
 

@@ -88,18 +88,20 @@ const COUNTED = {
   ADMIN: [
     { key: '/admin/assign', path: '/admin/elders?assigned=false&size=1', field: 'total' },
     { key: '/admin/devices', path: '/admin/not-worn', field: 'badge' }, // tháo quá 12 giờ + lâu không hoạt động → số đỏ ở "Thiết bị"
+    { key: '/admin/devices', path: '/admin/cameras?approval=PENDING&size=1', count: (d) => d.counts.PENDING }, // + camera chờ duyệt
   ],
 }
 
-// Đếm lại khi đổi trang (vừa nhận / giao xong) và mỗi 30 giây (như C06) → { [key menu]: số }
+// Đếm lại khi đổi trang (vừa nhận / giao xong) và mỗi 30 giây (như C06) → { [key menu]: số }. Nhiều mục cùng key thì cộng dồn.
 function useMenuCount(role, pathname) {
   const [count, setCount] = useState({})
   const load = useCallback(() => {
-    for (const c of COUNTED[role] ?? []) {
-      callApi('GET', c.path)
-        .then((d) => setCount((old) => ({ ...old, [c.key]: c.count ? c.count(d) : d[c.field] })))
-        .catch(() => {})
-    }
+    const list = COUNTED[role] ?? []
+    Promise.all(list.map((c) => callApi('GET', c.path).then((d) => (c.count ? c.count(d) : d[c.field])).catch(() => 0))).then((nums) => {
+      const next = {}
+      list.forEach((c, i) => (next[c.key] = (next[c.key] ?? 0) + (nums[i] || 0)))
+      setCount(next)
+    })
   }, [role])
   useEffect(load, [load, pathname])
   // Vòng tay đổi / Admin vừa báo → đếm lại ngay (không chờ 30 giây)
@@ -120,11 +122,11 @@ function MainLayout() {
 
   // Chưa đăng nhập → C01
   if (!me) return <Navigate to="/login" replace />
-  // Mật khẩu tạm (QT-13) → chỉ được ở trang đổi mật khẩu
-  if (me.mustChangePassword && location.pathname !== '/account') return <Navigate to="/account" replace />
+  // Mật khẩu tạm: không bắt buộc đổi — vào mọi trang bình thường, trang Tài khoản có lời nhắc nên đổi
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
+    // role-admin: bảng, nút, thẻ trạng thái có bộ màu riêng của Admin (index.css)
+    <Layout style={{ minHeight: '100vh' }} className={me.role === 'ADMIN' ? 'role-admin' : undefined}>
       {/* NV theo dõi: âm báo + thông báo nổi khi có sự cố ở mọi trang (FR-43) */}
       {me.role === 'MONITOR' && <IncidentAlert />}
       {/* NV theo dõi: thông báo nổi khi Admin báo vòng tay cần kiểm tra (không âm báo) */}
