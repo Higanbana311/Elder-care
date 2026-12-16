@@ -240,7 +240,9 @@ Danh sách có phân trang nhận `page` (≥ 1), `size` (mặc định 20, ≤ 
   Lỗi: `CAMERA_LIMIT` · `VALIDATION_ERROR` (trùng tên trong NCT). Không kiểm tra kết nối khi lưu — `ai` báo trạng thái ≤ 60 s.
 - **#24 `PUT /cameras/:id`** — như #23 (`rtspUrl` bỏ trống = giữ) → *Camera*. **#25 `DELETE /cameras/:id`** → 204.
 - **#26 `POST /cameras/:id/live`** → `201 { hlsUrl, expiresAt }` (CFG-11; hết hạn thì gọi lại). Lỗi: `LIVE_NOT_AVAILABLE`.
-  `ADM` → `FORBIDDEN`.
+  `ADM` → `FORBIDDEN`. (2026-12-16) Camera **Imou**: `hlsUrl` = `<PUBLIC_URL>/live/imou/cam_<id>/index.m3u8?token=` — backend
+  chuyển tiếp thẳng HLS của cloud Imou, **không cần MediaMTX**; đoạn video `…/seg?u=&token=` (chỉ tới máy chủ Imou).
+  Camera RTSP: `<PUBLIC_URL>/live/cam_<id>/index.m3u8?token=` qua MediaMTX như cũ.
 
 ### 3.5 Vòng tay & nhịp tim
 - **#27 `POST /elders/:id/wearable`** Ⓐ `{ wearableCode }` → `201 Wearable`. Lỗi: `WEARABLE_NOT_AVAILABLE` (sai mã / đã gán /

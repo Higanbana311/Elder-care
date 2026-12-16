@@ -513,6 +513,10 @@ người hiện trường → `AVAILABLE`, `MISSION_CANCELLED`.
 `POST /internal/live-auth` (MediaMTX gửi `{action, path, query, …}`): `action==='read'`, token hợp lệ, `purpose='live'`,
 `'cam_'+cam === path` → 200; còn lại 401. *(MediaMTX gọi hook cả khi tải từng đoạn HLS — token còn hạn thì vẫn xem tiếp,
 hết CFG-11 thì dừng.)*
+Camera **Imou** (2026-12-16, `imouLive.service`): không qua MediaMTX. `startLive` hỏi cloud online → lấy link HLS
+(`imou.liveUrl`, nhớ trong bộ nhớ) → `hlsUrl = PUBLIC_URL + '/live/imou/cam_'+id+'/index.m3u8?token='`. `GET …/index.m3u8`
+kiểm vé như `live-auth`, tải playlist của cloud (lỗi → lấy link mới, thử lại 1 lần) và đổi mỗi đoạn thành `seg?u=<base64url>&token=`;
+`GET …/seg` chỉ chuyển tới máy chủ `*.imoulife.com` / `*.easy4ipcloud.com` (chặn SSRF), stream nguyên nội dung.
 
 ### 4.8 `jobs/deviceMonitor.js` (FR-33)
 ```js

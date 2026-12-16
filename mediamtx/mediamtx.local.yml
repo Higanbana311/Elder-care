@@ -18,7 +18,10 @@ authHTTPExclude:
 hls: yes
 hlsAddress: 127.0.0.1:8888
 rtsp: yes
-rtspAddress: 127.0.0.1:8554
+# 8654 (không phải 8554 mặc định): máy ảo Android chiếm 8554. Xem trên web đi qua HLS, không dùng cổng này
+rtspAddress: 127.0.0.1:8654
+# Chỉ TCP: không mở cổng UDP 8000 / 8001
+rtspTransports: [tcp]
 rtmp: no
 webrtc: no
 srt: no
