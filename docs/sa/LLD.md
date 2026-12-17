@@ -379,7 +379,7 @@ lặp khi NCT còn nằm). Luồng đứt > 30 s → `PUT /internal/cameras/:id/
 | Thư mục | Nội dung |
 |---------|----------|
 | `shared/` | `api_client.dart` (Dio, gắn `Bearer` hoặc `X-Device-Key`, đổi `error.code` → câu hiển thị), `push.dart` (FCM `onMessage` / `onMessageOpenedApp` → điều hướng theo FSD §2.5), `session.dart` (`flutter_secure_storage`: token, deviceKey), F01–F03, F20 |
-| `elder_mode/` | E01–E04; `background/elder_service.dart` (foreground service): mỗi 60 s `GET /device/me`; nếu có `wearableCode` → quét BLE tên `EC-<code>`, nối, bật notify Heart Rate + `wornState` + `spo2` + `sosButton` + `fallAlert`, đọc pin mỗi 5 phút; mỗi CFG-04 thêm `{bpm, spo2, worn, battery, time}` vào đệm RAM (≤ 1200 bản ghi) và `POST /device/heart-rate` gửi cả đệm, thành công thì xóa. `sosButton` / `fallAlert` = 1 → gọi đúng hàm gửi SOS của E03 với `cause` `SOS` / `FALL` (GPS, thử lại mỗi 10 s) và mở E04 qua full-screen intent; `PLAN_REQUIRED` → bỏ, không mở E04 |
+| `elder_mode/` | E01–E04; `background/elder_service.dart` (foreground service): mỗi 60 s `GET /device/me`; nếu có `wearableCode` → quét BLE tên `EC-<code>`, nối, bật notify Heart Rate + `wornState` + `spo2` + `sosButton` + `fallAlert`, đọc pin mỗi 5 phút; mỗi CFG-04 thêm `{bpm, spo2, worn, battery, time}` vào đệm RAM (≤ 3600 bản ghi = 1 giờ) và `POST /device/heart-rate` gửi tối đa 300 bản cũ nhất, thành công thì xóa phần đã gửi. `sosButton` / `fallAlert` = 1 → gọi đúng hàm gửi SOS của E03 với `cause` `SOS` / `FALL` (GPS, thử lại mỗi 10 s) và mở E04 qua full-screen intent; `PLAN_REQUIRED` → bỏ, không mở E04 |
 | `family_mode/` | F04–F19 |
 | `responder_mode/` | R01–R03 |
 

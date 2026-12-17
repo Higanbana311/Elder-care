@@ -60,7 +60,7 @@ class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
   void initState() {
     super.initState();
     load();
-    heartRateTimer = Timer.periodic(const Duration(seconds: 3), (_) => loadHeartRate());
+    heartRateTimer = Timer.periodic(const Duration(seconds: 1), (_) => loadHeartRate()); // CFG-04
   }
 
   @override

@@ -100,7 +100,7 @@ không phải thư mục (ADR-19). Model chỉ được service cùng nhóm ghi;
 ### 3.2 App một APK, ba chế độ
 - **Chọn chế độ khi mở** (FSD §3.1): có khóa thiết bị → Chế độ NCT; có phiên → theo vai trò `FAMILY` / `RESPONDER`; không → E01.
 - **Dịch vụ nền** (`flutter_foreground_task`) **chỉ chạy trên máy NCT**: kết nối vòng tay có tên `EC-<mã vòng>` (mã lấy từ
-  `GET /device/me` mỗi 60 s), gửi `POST /device/heart-rate` mỗi CFG-04 (lô gồm các bản ghi chưa gửi, đệm RAM ≤ 1 giờ).
+  `GET /device/me` mỗi 60 s), gửi `POST /device/heart-rate` mỗi CFG-04 (lô ≤ 300 bản ghi chưa gửi cũ nhất, đệm RAM ≤ 1 giờ).
   Nhận notify `sosButton` / `fallAlert` từ vòng → lấy GPS → `POST /device/sos` với `cause` `SOS` / `FALL` → mở E04 (CR-05).
 - Máy người thân / hiện trường **không** có dịch vụ nền; nhận việc qua FCM.
 
@@ -150,7 +150,7 @@ sequenceDiagram
   thứ hai lỗi trùng khóa → chuyển sang gộp.
 
 ### 4.3 Nhịp tim (FR-31, FR-42)
-1. Vòng tay notify nhịp tim và SpO2 mỗi 1 s → máy NCT lấy giá trị mới nhất mỗi CFG-04 (3 s) kèm `spo2`, `worn`, `battery`.
+1. Vòng tay notify nhịp tim và SpO2 mỗi 1 s → máy NCT lấy giá trị mới nhất mỗi CFG-04 (1 s) kèm `spo2`, `worn`, `battery`.
    SpO2 chỉ lưu và hiển thị, không vào quy tắc bất thường (D-56).
 2. `POST /device/heart-rate {readings[]}` → `heartRate.service`: kiểm gói **Advanced** còn hiệu lực (QT-11) → `insertMany` vào
    time-series → cập nhật `wearables.lastSeenAt`, `battery`, `worn`.

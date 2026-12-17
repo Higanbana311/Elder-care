@@ -3,7 +3,8 @@
 // Bước 1: E03 nhận wearableCode từ GET /device/me → setCode(code)
 // Bước 2: quét BLE tên = mã vòng (vd "EC-0001"), nối, đọc đặc tính wearableCode để chắc đúng vòng
 // Bước 3: bật notify nhịp tim / đang đeo / SpO2 / nút SOS / ngã; đọc pin lúc nối và mỗi 5 phút
-// Bước 4: mỗi CFG-04 (3 giây) thêm 1 bản ghi vào đệm (≤ 1200) và gửi cả đệm POST /device/heart-rate (#46); gửi được thì xóa
+// Bước 4: mỗi CFG-04 (1 giây) thêm 1 bản ghi vào đệm (≤ 3600) và gửi tối đa 300 bản cũ nhất POST /device/heart-rate (#46);
+//         gửi được thì xóa phần đã gửi (mất mạng lâu → mỗi giây gửi bù 300 bản tới khi hết)
 // Bước 5: vòng báo SOS / ngã → triggerSos('SOS' | 'FALL') (gửi luôn, kể cả khi tắt màn hình) → đưa app lên + mở E04
 // Mất kết nối → quét lại sau 5 giây. Một dịch vụ nền (thông báo cố định) giữ app sống khi tắt màn hình.
 // shortcut: BLE chạy trong isolate chính, dịch vụ nền chỉ giữ tiến trình; người dùng vuốt tắt app thì ngắt — chuyển BLE vào
@@ -29,8 +30,9 @@ final _spo2Char = _ec(4);
 final _sosChar = _ec(5);
 final _fallChar = _ec(6);
 
-const _sampleEvery = Duration(seconds: 3); // CFG-04
-const _maxBuffer = 1200; // 1 giờ gửi bù
+const _sampleEvery = Duration(seconds: 1); // CFG-04: vòng cũng tính nhịp tim mỗi 1 giây, gửi nhanh hơn không có số mới
+const _maxBuffer = 3600; // 1 giờ gửi bù
+const _maxBatch = 300; // ~30 KB mỗi lần gửi: dưới giới hạn body 100 KB của backend và HR_MAX_READINGS
 
 // Dịch vụ nền không làm gì: chỉ để Android không dừng app khi tắt màn hình
 @pragma('vm:entry-point')
@@ -213,7 +215,7 @@ class BandService {
     if (_paused || _sending) return;
 
     _sending = true;
-    final batch = List<Map<String, dynamic>>.of(_buffer);
+    final batch = _buffer.take(_maxBatch).toList();
     try {
       await callApi('POST', '/device/heart-rate', {'readings': batch});
       _buffer.removeRange(0, batch.length);

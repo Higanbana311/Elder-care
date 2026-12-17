@@ -1,5 +1,5 @@
 // SCR-C04 — Bảng theo dõi NCT (FR-40, FR-33) — NV theo dõi
-// API: #51 GET /monitor/elders. Tải lại khi có incident.* / elder.updated và mỗi 3 giây (CFG-04).
+// API: #51 GET /monitor/elders. Tải lại khi có incident.* / elder.updated và mỗi 3 giây (cả danh sách nên không theo CFG-04 = 1 giây).
 // Chạm dòng → C05 (chi tiết NCT, nút "Tạo sự cố"); nút "Xử lý" ở dòng có sự cố → C07.
 import { App, Button, Input, Table, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
@@ -10,7 +10,7 @@ import { SOURCE_LABELS, STATUS_LABELS, formatTime } from '../../labels.js'
 import PlanTag from '../../PlanTag.jsx'
 import { useSocketEvent } from '../../socket.js'
 
-const REFRESH_MS = 3000 // CFG-04
+const REFRESH_MS = 3000
 
 export default function C04MonitorPage() {
   const [elders, setElders] = useState(null) // null = đang tải
