@@ -112,7 +112,7 @@ async function sos(elder, { location, cause = 'SOS' } = {}) {
   return { incidentId: incident ? incident.id : null, noPlan: !!noPlan };
 }
 
-// #47 POST /device/incident/ok — NCT tự báo "Tôi ổn", hủy sự cố SOS đang mở của chính mình
+// #93 POST /device/incident/ok — NCT tự báo "Tôi ổn", hủy sự cố đang mở của chính mình (mọi nguồn)
 async function ok(elder) {
   await incidentsService.elderOk(elder._id);
 }

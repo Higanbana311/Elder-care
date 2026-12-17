@@ -48,7 +48,7 @@ router.post(
   controller.heartRate,
 );
 
-// #47 NCT tự báo "Tôi ổn" — hủy sự cố SOS đang mở của chính mình (và nhiệm vụ đang chạy, nếu có)
+// #93 NCT tự báo "Tôi ổn" — hủy sự cố đang mở của chính mình (mọi nguồn) (và nhiệm vụ đang chạy, nếu có)
 router.post(
   '/incident/ok',
   // #swagger.tags = ['Device']

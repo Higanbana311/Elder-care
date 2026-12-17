@@ -1,7 +1,7 @@
 // Điểm bắt đầu của app. Chọn màn mở đầu theo FSD §3.1:
 //   - Máy đã gắn làm máy NCT (có deviceKey) → E03
 //   - Chưa có token trên máy            → E01 (Gắn máy, có nút Đăng nhập)
-//   - Có token → hỏi backend GET /me     → FAMILY: F04 · RESPONDER: R01 · mật khẩu tạm: F03 đổi mật khẩu
+//   - Có token → hỏi backend GET /me     → FAMILY: F04 · RESPONDER: R01 (mật khẩu tạm không chặn — F03 nhắc đổi)
 //   - Token hết hạn / bị thu hồi         → xóa token → E01
 //   - Bị thu hồi khi đang dùng (đổi mật khẩu / đăng xuất ở máy khác, bị khóa) → toast, xóa phiên → F01 (onSessionExpired)
 import 'package:flutter/material.dart';

@@ -1,17 +1,14 @@
 // Sau khi đăng nhập / đăng ký: mở trang chủ theo vai trò (FR-02, FSD §3.1).
+// Mật khẩu tạm (QT-13) không chặn: vào trang chủ như thường, F03 nhắc nên đổi (giống CMS C03).
 import 'package:flutter/material.dart';
 
 import '../family_mode/f04_family_home.dart';
 import '../responder_mode/r01_responder_home.dart';
-import 'f03_account_screen.dart';
 import 'push.dart';
 
 void openHome(BuildContext context, Map<String, dynamic> me) {
   Widget screen;
-  if (me['mustChangePassword'] == true) {
-    // QT-13: tài khoản dùng mật khẩu tạm → phải đổi mật khẩu trước
-    screen = const AccountScreen(forceChangePassword: true);
-  } else if (me['role'] == 'RESPONDER') {
+  if (me['role'] == 'RESPONDER') {
     screen = const ResponderHome(); // R01
   } else {
     screen = const FamilyHome(); // F04

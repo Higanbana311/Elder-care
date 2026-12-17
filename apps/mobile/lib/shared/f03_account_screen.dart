@@ -1,21 +1,19 @@
 // SCR-F03 — Tài khoản (FR-04, FR-05, FR-02)
 // API: #6 GET /me · #7 PUT /me/profile · #8 PUT /me/password · #5 POST /auth/logout
-// forceChangePassword = true: tài khoản đang dùng mật khẩu tạm (QT-13) → chỉ hiện form đổi mật khẩu, không có nút quay lại.
+// Tài khoản đang dùng mật khẩu tạm (me.mustChangePassword — QT-13): không bắt buộc đổi; thẻ Bảo mật có lời nhắc và form đổi
+// mật khẩu mở sẵn (giống CMS C03).
 // Bố cục: đầu trang (chữ cái đầu tên, tên, số điện thoại, vai trò) → thẻ Thông tin cá nhân → thẻ Bảo mật (đổi mật khẩu,
 // chạm để mở form) → thẻ Đăng xuất → phiên bản. Dùng chung cho người thân và nhân viên hiện trường.
 import 'package:flutter/material.dart';
 
 import '../elder_mode/e01_pair_screen.dart';
 import 'api_client.dart';
-import 'open_home.dart';
 import 'push.dart';
 import 'session.dart';
 import 'theme.dart';
 
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key, this.forceChangePassword = false});
-
-  final bool forceChangePassword;
+  const AccountScreen({super.key});
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -45,8 +43,7 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   void initState() {
     super.initState();
-    showPasswordForm = widget.forceChangePassword;
-    if (!widget.forceChangePassword) loadMe();
+    loadMe();
   }
 
   // Tải thông tin tài khoản (#6)
@@ -58,6 +55,7 @@ class _AccountScreenState extends State<AccountScreen> {
         me = data;
         nameController.text = data['fullName'] ?? '';
         dob = data['dob'];
+        if (data['mustChangePassword'] == true) showPasswordForm = true; // mật khẩu tạm → mở sẵn form đổi
       });
     } on ApiError catch (e) {
       setState(() => loadError = e.message);
@@ -123,13 +121,7 @@ class _AccountScreenState extends State<AccountScreen> {
       await session.save(data['token']);
       if (!mounted) return;
       showToast(context, 'Đã đổi mật khẩu', success: true);
-
-      if (widget.forceChangePassword) {
-        // Đổi xong mật khẩu tạm → vào trang chủ
-        final newMe = await callApi('GET', '/me');
-        if (mounted) openHome(context, newMe);
-        return;
-      }
+      me!['mustChangePassword'] = false; // backend đã tắt cờ mật khẩu tạm
       currentController.clear();
       newController.clear();
       confirmController.clear();
@@ -175,24 +167,6 @@ class _AccountScreenState extends State<AccountScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Bắt buộc đổi mật khẩu: chỉ có form, chặn nút Back
-    if (widget.forceChangePassword) {
-      return PopScope(
-        canPop: false,
-        child: Scaffold(
-          appBar: AppBar(title: const Text('Đổi mật khẩu'), automaticallyImplyLeading: false),
-          body: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              const Text('Bạn đang dùng mật khẩu tạm. Vui lòng đổi mật khẩu để tiếp tục.'),
-              const SizedBox(height: 16),
-              ...passwordForm(),
-            ],
-          ),
-        ),
-      );
-    }
-
     return Scaffold(
       appBar: AppBar(title: const Text('Tài khoản')),
       body: buildBody(),
@@ -244,6 +218,12 @@ class _AccountScreenState extends State<AccountScreen> {
         // --- Bảo mật: đổi mật khẩu (FR-04) — chạm dòng để mở form ngay trong thẻ ---
         sectionTitle('Bảo mật'),
         sectionCard([
+          if (me!['mustChangePassword'] == true)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text('Bạn đang dùng mật khẩu tạm do trung tâm cấp. Nên đổi mật khẩu (không bắt buộc).',
+                  style: TextStyle(color: Color(0xFFB26A00), fontWeight: FontWeight.w600)),
+            ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.lock_outline, color: primary),
