@@ -155,6 +155,16 @@ class _ElderHomeState extends State<ElderHome>
     if (hold.status != AnimationStatus.completed) hold.reset();
   }
 
+  // NCT bấm "Tôi ổn" khi đang có sự cố mở: hủy hẳn sự cố (và nhiệm vụ đang chạy, nếu có), nút trở lại SOS bình thường
+  Future<void> confirmOk() async {
+    try {
+      await callApi('POST', '/device/incident/ok');
+      await load();
+    } on ApiError catch (e) {
+      if (mounted) setState(() => error = e.message);
+    }
+  }
+
   Future<void> openHelp() async {
     vibrate?.cancel();
     triggerSos('SOS'); // gửi chạy riêng, E04 chỉ hiện trạng thái
@@ -221,65 +231,91 @@ class _ElderHomeState extends State<ElderHome>
                 ),
                 const Spacer(),
 
-                // 2. Nút SOS: giữ 3 giây
-                Semantics(
-                  button: true,
-                  label: 'Nút SOS. Giữ 3 giây để gọi trợ giúp',
-                  child: Listener(
-                    onPointerDown: (_) => startHold(),
-                    onPointerUp: (_) => stopHold(),
-                    onPointerCancel: (_) => stopHold(),
-                    child: SizedBox(
-                      width: size,
-                      height: size,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Container(
-                            width: size,
-                            height: size,
-                            decoration: const BoxDecoration(
-                              color: emergency,
-                              shape: BoxShape.circle,
+                // 2. Nút SOS: giữ 3 giây — có sự cố đang mở thì thay bằng nút "Tôi ổn" (chạm để hủy sự cố)
+                if (info?['openIncident'] != null)
+                  Semantics(
+                    button: true,
+                    label: 'Nút Tôi ổn. Chạm để báo đã ổn và hủy yêu cầu trợ giúp',
+                    child: GestureDetector(
+                      onTap: confirmOk,
+                      child: Container(
+                        width: size,
+                        height: size,
+                        decoration: const BoxDecoration(color: elderOk, shape: BoxShape.circle),
+                        child: const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.check_circle, color: Colors.white, size: 64),
+                            SizedBox(height: 8),
+                            Text(
+                              'Tôi ổn',
+                              style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Colors.white),
                             ),
-                          ),
-                          AnimatedBuilder(
-                            animation: hold,
-                            builder: (_, _) => SizedBox(
-                              width: size - 16,
-                              height: size - 16,
-                              child: CircularProgressIndicator(
-                                value: hold.value,
-                                strokeWidth: 12,
-                                color: Colors.white,
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Semantics(
+                    button: true,
+                    label: 'Nút SOS. Giữ 3 giây để gọi trợ giúp',
+                    child: Listener(
+                      onPointerDown: (_) => startHold(),
+                      onPointerUp: (_) => stopHold(),
+                      onPointerCancel: (_) => stopHold(),
+                      child: SizedBox(
+                        width: size,
+                        height: size,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              width: size,
+                              height: size,
+                              decoration: const BoxDecoration(
+                                color: emergency,
+                                shape: BoxShape.circle,
                               ),
                             ),
-                          ),
-                          const Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'SOS',
-                                style: TextStyle(
-                                  fontSize: 72,
-                                  fontWeight: FontWeight.bold,
+                            AnimatedBuilder(
+                              animation: hold,
+                              builder: (_, _) => SizedBox(
+                                width: size - 16,
+                                height: size - 16,
+                                child: CircularProgressIndicator(
+                                  value: hold.value,
+                                  strokeWidth: 12,
                                   color: Colors.white,
                                 ),
                               ),
-                              Text(
-                                'Giữ 3 giây',
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  color: Colors.white,
+                            ),
+                            const Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'SOS',
+                                  style: TextStyle(
+                                    fontSize: 72,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
+                                Text(
+                                  'Giữ 3 giây',
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
                 const Spacer(),
 
                 // 3. Trạng thái vòng tay — chỉ khi có vòng

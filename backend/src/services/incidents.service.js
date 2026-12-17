@@ -436,4 +436,32 @@ async function familyRespond(user, incidentId, { response } = {}) {
   return toIncident(user, updated, elder);
 }
 
-module.exports = { notifyClosed, raise, saveEvidence, openOf, reassignOpen, handleDetection, list, get, createManual, start, recordExternal, close, familyRespond };
+// Máy NCT tự báo "Tôi ổn": hủy hẳn sự cố đang mở của chính mình + nhiệm vụ đang chạy (nếu có), NV hiện trường về Rảnh.
+// Giống nhánh SELF_HANDLE của familyRespond nhưng do chính NCT bấm, không cần canAccessIncident (NCT chỉ đụng sự cố của mình).
+async function elderOk(elderId) {
+  const open = (await openOf([elderId])).get(elderId.toString());
+  if (!open) throw new AppError('INCIDENT_CLOSED');
+  const now = new Date();
+  let updated;
+  let mission;
+  await mongoose.connection.transaction(async (session) => {
+    updated = await Incident.findOneAndUpdate(
+      { _id: open.id, status: { $ne: 'CLOSED' } },
+      { $set: { status: 'CLOSED', result: 'ELDER_OK', closedAt: now }, $push: { timeline: { at: now, action: 'ELDER_OK' } } },
+      { new: true, session },
+    );
+    if (!updated) return;
+    mission = await RescueMission.findOneAndUpdate(
+      { incidentId: updated._id, status: { $in: ['ASSIGNED', 'HANDLING'] } },
+      { status: 'CANCELLED', cancelledAt: now, cancelledBy: 'ELDER', cancelReason: 'NCT tự báo đã ổn' },
+      { new: true, session },
+    );
+    if (mission) await User.updateOne({ _id: mission.responderId }, { availability: 'AVAILABLE' }, { session });
+  });
+  if (!updated) throw new AppError('INCIDENT_CLOSED');
+  socket.emitIncidentUpdated(updated);
+  if (mission) await notifications.notify([mission.responderId], 'MISSION_CANCELLED', mission._id, { elderId });
+  await notifications.notify(await notifications.familyOf(elderId), 'INCIDENT_CLOSED', updated._id, { elderId });
+}
+
+module.exports = { notifyClosed, raise, saveEvidence, openOf, reassignOpen, handleDetection, list, get, createManual, start, recordExternal, close, familyRespond, elderOk };

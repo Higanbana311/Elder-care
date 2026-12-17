@@ -15,7 +15,7 @@ const missionSchema = new mongoose.Schema(
     handlingAt: { type: Date },
     completedAt: { type: Date },
     cancelledAt: { type: Date },
-    cancelledBy: { type: String, enum: ['MONITOR', 'FAMILY'] },
+    cancelledBy: { type: String, enum: ['MONITOR', 'FAMILY', 'ELDER'] },
     cancelReason: { type: String },
     note: { type: String }, // ghi chú khi hoàn tất
   },

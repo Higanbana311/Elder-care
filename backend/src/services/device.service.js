@@ -112,4 +112,9 @@ async function sos(elder, { location, cause = 'SOS' } = {}) {
   return { incidentId: incident ? incident.id : null, noPlan: !!noPlan };
 }
 
-module.exports = { checkDevice, pair, me, setPushToken, sos };
+// #47 POST /device/incident/ok — NCT tự báo "Tôi ổn", hủy sự cố SOS đang mở của chính mình
+async function ok(elder) {
+  await incidentsService.elderOk(elder._id);
+}
+
+module.exports = { checkDevice, pair, me, setPushToken, sos, ok };

@@ -27,4 +27,10 @@ async function heartRate(req, res) {
   res.json({ data: await heartRateService.ingest(elder, req.body) });
 }
 
-module.exports = { pair, me, setPushToken, sos, heartRate };
+async function ok(req, res) {
+  const elder = await deviceService.checkDevice(req);
+  await deviceService.ok(elder);
+  res.status(204).end();
+}
+
+module.exports = { pair, me, setPushToken, sos, heartRate, ok };

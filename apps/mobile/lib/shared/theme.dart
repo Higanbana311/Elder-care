@@ -18,6 +18,7 @@ final appTheme = ThemeData(
 // Chế độ NCT (design.md §2.1, SRS: tương phản ≥ 7:1) — chỉ dùng: chữ đen / nền trắng, nút primaryStrong, SOS và lỗi emergency
 const primaryStrong = Color(0xFF08545C);
 const emergency = Color(0xFFA8201A);
+const elderOk = Color(0xFF1B5E20); // nút "Tôi ổn" khi NCT tự hủy sự cố — đủ đậm cho chữ trắng ≥ 7:1
 const textElder = Color(0xFF000000);
 final elderTheme = appTheme.copyWith(
   scaffoldBackgroundColor: Colors.white,
