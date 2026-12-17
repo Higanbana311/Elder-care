@@ -1,7 +1,13 @@
 # HLD — ElderCare
 
-| Phiên bản | v2.3 | Ngày | 2026-12-07 | Người viết | SA | Trạng thái | DONE — chờ duyệt CR-05 |
+| Phiên bản | v2.4 | Ngày | 2026-12-17 | Người viết | SA | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
 |-----------|------|------|------------|------------|----|-----------|------------------|
+
+> **v2.4 (2026-12-17 — rà code `dev`, sửa theo cách hệ thống đang chạy):** **bỏ TOTP** (ADR-25 sửa — code bỏ 2026-12-09);
+> **camera Imou qua cloud** + backend chuyển tiếp HLS (ADR-30); **Admin duyệt camera**; **kiểm tra vòng "Chờ kiểm tra"** tách
+> khỏi sự cố (ADR-31); job 60 s làm thêm Imou / chờ kiểm tra / cảnh báo tháo vòng; NCT tự hủy sự cố ("Tôi ổn"). Hạ tầng §6 theo
+> thực tế: **không có Docker Compose** trong repo — backend chạy Node trên PC nhóm (Windows), CMS build + `vite preview`, MediaMTX
+> là container Docker riêng, AI chạy venv trên một máy; `/internal/*` chung cổng 3000.
 
 Căn cứ: [SRS v2.0](../ba/SRS.md) · [techstack v2.0](techstack.md). Chi tiết dữ liệu / API ở [LLD v2.0](LLD.md),
 [api-spec v2.0](api-spec.md). Sơ đồ trực quan: [architecture.html](architecture.html).
@@ -40,23 +46,29 @@ Căn cứ: [SRS v2.0](../ba/SRS.md) · [techstack v2.0](techstack.md). Chi tiế
 flowchart LR
   subgraph Home["Nhà NCT"]
     CAM["Camera IP (RTSP)"]
+    IMC["Camera Imou (Wi-Fi)"]
     BAND["Vòng tay nRF52840"] -- BLE --> EPH["Máy NCT<br/>(app — Chế độ NCT)"]
   end
-  subgraph PC["PC dự án — Docker Compose"]
-    BE["backend<br/>Express 5 + Socket.IO<br/>+ file tĩnh CMS"]
-    AI["ai<br/>Python + YOLO26-pose"]
-    MTX["mediamtx<br/>RTSP → HLS"]
-    AI -- REST nội bộ --> BE
+  subgraph PC["PC nhóm (Windows)"]
+    BE["backend :3000<br/>Express 5 + Socket.IO"]
+    WEB["CMS (vite preview :80)"]
+    AI["ai (venv)<br/>Python + YOLO26-pose"]
+    MTX["mediamtx (Docker)<br/>RTSP → HLS, chỉ camera RTSP"]
+    AI -- REST /api/v1/internal --> BE
     MTX -- hook xác thực --> BE
   end
   CAM -- RTSP (LAN) --> AI
   CAM -- RTSP (LAN) --> MTX
+  IMC -- cloud hãng --> IMOU["Imou Open Platform"]
+  BE <-- gắn / gỡ, online, link HLS --> IMOU
+  AI -- HLS --> IMOU
   EPH -- HTTPS --> F
   FAM["App — người thân"] -- HTTPS --> F
   RES["App — nhân viên hiện trường"] -- HTTPS --> F
   CMS["Web CMS<br/>(Admin, NV theo dõi)"] -- HTTPS + WSS --> F
-  F["Tailscale Funnel<br/>*.ts.net"] --> BE
-  F --> MTX
+  F["Tailscale Funnel<br/>eldercare.*.ts.net"] -- "/api /live /socket.io" --> BE
+  F -- "/" --> WEB
+  BE -- "/live/cam_*" --> MTX
   BE -- push --> FCM["FCM"] -.-> EPH & FAM & RES
   BE -- TLS (IP được cho phép) --> DB[("MongoDB Atlas M0<br/>MongoDB 8")]
   BE <-- tệp / URL ký --> CLD["Cloudinary"]
@@ -68,10 +80,11 @@ flowchart LR
 
 | Thành phần | Trách nhiệm | Công nghệ |
 |-----------|-------------|-----------|
-| `backend` | Mọi API, phân quyền, sự cố, nhiệm vụ, thanh toán, push, Socket.IO CMS, phục vụ file tĩnh CMS, vòng kiểm thiết bị 60 s | Express 5, Mongoose 8 |
-| MongoDB Atlas (ngoài PC — CR-04) | Dữ liệu (14 collection — LLD §1) | Atlas M0, MongoDB 8, replica set có sẵn |
-| `ai` | Lấy danh sách camera cần phân tích mỗi 60 s, đọc RTSP, phát hiện ngã, gửi ảnh + clip; báo trạng thái camera | Python 3.12, YOLO26-pose, OpenCV |
-| `mediamtx` | Chuyển RTSP → HLS cho xem trực tiếp; hỏi backend mỗi lần mở luồng | MediaMTX 1.x |
+| `backend` | Mọi API, phân quyền, sự cố, nhiệm vụ, thanh toán, push, Socket.IO CMS, chuyển tiếp `/live/*` (MediaMTX cho RTSP, cloud Imou cho Imou), gắn camera Imou, vòng kiểm thiết bị 60 s | Express 5, Mongoose 8 |
+| MongoDB Atlas (ngoài PC — CR-04) | Dữ liệu (17 collection — LLD §1) | Atlas M0, MongoDB 8, replica set có sẵn |
+| `ai` | Lấy danh sách camera (đã duyệt) mỗi 60 s, đọc RTSP / HLS Imou, phát hiện ngã, gửi ảnh + clip (vẽ bộ xương khi `AI_DRAW=1`); báo trạng thái camera | Python 3.12, YOLO26-pose, OpenCV, ffmpeg |
+| `mediamtx` | Chuyển RTSP → HLS cho xem trực tiếp camera **RTSP**; hỏi backend mỗi lần mở luồng | MediaMTX 1.x |
+| Imou Open Platform (ngoài) | Tài khoản ElderCare giữ camera Imou của người nhà; trạng thái online; link HLS | REST API hãng (`IMOU_*`) |
 | App Android | 3 chế độ; dịch vụ nền máy NCT (BLE + gửi nhịp tim) | Flutter |
 | Web CMS | 2 vai trò; realtime qua Socket.IO | React + Vite + Ant Design |
 | Vòng tay | Đo nhịp tim, SpO2, đeo, pin; phát hiện ngã; nút SOS; BLE GATT | nRF52840 + MAX30102 + MPU6050 |
@@ -83,24 +96,24 @@ không phải thư mục (ADR-19). Model chỉ được service cùng nhóm ghi;
 
 | Nhóm | Việc | Collection ghi | FR |
 |------|------|----------------|----|
-| `auth` | Đăng ký, đăng nhập, TOTP, đổi mật khẩu, hồ sơ cá nhân, push token | `users`, `profiles` | FR-01..05 |
+| `auth` | Đăng ký, đăng nhập, đổi mật khẩu, hồ sơ cá nhân, push token (không TOTP) | `users`, `profiles` | FR-01, FR-02, FR-04, FR-05 |
 | `elders` | Hồ sơ NCT, mã gắn máy, gỡ máy, danh sách theo dõi (C04) | `elders` | FR-10, FR-12, FR-40 |
-| `medicalRecords` | Hồ sơ y tế + tệp | `medical_records` | FR-11 |
-| `cameras` | Camera, phiên xem trực tiếp, trạng thái từ AI | `cameras` | FR-13, FR-41, FR-33 |
-| `wearables` | Ghép / gỡ vòng, kho vòng (Admin) | `wearables` | FR-14, FR-63 |
+| `medicalRecords` | Hồ sơ y tế (lần khám Mẫu số 03) + tệp | `medical_records` | FR-11 |
+| `cameras` (+ `imou`, `imouLive`) | Camera RTSP / Imou, duyệt camera (Admin), phiên xem trực tiếp, trạng thái từ AI / cloud | `cameras` | FR-13, FR-41, FR-33, FR-63 |
+| `wearables` (+ `notWorn`) | Ghép / gỡ vòng, kho vòng (Admin, Excel, nhật ký), giám sát đeo vòng, báo nhân viên trực, kiểm tra vòng chờ kiểm tra (`wearable-checks`) | `wearables`, `wearable_events`, `wearable_reports` | FR-14, FR-63, FR-66 |
 | `heartRate` | Nhận nhịp tim từ máy NCT, quy tắc bất thường, truy vấn biểu đồ | `heart_rate_readings` | FR-31, FR-42 |
 | `device` | API cho máy NCT: gắn máy, `me`, SOS, nhịp tim (gọi `heartRate`, `incidents`) | `elders.device` (qua `elders`) | FR-12, FR-32 |
-| `billing` | Gói (Admin), đăng ký gói, đơn, IPN VNPay/MoMo | `service_packages`, `subscriptions`, `payments` | FR-20..22, FR-62 |
+| `billing` | Gói (Admin, lịch sử sửa), đăng ký gói, đơn, IPN VNPay/MoMo | `service_packages`, `package_histories`, `subscriptions`, `payments` | FR-20..22, FR-62 |
 | `incidents` | Tạo / gộp sự cố từ mọi nguồn, xử lý, đóng, lịch sử, media | `incidents`, `media` | FR-30, FR-43..45 |
 | `missions` | Điều / hủy nhiệm vụ, trạng thái hiện trường, Rảnh/Bận | `rescue_missions`, `users.availability` (qua `users` service) | FR-44, FR-50..53 |
 | `notifications` | Lưu thông báo + gọi `utils/push.js` + phát Socket.IO | `notifications` | FR-55, FR-43 |
 | `admin` | Tài khoản người thân / nhân viên, phân công, thống kê | `users`, `elders.assignedTo` (qua service) | FR-60, FR-61, FR-64, FR-65 |
-| `internal` | API cho `ai` và `mediamtx` | — (gọi service khác) | FR-30, FR-33, FR-41 |
+| `internal` | API cho `ai` và `mediamtx` (`/api/v1/internal/*`, cùng cổng 3000) | — (gọi service khác) | FR-30, FR-33, FR-41 |
 
 ### 3.2 App một APK, ba chế độ
 - **Chọn chế độ khi mở** (FSD §3.1): có khóa thiết bị → Chế độ NCT; có phiên → theo vai trò `FAMILY` / `RESPONDER`; không → E01.
 - **Dịch vụ nền** (`flutter_foreground_task`) **chỉ chạy trên máy NCT**: kết nối vòng tay có tên `EC-<mã vòng>` (mã lấy từ
-  `GET /device/me` mỗi 60 s), gửi `POST /device/heart-rate` mỗi CFG-04 (lô ≤ 300 bản ghi chưa gửi cũ nhất, đệm RAM ≤ 1 giờ).
+  `GET /device/me` mỗi 60 s và ngay khi có push `WEARABLE_CHANGED`), gửi `POST /device/heart-rate` mỗi CFG-04 (1 s; lô ≤ 300 bản ghi chưa gửi cũ nhất, đệm RAM ≤ 1 giờ).
   Nhận notify `sosButton` / `fallAlert` từ vòng → lấy GPS → `POST /device/sos` với `cause` `SOS` / `FALL` → mở E04 (CR-05).
 - Máy người thân / hiện trường **không** có dịch vụ nền; nhận việc qua FCM.
 
@@ -206,69 +219,84 @@ sequenceDiagram
 ```
 
 ### 4.6 Xem camera trực tiếp (FR-41)
-1. App / CMS `POST /cameras/:id/live` → kiểm quyền (QT-02) và camera `ONLINE` → tạo **token phiên xem** (JWT ngắn hạn CFG-11, chứa
-   `cameraId`) → trả `hlsUrl = https://<funnel>/live/cam_<id>/index.m3u8?token=…`.
-2. MediaMTX đọc RTSP theo path `cam_<id>` mà backend khai qua **API điều khiển MediaMTX** khi thêm / sửa / xóa camera và lúc
-   khởi động (`source` = `rtspUrl` đã giải mã, `sourceOnDemand: yes` — chỉ kéo luồng khi có người xem; LLD §2.4) và gọi hook
-   `POST /internal/live-auth {path, query}` mỗi lần có người mở luồng → backend kiểm token → 200 / 401.
+1. App / CMS `POST /cameras/:id/live` → kiểm quyền (QT-02), camera **đã duyệt**, bật và `ONLINE` → tạo **token phiên xem** (JWT
+   ngắn hạn CFG-11, chứa `cameraId`) → trả `hlsUrl` + `token` (trình phát gửi ở header `Authorization`).
+2. **Camera RTSP:** `hlsUrl = https://<funnel>/live/cam_<id>/index.m3u8?token=…`; backend chuyển tiếp `/live/*` sang HLS MediaMTX.
+   MediaMTX đọc RTSP theo path `cam_<id>` mà backend khai qua **API điều khiển MediaMTX** cho camera bật + đã duyệt (khi thêm / sửa
+   / xóa / duyệt và lúc khởi động; `sourceOnDemand: yes` — LLD §2.4) và gọi hook `POST /api/v1/internal/live-auth {path, query}`
+   mỗi lần có người đọc luồng → backend kiểm token → 200 / 401.
+3. **Camera Imou (ADR-30):** backend hỏi cloud camera có online, lấy link HLS của cloud (nhớ trong bộ nhớ) → `hlsUrl =
+   https://<funnel>/live/imou/cam_<id>/index.m3u8?token=…`; backend tải playlist của cloud, đổi mỗi đoạn thành
+   `…/seg?u=<base64url>&token=` và chuyển tiếp đoạn video (chỉ tới máy chủ Imou — chống SSRF). **Không cần MediaMTX.**
 
-### 4.7 Đăng nhập Admin có TOTP (FR-02, FR-03)
-`POST /auth/login` đúng mật khẩu + vai trò `ADMIN` → trả `{totpRequired, totpSetup, tempToken}` (JWT 5 phút, `purpose: totp`)
-→ C02 → lần đầu `POST /auth/totp/setup` (sinh secret, lưu tạm mã hóa, trả `otpauthUrl` + ảnh QR) → `POST /auth/totp/verify
-{code}` (`otplib.authenticator.verify`, cửa sổ ±1) → lưu `totpEnabled=true` → trả token CMS.
+### 4.7 Đăng nhập (FR-02) — Admin không còn TOTP
+`POST /auth/login {phone, password, channel}` → kiểm khóa tạm CFG-10, mật khẩu (argon2id), trạng thái, kênh ↔ vai trò → trả
+`{token, me}` cho mọi vai trò. TOTP cho Admin (FR-03, ADR-25 cũ) **bỏ 2026-12-09**. Mật khẩu tạm (`mustChangePassword`) không chặn
+API — app (F03) và CMS (C03) chỉ nhắc nên đổi (QT-13).
 
-### 4.8 Vòng kiểm thiết bị (FR-33)
-`jobs/deviceMonitor.js`: `setInterval(check, 60_000)` khởi động cùng backend. Mỗi lần: tìm vòng tay `ASSIGNED` có `lastSeenAt <
-now − CFG-05` và `offlineNotified=false` → push `DEVICE_OFFLINE` người thân, đặt `offlineNotified=true` (có dữ liệu mới thì
-đặt lại `false`); tương tự máy NCT (`elders.device.lastSeenAt`). Camera: `ai` báo trạng thái khi đổi → `cameras.service` push ngay.
-Đây là **việc định kỳ duy nhất** của hệ thống (ADR-22).
+### 4.8 Vòng kiểm thiết bị (FR-33, FR-63, FR-13)
+`jobs/deviceMonitor.js`: `setInterval(checkOnce, 60_000)` khởi động cùng backend. Mỗi lượt: (1) vòng tay `ASSIGNED` / máy NCT có
+`lastSeenAt < now − CFG-05` chưa báo → đánh dấu `offlineNotified` trước rồi push `DEVICE_OFFLINE` người thân (có dữ liệu mới thì đặt
+lại `false`); (2) hỏi cloud Imou trạng thái camera Imou → đổi ONLINE / OFFLINE (OFFLINE thì push); (3) vòng `ASSIGNED` không tín hiệu
+quá CFG-19 (24 giờ) → `PENDING_CHECK`; (4) vòng tháo ≥ CFG-18 (12 giờ) → socket `wearable.notWorn` tới Admin, nhắc lại mỗi 12 giờ.
+Camera RTSP: `ai` báo trạng thái khi đổi → `cameras.service` push ngay. Đây là **việc định kỳ duy nhất** của hệ thống (ADR-22).
+
+### 4.9 Kiểm tra vòng "Chờ kiểm tra" (FR-66, ADR-31)
+Admin "Báo nhân viên trực" (`wearable_reports` `OPEN`, socket `wearable.report` tới NV theo dõi phụ trách) → NV theo dõi tiếp nhận →
+điều NV hiện trường (push `WEARABLE_CHECK_ASSIGNED`, không đổi Rảnh / Bận) → NV hiện trường (R04) hoặc NV theo dõi cập nhật kết
+quả → vòng `ASSIGNED` / `BROKEN` / `LOST`, lần báo `RESOLVED`, push `WEARABLE_CHECK_DONE` người thân, socket `wearable.updated`
+tới Admin + NV theo dõi.
 
 ## 5. Tích hợp ngoài
 
 | Tích hợp | Hướng | Giao thức / xác thực | Ghi chú |
 |----------|-------|----------------------|---------|
-| `ai` → backend | `GET /internal/cameras`, `POST /internal/detections`, `PUT /internal/cameras/:id/status` | REST trong mạng Docker, **cổng 3001** (Funnel không map), header `X-Service-Token` | Không qua Funnel; `ai` thử lại 3 lần, giữ phát hiện trong RAM ≤ 5 phút |
-| `mediamtx` → backend | `POST /internal/live-auth` | HTTP hook (`authMethod: http`) | §4.6 |
-| Socket.IO | backend → CMS | namespace `/cms`, xác thực token CMS khi `connection`; room `user:<id>`, `monitors` | Sự kiện: `incident.new`, `incident.updated`, `elder.updated` (api-spec §4) |
-| FCM | backend → app | `firebase-admin` service account | `utils/push.js` — 1 hàm (D-50) |
+| `ai` → backend | `GET /api/v1/internal/cameras`, `POST …/detections`, `PUT …/cameras/:id/status` | REST tới `BACKEND_URL` (mặc định `http://localhost:3000/api/v1`), **cùng cổng 3000** với API, header `X-Service-Token` | `ai` thử lại 3 lần mỗi 5 s; chỉ một máy chạy AI |
+| `mediamtx` → backend | `POST /api/v1/internal/live-auth` | HTTP hook (`authMethod: http`); MediaMTX nghe API 9997 + HLS 8888 chỉ trong máy | §4.6 |
+| Imou Open Platform | backend ↔ cloud hãng; `ai` → HLS của cloud | `IMOU_APP_ID` / `IMOU_APP_SECRET` / `IMOU_DATACENTER=sg` (token API tự lấy) | `imou.service`: gắn / gỡ camera (serial + Safety Code), online, link HLS; `imouLive.service`: chuyển tiếp HLS |
+| Socket.IO | backend → CMS | namespace `/cms`, xác thực token CMS khi `connection`; room `user:<id>`, `monitors`, `admins` | Sự kiện: `incident.new`, `incident.updated`, `elder.updated`, `wearable.notWorn`, `wearable.report`, `wearable.updated` (api-spec §4) |
+| FCM | backend → app | `firebase-admin` service account (`FIREBASE_SERVICE_ACCOUNT`); app cần `--dart-define=FIREBASE_*` | `utils/push.js` — 1 hàm (D-50); kênh `sos` / `mission` / `general` |
 | Cloudinary | backend ↔ Cloudinary | `CLOUDINARY_URL` | `utils/media.js` — upload / signedUrl / destroy; thư mục `eldercare/incidents/<id>`, `eldercare/medical/<elderId>` |
 | VNPay / MoMo | 2 chiều | HMAC-SHA512 / HMAC-SHA256 | IPN qua Funnel; return URL chỉ hiện trang "Quay lại ứng dụng" |
-| Vòng tay | BLE GATT → máy NCT | Just Works | techstack §3.5, LLD §2.5 |
+| Vòng tay | BLE GATT → máy NCT | Just Works | techstack §3.5, LLD §2.8 |
 | MongoDB Atlas | backend → Atlas | `MONGO_URI` (`mongodb+srv`, TLS, user `eldercare_app` quyền readWrite) | Network Access chỉ cho IP máy nhóm + PC demo (ADR-28) |
 
 ## 6. Hạ tầng & môi trường
 
 | Hạng mục | Giá trị |
 |----------|---------|
-| Container | `backend` (3000 ra Funnel; 3001 chỉ `/internal/*` trong mạng Docker), `ai` (GPU, không mở cổng), `mediamtx` (8888 HLS, 8554 RTSP nội bộ) |
-| Ra ngoài | Tailscale Funnel: `https://<máy>.ts.net/` → backend 3000 (API, CMS, Socket.IO); `/live/` → mediamtx 8888 |
+| Tiến trình (PC nhóm, Windows) | `backend` — `npm start` (Node 24, cổng 3000: API, Socket.IO, `/live/*`, `/api/v1/internal/*`); `cms` — `npm run build` + `vite preview` cổng 80; `mediamtx` — container Docker `--restart unless-stopped` (API 9997, HLS 8888 chỉ `127.0.0.1`; chỉ cần cho camera RTSP); `ai` — `python main.py` trong venv trên **một** máy có GPU (không mở cổng). **Repo không có Docker Compose** (kế hoạch ban đầu của techstack) |
+| Ra ngoài | Tailscale Funnel `https://eldercare.<tailnet>.ts.net`: `/` → CMS :80; `/api`, `/live`, `/socket.io` → backend :3000. `PUBLIC_URL` và `API_URL` của APK bản phát hành dùng địa chỉ này |
+| Dev | Backend `npm run dev` (`node --watch`); CMS `npm run dev` (Vite 5173, proxy `/api`, `/live`, `/socket.io` → 3000); app `flutter run --dart-define=API_URL=…` |
 | Môi trường | Chỉ 1 môi trường demo (= UAT); dữ liệu seed giả; khóa sandbox |
-| Khởi động | `docker compose up -d`; `restart: unless-stopped`; script seed tạo Admin đầu tiên + gói mẫu + vòng tay mẫu |
-| CSDL | MongoDB Atlas M0, database `eldercare`. Test tự động chạy trên Mongo local (`eldercare_test`) |
+| Khởi động | Script trên PC nhóm: `git pull` → `docker start mediamtx` → chạy backend + CMS preview (không tự chạy lại sau khi khởi động lại máy). `npm run seed` tạo Admin đầu tiên + gói mẫu + vòng tay mẫu + NCT demo |
+| CSDL | MongoDB Atlas M0, database `eldercare`. Test tự động (Jest) chạy trên `mongodb-memory-server` (replica set trong bộ nhớ) — không đụng Atlas |
 | Sao lưu | `mongodump --uri <Atlas>` hằng ngày về PC (Task Scheduler) giữ 7 bản — M0 không có sao lưu tự động |
 
 ## 7. Xuyên suốt (cross-cutting)
 
 ### 7.1 Xác thực & phân quyền
 - **Không dùng middleware riêng** — kiểm tra nằm trong service, dòng đầu controller gọi: `authService.checkLogin(req)` — kiểm JWT,
-  `tokenVersion`, `status`, `mustChangePassword`; vai trò do từng service kiểm (`FORBIDDEN`); `deviceService.checkDevice(req)` — kiểm
+  `tokenVersion`, `status` (không chặn `mustChangePassword`); vai trò do từng service kiểm (`FORBIDDEN`); `deviceService.checkDevice(req)` — kiểm
   `X-Device-Key` (băm SHA-256 so với `elders.device.keyHash`); `authService.checkServiceToken(req)` — `X-Service-Token`.
 - **Quan hệ dữ liệu** (QT-02) kiểm trong **service** bằng 3 hàm dùng chung `utils/access.js`: `canAccessElder(user, elder)`,
   `canAccessIncident(user, incident)`, `canAccessMission(user, mission)` — sai → `FORBIDDEN`.
 - CMS và app dùng cùng `POST /auth/login`, phân biệt bằng `channel` (CMS chỉ nhận `ADMIN`/`MONITOR`; app chỉ `FAMILY`/`RESPONDER`).
 
 ### 7.2 Bảo vệ dữ liệu
-- AES-256-GCM (`utils/crypto.js`) cho `cameras.rtspUrl`, `medical_records.medicalHistory`, `users.totpSecret`.
+- AES-256-GCM (`utils/crypto.js`) cho `cameras.rtspUrl`, `medical_records.exam`, `elders.idNumberEnc` / `conditions` / `otherCondition` / `familyHistory` / `treatment`. Safety Code camera Imou không lưu.
 - Media Cloudinary `authenticated`, API chỉ trả URL có chữ ký 1 giờ (QT-16).
-- Push không PII (QT-15). Log không PII (`pino` redact `phone`, `password`, `rtspUrl`, `medicalHistory`).
+- Push không PII (QT-15); nội dung có tên NCT chỉ nằm ở bản ghi `notifications` (xem sau đăng nhập). Log bằng `console` — code
+  không log mật khẩu / RTSP / hồ sơ y tế (không có thư viện log riêng).
 - TTL 30 ngày cho `heart_rate_readings`.
 
 ### 7.3 Log, giám sát, lỗi
 - Hàm xử lý lỗi duy nhất (cuối `app.js`) chuyển `AppError(code, httpStatus, message)` thành envelope lỗi (api-spec §1.3).
-- Healthcheck `GET /health` (backend + Mongo) cho Docker.
+- Healthcheck `GET /health` (backend + Mongo). Luồng HLS đứt giữa chừng chỉ đóng yêu cầu đó (`stream.pipeline`), camera dữ liệu hỏng
+  không làm sập lúc khởi động.
 
 ### 7.4 Cấu hình
-- Hằng số nghiệp vụ CFG-01..15 trong `config/constants.js` (CFG-16 SĐT hỗ trợ là hằng số của app / CMS) (không có màn cấu hình — D-41); bí mật trong `.env`.
+- Hằng số nghiệp vụ CFG-01..15, CFG-18, CFG-19 trong `config/constants.js` (CFG-16 SĐT hỗ trợ là hằng số của app / CMS) (không có màn cấu hình — D-41); bí mật trong `.env`.
 
 ## 8. Quyết định kiến trúc (ADR ngắn)
 
@@ -290,10 +318,10 @@ ADR-12 (thay bằng ADR-24), ADR-15, ADR-16 (bỏ ngưỡng trên máy NCT và n
 - **ADR-22 — Bỏ bộ hẹn giờ; trạng thái theo thời gian tính khi đọc.** Bối cảnh: không còn đếm ngược, lặp chuông, leo thang,
   báo cáo tuần. → Hạn gói (QT-03), hạn đơn (CFG-09), hạn QR (CFG-01) so với `now` lúc đọc; chỉ còn `deviceMonitor` 60 s.
   → Bớt 1 collection, 14 loại job, `node-cron`; nhóm không phải giải thích bộ chạy job.
-- **ADR-23 — Quyền dữ liệu theo phân công.** Bối cảnh: D-44, QT-02. → `utils/access.js` 3 hàm; Admin không xem dữ liệu sức khỏe.
+- **ADR-23 — Quyền dữ liệu theo phân công.** Bối cảnh: D-44, QT-02. → `utils/access.js` 3 hàm; Admin không xem dữ liệu sức khỏe. (Ngoại lệ 2026-12-13, NFR-16: biểu đồ nhịp tim 24 giờ ở C12 → Vòng tay → Đang dùng, API riêng #85.)
 - **ADR-24 — Socket.IO chỉ cho CMS; app dùng FCM + tải lại.** Bối cảnh: app không còn màn cần cập nhật tức thì (bỏ chuông, tiến
   trình ca realtime); D-50 muốn push đơn giản. → 1 namespace `/cms`; R02 / F19 tải lại khi có push hoặc mỗi 10 s.
-- **ADR-25 — Không OTP; TOTP cho Admin.** Bối cảnh: D-46, D-47. → `otplib`; khôi phục TOTP bằng script máy chủ. → Rủi ro mạo
+- **ADR-25 — Không OTP; ~~TOTP cho Admin~~ (sửa 2026-12-09: bỏ TOTP, Admin chỉ dùng mật khẩu + khóa tạm CFG-10).** Bối cảnh: D-46, D-47. → ~~`otplib`; khôi phục TOTP bằng script máy chủ~~. → Rủi ro mạo
   danh SĐT (RT-09) chấp nhận ở demo.
 - **ADR-26 — Media trên Cloudinary, backend là nơi duy nhất giữ khóa.** Bối cảnh: Cloudinary là actor trong RDS. → `ai` gửi tệp
   cho backend, backend tải lên; tạo sự cố không chờ tải lên xong (§4.2). → Ảnh trong nhà ra khỏi PC (RT-10), giảm bằng
@@ -305,6 +333,18 @@ ADR-12 (thay bằng ADR-24), ADR-15, ADR-16 (bỏ ngưỡng trên máy NCT và n
   phát hiện ngã và có nút SOS; BLE không gửi được chuỗi gia tốc 50 Hz lên server mà vẫn tiết kiệm pin. → Ngưỡng CFG-17 chạy
   trên vòng, chỉ gửi 1 notify `fallAlert`; máy NCT gọi lại `POST /device/sos` thêm trường `cause`, backend đi qua
   `incidents.raise` như mọi nguồn. → Không thêm endpoint / module; đổi ngưỡng phải nạp lại firmware (chấp nhận cho demo).
+- **ADR-30 — Camera Wi-Fi Imou qua cloud hãng, backend chuyển tiếp HLS (2026-12-14 / 2026-12-16).** Bối cảnh: góp ý GV "người
+  nhà chỉ cần quét QR và cho phép" — RTSP buộc camera cùng mạng máy chủ và người nhà phải biết địa chỉ / mật khẩu. → `Camera.provider
+  = IMOU`: quét tem (serial + Safety Code) → backend gắn camera vào tài khoản ElderCare trên Imou Open Platform; trạng thái hỏi cloud
+  trong job 60 s; AI đọc link HLS của cloud như RTSP; xem trực tiếp qua `/live/imou/…` (backend chuyển tiếp, chỉ tới máy chủ Imou)
+  → **không cần MediaMTX** cho Imou. Đánh đổi: phụ thuộc cloud + khóa Imou Open Platform (demo — không commit); camera phải gỡ khỏi
+  Imou Life trước khi thêm. RTSP giữ nguyên làm phương án "camera khác".
+- **ADR-31 — Kiểm tra vòng tay "Chờ kiểm tra" là luồng riêng, không dùng sự cố / nhiệm vụ cứu hộ (2026-12-14).** Bối cảnh: mỗi NCT
+  chỉ có 1 sự cố mở (QT-05) — nếu biến việc thiết bị thành sự cố, cú ngã thật sẽ bị gộp vào. → Collection `wearable_reports`
+  (`OPEN → ACCEPTED → DISPATCHED → RESOLVED`, mỗi vòng ≤ 1 lần chưa xong), API `/wearable-checks`, điều NV hiện trường **không** đổi
+  Rảnh / Bận (cứu hộ luôn ưu tiên), không âm báo / không tô đỏ ở CMS.
+- **ADR-32 — Admin duyệt camera người thân thêm (2026-12-15).** → `cameras.approval`; chưa duyệt thì không khai MediaMTX, AI không
+  phân tích, không xem trực tiếp; đổi nguồn hình → duyệt lại. Admin vẫn không xem hình (QT-02).
 - **ADR-27 — Quy tắc nhịp tim ở backend.** Bối cảnh: RDS ghi "AI Detection Service" nhận nhịp tim; dịch vụ AI là Python GPU
   cho camera. → Hàm thuần `isAbnormal` trong `heartRate.service`, có unit test; máy NCT chỉ chuyển dữ liệu. → Cảnh báo phụ
   thuộc mạng máy NCT (chấp nhận; đệm 1 giờ gửi bù).
@@ -324,7 +364,8 @@ ADR-12 (thay bằng ADR-24), ADR-15, ADR-16 (bỏ ngưỡng trên máy NCT và n
 ## ✅ Checklist trước GATE-2 (duyệt lại theo CR-03)
 - [x] Kiểu kiến trúc khớp techstack T-01, T-02.
 - [x] Sơ đồ có đủ 12 actor của Context Diagram RDS (NCT/máy NCT, người thân, NV theo dõi, NV hiện trường, Admin, khách qua app, AI, vòng tay, cổng thanh toán, Cloudinary, camera, FCM).
-- [x] Luồng chính: gắn máy QR, phát hiện → sự cố, nhịp tim, điều người → hoàn tất, thanh toán → IPN, xem trực tiếp, TOTP, kiểm thiết bị.
+- [x] Luồng chính: gắn máy QR, phát hiện → sự cố, nhịp tim, điều người → hoàn tất, thanh toán → IPN, xem trực tiếp (RTSP + Imou), đăng nhập, kiểm thiết bị, kiểm tra vòng.
+- [x] v2.4: đối chiếu code + cách chạy thật trên PC nhóm (2026-12-17); ADR-25 sửa, ADR-30..32 mới.
 - [x] ADR giữ / hết hiệu lực / mới (ADR-20..27) ghi rõ.
 - [x] Chủ dự án duyệt CR-03 (GATE-CR-2, 2026-12-07).
 - [x] CR-04 MongoDB Atlas (ADR-28) duyệt 2026-12-07.

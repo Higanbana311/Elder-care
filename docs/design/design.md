@@ -1,7 +1,15 @@
 # design.md — ElderCare
 
-| Phiên bản | v2.3 | Ngày | 2026-12-07 | Trạng thái | DONE — chờ duyệt CR-05 |
+| Phiên bản | v2.4 | Ngày | 2026-12-17 | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
 |-----------|------|------|------------|-----------|------------------------|
+
+**v2.4 (2026-12-17 — sửa theo code):** bỏ màn **C02** và `TotpInput` (TOTP bỏ 2026-12-09) — Admin C01 → C09. Thêm màn **R03b**,
+**R04**, **C15** (FSD §3). E03: khi có sự cố mở, `SosButton` đổi thành nút **"Tôi ổn"** màu `elderOk` `#1B5E20` (chữ trắng ≥ 7:1).
+SpO2 bỏ chữ "tham khảo" (2026-12-14). Chip camera thêm **Chờ duyệt** (warning) / **Bị từ chối** (danger + lý do); vòng tay thêm
+**Chờ kiểm tra** (cam, không tô đỏ dòng — đỏ chỉ dành cho sự cố). Việc thiết bị trên CMS (NCT không đeo vòng, Admin báo vòng chờ
+kiểm tra) dùng thông báo nổi **không âm báo**. Âm sự cố mới ở CMS là tiếng "bíp" Web Audio **lặp mỗi 2 giây** (không dùng tệp
+`incident_new.mp3`). F05 / F08 / F09 theo Giấy khám sức khỏe Mẫu số 03 (F05 6 thẻ đánh số, nút Lưu ghim đáy; F08 thẻ "Tiền sử bệnh"
++ thẻ từng lần khám, huyết áp đỏ khi ≥ 140/90; F09 4 mục I–IV, BMI tự tính). Biểu đồ nhịp tim app vẽ bằng `CustomPainter`.
 
 **v2.3 (2026-12-07 — CR-05):** nguồn sự cố mới `WEARABLE_FALL` (biểu tượng `watch`, màu thống kê `#3F3F46`); dòng "SpO2 · tham
 khảo" dưới số nhịp tim (F14, C04, C05); E04 thêm câu "Phát hiện ngã — đã báo trung tâm". Không thêm màn, không đổi màu cũ.
@@ -75,7 +83,7 @@ dùng cho chữ ≥ 32sp in đậm — đạt mức chữ lớn AAA 4.5).
 **Nguồn sự cố — `incidents.source`:** `CAMERA` `videocam` "Camera {phòng}" · `HEART_RATE` `monitor_heart` "Nhịp tim {bpm}" ·
 `SOS` `sos` "SOS" · `WEARABLE_FALL` `watch` "Ngã (vòng tay)" · `MANUAL` `person_alert` "Nhân viên tạo". Gộp nhiều nguồn → dãy biểu tượng.
 
-**SpO2 (D-56):** chữ `body` màu `textMuted` ngay dưới số nhịp tim: "SpO2 97 % · tham khảo"; **không** tô đỏ / cam, không biểu đồ;
+**SpO2 (D-56):** chữ `body` màu `textMuted` ngay dưới số nhịp tim: "SpO2 97 %" (bỏ "· tham khảo" 2026-12-14); **không** tô đỏ / cam, không biểu đồ;
 ẩn khi không có giá trị.
 
 **Nhiệm vụ — `rescue_missions.status`:** `ASSIGNED` warning `assignment_ind` "Đã giao" · `HANDLING` info `directions_run`
@@ -124,8 +132,9 @@ Font **Be Vietnam Pro** (đóng gói trong app, CMS tự host).
 
 | Âm | Nơi | Đặc tả |
 |----|-----|--------|
-| `incident_new.mp3` | CMS — sự cố mới / gộp | 2 nốt đi lên ~1 s; **lặp mỗi 10 s** tới khi `IN_PROGRESS` hoặc mở C07 |
-| `mission.ogg` | App hiện trường — `MISSION_ASSIGNED` | Kênh Android ưu tiên cao, ~3 s, rung `[0,600,300,600]` |
+| Tiếng "bíp" Web Audio (không tệp — `IncidentAlert.jsx`) | CMS — sự cố mới / gộp | **lặp mỗi 2 s** tới khi `IN_PROGRESS` hoặc mở C07; trình duyệt chỉ phát sau lần bấm đầu tiên trên trang |
+| `res/raw/mission_alert` | App hiện trường — kênh `mission` (`MISSION_ASSIGNED`) | Kênh Android ưu tiên cao, âm riêng |
+| Âm báo thức hệ thống | App người thân — kênh `sos` (`INCIDENT_NEW`, `SOS_NO_PLAN`) | Chuông như báo thức, rung, hiện trên màn khóa, tiêu đề "🚨 SOS KHẨN CẤP" |
 | `notify.ogg` | App người thân — mọi thông báo | 1 lần |
 | Giọng nói | E04 | Đọc câu trạng thái mỗi khi đổi; nút "Nghe lại" |
 
@@ -164,9 +173,11 @@ R02 ─ bước ─→ COMPLETED → R01 (tự về Rảnh) │ MISSION_CANCELLE
 
 ### 3.4 Admin
 ```
-C01 → C02 (TOTP; lần đầu quét QR) → C09
+C01 → C09 (không còn bước TOTP)
 Gói vừa kích hoạt → C13 tab "Chưa phân công" (số đỏ) → chọn → [Giao cho…] → NV theo dõi
-C10 [Thêm nhân viên] → hộp mật khẩu tạm (1 lần) ; C12 [Nhập vòng tay] ; C14 [Xuất CSV]
+C10 [Thêm nhân viên] → hộp mật khẩu tạm (1 lần) ; C12 [Nhập vòng tay / Nhập từ Excel] ; C14 [Xuất CSV]
+C12 Camera "Chờ duyệt" (số đỏ menu Thiết bị) → [Duyệt] / [Từ chối + lý do] → push người thân
+C12 Vòng tay "Chờ kiểm tra" → [Báo nhân viên trực] → C15 của NV theo dõi → [Tiếp nhận] → [Điều NV hiện trường] → R04 → [Cập nhật]
 ```
 
 ## 4. Wireframe
@@ -280,8 +291,8 @@ C07 Xử lý sự cố
 Thông báo nổi sự cố mới (mọi màn CMS): góc trên phải, nền `emergency` chữ trắng, "SỰ CỐ MỚI · Bà Lan · Camera · 09:12" + nút
 "Mở", không tự đóng tới khi bấm.
 
-Mẫu dùng chung cho C06, C08, C09–C13: tiêu đề + thanh lọc + `AppTable` + ngăn kéo chi tiết bên phải / modal form. C02: thẻ
-giữa màn 400 px (QR 200 px + ô 6 số). C14: hàng thẻ số + 2 biểu đồ + bảng thời gian.
+Mẫu dùng chung cho C06, C08, C09–C13, C15: tiêu đề + thanh lọc + `AppTable` + ngăn kéo chi tiết bên phải / modal form. C14: hàng
+thẻ số + 2 biểu đồ + bảng thời gian (mỗi biểu đồ có chế độ "Bảng" để đọc số).
 
 ## 5. Component & trạng thái
 
@@ -292,9 +303,9 @@ Mọi component có trạng thái focus (viền 2 `primary`). Giữ nguyên các
 | Component | Mô tả | Trạng thái đặc biệt | Dùng ở |
 |-----------|-------|---------------------|--------|
 | `ElderButton` | Cao ≥ 96, `radius.lg`, chữ 30 IN HOA; biến thể `primaryStrong` / `outline` | — | E02, E04 |
-| `SosButton` | Tròn `emergency`, "SOS" + "GIỮ 3 GIÂY" | giữ: vòng tiến trình trắng 3 s + rung; thả sớm: vòng chạy ngược | E03 |
+| `SosButton` | Tròn `emergency`, "SOS" + "GIỮ 3 GIÂY" | giữ: vòng tiến trình trắng 3 s + rung; thả sớm: vòng chạy ngược; **có sự cố mở → nút "Tôi ổn"** `elderOk` (chạm 1 lần) | E03 |
 | `QrPairCode` *(đổi chiều)* | QR 240 dp + đồng hồ đếm ngược trên **app người thân** | hết hạn: QR mờ + nút "Tạo mã mới" | F07 |
-| `QrScanner` | Khung camera bo góc + vạch quét | chưa cấp quyền: nút "Cho phép dùng camera" | E01, F13 |
+| `QrScanner` | Khung camera bo góc + vạch quét | chưa cấp quyền: nút "Cho phép dùng camera" | E01, F13, F11 (tem camera Imou) |
 | `PlanBadge` | Chip Basic / Advanced / Chưa có gói (+ hạn) | sắp hết hạn: warning | F04, F06, F15, C04, C13 |
 | `FeatureLock` | 🔒 + tên mục + "Advanced" | chạm → bottom sheet | F06 (Vòng tay, Nhịp tim) |
 | `IncidentTimeline` | Dọc; mốc: chấm + giờ + câu | mốc hiện tại đậm `primary`; tương lai vòng rỗng | F19, C07, R02 |
@@ -303,9 +314,10 @@ Mọi component có trạng thái focus (viền 2 `primary`). Giữ nguyên các
 | `IncidentToast` (CMS) | Thông báo nổi `emergency`, không tự đóng | nhiều sự cố → xếp chồng tối đa 3 + "và n sự cố khác" | mọi màn CMS |
 | `ResponderPicker` (CMS) | Modal danh sách NV hiện trường Rảnh (tên, SĐT) | rỗng: câu FR-44 + nút "Ghi nhận gọi xe bên ngoài" | C07 |
 | `HeartRateTile` | Số `type.display` + đơn vị + giờ đo | ngoài ngưỡng: `orangeText` + ▲; mất kết nối: "—" xám | F14, C04, C05 |
-| `DeviceStatusChip` | Chip camera / vòng tay theo §2.2 | — | F06, F10, F13, C04, C12 |
-| `TotpInput` | 6 ô số, tự gửi khi đủ | lỗi: rung + xóa | C02 |
-| `MedicalRecordItem` | Loại (chip) + nội dung 2 dòng + ngày + 📎 | — | F08, C05, C07 |
+| `DeviceStatusChip` | Chip camera / vòng tay theo §2.2 | camera Chờ duyệt / Bị từ chối; vòng Chờ kiểm tra (cam) | F06, F10, F13, C04, C12 |
+| `ExamCard` / `ExamList` | Một lần khám: ngày, nơi, nhãn phân loại I–V, huyết áp (đỏ ≥ 140/90), mạch, BMI, đường máu, kết luận, 📎 | — | F08, C05, C07 |
+| `EvidencePhoto` | Ô chụp ảnh bằng chứng trong hộp "Hoàn tất" | thiếu ảnh: nút xác nhận khóa | R02 |
+| `WearableToast` (CMS) | Thông báo nổi thiết bị (không âm báo, không tô đỏ) | — | mọi màn Admin (`WearableAlert`), mọi màn NV theo dõi (`WearableReportAlert`) |
 
 ## 6. Accessibility (chi tiết NFR-17)
 
@@ -315,12 +327,12 @@ Mọi component có trạng thái focus (viền 2 `primary`). Giữ nguyên các
 | Cỡ chữ tối thiểu | **24sp** | 14sp (R02 nút bước 20sp) | 12px chú thích, 14px nội dung |
 | Vùng chạm | **96dp** nút chính, 64dp nút phụ | 48dp; R02 nút bước 72dp | 32px |
 | Không chỉ dùng màu | Mọi trạng thái có chữ | Chip = màu + biểu tượng + chữ | như F; dòng sự cố có vạch trái + chữ |
-| Âm / giọng nói | TTS tiếng Việt mọi câu E04; nút "Nghe lại" | `mission.ogg` + rung cho nhiệm vụ | Âm sự cố mới lặp 10 s; thông báo trình duyệt khi tab ẩn |
+| Âm / giọng nói | TTS tiếng Việt mọi câu E04; nút "Nghe lại" | `mission_alert` + rung cho nhiệm vụ; kênh `sos` chuông báo thức | Âm sự cố mới lặp mỗi 2 s; thông báo trình duyệt khi tab ẩn |
 | Trình đọc màn hình | SOS đọc "Nút khẩn cấp, giữ 3 giây" | Nhãn mọi biểu tượng | `aria-label` + tooltip nút biểu tượng; dùng được bằng bàn phím |
 | Thao tác | Chỉ chạm và giữ; không nhập liệu, không vuốt | — | — |
 
 ## 7. Truy vết màn hình → FR
-Xem bảng mã màn ↔ FR ở [FSD §3](../ba/FSD.md) (41 màn) — wireframe §4 phủ các màn chính E01, E03, E04, F04, F06, F07, F14,
+Xem bảng mã màn ↔ FR ở [FSD §3](../ba/FSD.md) (43 màn — v2.4) — wireframe §4 phủ các màn chính E01, E03, E04, F04, F06, F07, F14,
 F16, F19, R01, R02, C04, C07; các màn còn lại theo "mẫu dùng chung" ở cuối mỗi mục §4.
 
 ## 8. Quyết định thiết kế tự chốt & câu hỏi mở
@@ -329,8 +341,8 @@ F16, F19, R01, R02, C04, C07; các màn còn lại theo "mẫu dùng chung" ở 
 |---|----------|-----------|
 | DS-01 | Token `premium*` của v1.0 đổi tên thành `advanced*`, giữ giá trị màu | Tự chốt |
 | DS-02 | Chế độ hiện trường dùng chung font/màu với F, nút bước to ở đáy để thao tác một tay | Tự chốt |
-| DS-03 | Âm sự cố mới lặp mỗi 10 s (không có leo thang tự động nên âm phải đủ "dai") | Tự chốt — chờ chủ dự án xác nhận |
-| DS-04 | Figma chưa có màn R01–R03, C02, F07 (chiều mới), F08–F09 | Dựng khi cần trình bày |
+| DS-03 | Âm sự cố mới lặp (code: mỗi 2 s, Web Audio) — không có leo thang tự động nên âm phải đủ "dai" | Tự chốt — chờ chủ dự án xác nhận |
+| DS-04 | Figma chưa có màn R01–R04, R03b, C15, F07 (chiều mới), F05 / F08–F09 (Mẫu số 03) | Dựng khi cần trình bày |
 
 ---
 

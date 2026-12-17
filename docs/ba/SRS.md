@@ -1,11 +1,23 @@
 # SRS — ElderCare: Theo dõi sức khỏe, cảnh báo & xử lý sự cố cho người cao tuổi
 
-| Phiên bản | v2.3.1 | Ngày | 2026-12-13 | Người viết | BA | Trạng thái | DONE — chờ duyệt CR-05 |
+| Phiên bản | v2.4 | Ngày | 2026-12-17 | Người viết | BA | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
 |-----------|------|------|------------|------------|----|-----------|------------------------|
 
 Tài liệu gốc: [BRD v2.0](BRD.md). SRS đặc tả **cái gì** hệ thống phải làm, đủ để dev code và tester viết test case.
 Công nghệ do SA chốt ở `techstack.md` / `HLD.md`.
 
+> **v2.4 (2026-12-17 — rà code nhánh `dev`, sửa tài liệu theo code):** (1) **Bỏ FR-03 TOTP** — code bỏ 2026-12-09, Admin
+> đăng nhập chỉ bằng SĐT + mật khẩu; bỏ V-TOTP, `AUTH_TOTP_INVALID`, màn C02. (2) **QT-13:** mật khẩu tạm **không còn chặn API**
+> (2026-12-15) — app (F03) và CMS (C03) chỉ nhắc nên đổi, form đổi mật khẩu mở sẵn (chủ dự án chốt 2026-12-17). (3) **FR-32:** NCT bấm **"Tôi ổn"** ở E03 khi đang có
+> sự cố mở → đóng sự cố `ELDER_OK`, hủy nhiệm vụ đang chạy (QT-08, QT-09). (4) **FR-10, FR-11** theo **Giấy khám sức khỏe Mẫu số
+> 03**: hồ sơ NCT thêm CCCD, 21 bệnh tiền sử bản thân + bệnh khác, tiền sử gia đình, đang điều trị; hồ sơ y tế = **một lần khám**
+> (I. thể lực · II. lâm sàng · III. cận lâm sàng · IV. kết luận + phân loại sức khỏe I–V). (5) **FR-13:** thêm **camera Imou**
+> (quét tem dưới đáy, gắn qua cloud Imou, không cần RTSP), số serial bắt buộc, **Admin duyệt camera** trước khi giám sát
+> (`CAMERA_NOT_APPROVED`). (6) **FR-52:** hoàn tất nhiệm vụ **bắt buộc ảnh bằng chứng**; FR-53 thêm màn chi tiết R03b. (7) **FR-62:**
+> lịch sử sửa gói, danh sách NCT đang dùng gói. (8) **FR-63:** nhập vòng từ Excel, sửa model, chi tiết + nhật ký, giám sát đeo vòng,
+> báo nhân viên trực; **FR-66 mới** — NV theo dõi / NV hiện trường kiểm tra vòng "Chờ kiểm tra" (CMS "Thiết bị cần xử lý", app R04).
+> (9) §3.4 thêm 6 loại thông báo; CFG-18, CFG-19.
+>
 > **v2.3.1 (2026-12-13 — chủ dự án chốt):** **NFR-16** có một ngoại lệ — Admin xem được **biểu đồ nhịp tim 24 giờ** của NCT đang dùng
 > vòng ở CMS **Thiết bị → Vòng tay → Đang dùng** (2026-12-14: bỏ cột nhịp tim lần đo cuối); ngoài chỗ này Admin vẫn không
 > xem dữ liệu sức khỏe. Bảng quyền §2.2 thêm dòng "Vòng tay đang dùng": NCT tháo vòng quá 12 giờ → **hệ thống tự cảnh báo Admin**
@@ -63,7 +75,7 @@ Toàn bộ BR-01..BR-28 của BRD v2.1. Ngoài phạm vi: BRD §3.
 | Người thân | Tài khoản `FAMILY` tự đăng ký; **quản lý** NCT do mình tạo (1 người thân – N NCT; mỗi NCT 1 người thân) |
 | Nhân viên theo dõi | Tài khoản `MONITOR` trên CMS do Admin tạo; theo dõi & xử lý sự cố của NCT **được giao** |
 | Nhân viên hiện trường | Tài khoản `RESPONDER` trên app do Admin tạo; nhận **nhiệm vụ cứu hộ** |
-| Admin | Tài khoản `ADMIN` trên CMS; đăng nhập có **TOTP** |
+| Admin | Tài khoản `ADMIN` trên CMS; đăng nhập bằng SĐT + mật khẩu như nhân viên khác (TOTP bỏ 2026-12-09) |
 | Máy NCT | Điện thoại Android đã **gắn** vào hồ sơ NCT (FR-12); xác thực bằng **khóa thiết bị** (`X-Device-Key`) |
 | Gói | Bản ghi `service_packages`: tên, loại **BASIC / ADVANCED**, thời hạn (ngày), giá |
 | Đăng ký gói | Bản ghi `subscriptions` của 1 NCT; **còn hiệu lực** khi đã thanh toán và `startDate ≤ bây giờ < endDate` (QT-03) |
@@ -79,7 +91,9 @@ Toàn bộ BR-01..BR-28 của BRD v2.1. Ngoài phạm vi: BRD §3.
 flowchart LR
     NCT["NCT (Chế độ NCT)"] -->|SOS + GPS, gắn máy| S
     W["Vòng tay"] -->|nhịp tim, SpO2, đeo, pin, ngã, nút SOS (BLE qua máy NCT)| S
-    CAM["Camera IP"] -->|luồng RTSP| AI["Dịch vụ AI"] -->|kết quả phát hiện| S
+    CAM["Camera IP (RTSP)"] -->|luồng RTSP| AI["Dịch vụ AI"] -->|kết quả phát hiện| S
+    IM["Camera Imou (Wi-Fi)"] -->|HLS qua Imou Open Platform| AI
+    S <-->|gắn / gỡ camera, trạng thái, link HLS| IMC["Imou Open Platform"]
     G["Khách"] -->|đăng ký, đăng nhập| S
     FM["Người thân"] <-->|hồ sơ, camera, gói, sự cố, thông báo| S
     MS["Nhân viên theo dõi"] <-->|danh sách NCT, cảnh báo, xử lý| S
@@ -94,16 +108,16 @@ flowchart LR
 
 | Chức năng | NCT | Người thân | NV theo dõi | NV hiện trường | Admin | Gói cần |
 |-----------|:---:|:---:|:---:|:---:|:---:|---|
-| Đăng ký / đăng nhập | — | ✓ | ✓ | ✓ | ✓ (+TOTP) | — |
-| Hồ sơ NCT, hồ sơ y tế, gắn máy, camera | (quét QR) | ✓ | xem | — | — | — |
+| Đăng ký / đăng nhập | — | ✓ | ✓ | ✓ | ✓ | — |
+| Hồ sơ NCT, hồ sơ y tế, gắn máy, camera | (quét QR) | ✓ | xem | — | duyệt camera (không xem hình) | — |
 | Ghép vòng tay | — | ✓ | — | — | kho | Advanced |
 | Mua gói | — | ✓ | — | — | định nghĩa gói | — |
 | Phát hiện ngã camera | — | — | — | — | — | Basic / Advanced còn hiệu lực |
 | Phát hiện ngã vòng tay | — | nhận thông báo | nhận cảnh báo | — | — | Advanced còn hiệu lực |
-| Nhịp tim & bất thường, SpO2 (tham khảo) | — | xem | xem | — | biểu đồ ở Thiết bị → Vòng tay → Đang dùng (NFR-16) | Advanced còn hiệu lực |
+| Nhịp tim & bất thường, SpO2 (chỉ hiển thị) | — | xem | xem | — | biểu đồ ở Thiết bị → Vòng tay → Đang dùng (NFR-16) | Advanced còn hiệu lực |
 | Vòng tay đang dùng (tháo quá 12 giờ → hệ thống tự cảnh báo) | — | — | — | — | xem + nhận cảnh báo (Thiết bị → Vòng tay) | Advanced |
-| Vòng tay chờ kiểm tra (quá 24 giờ không tín hiệu) | — | — | nhận báo, cập nhật (API) | cập nhật (API) | báo nhân viên trực | — |
-| SOS (nút trên app hoặc trên vòng) | ✓ | nhận thông báo | nhận cảnh báo | — | — | Còn hiệu lực (không có → chỉ báo người thân) |
+| Vòng tay chờ kiểm tra (quá CFG-19 không tín hiệu — FR-66) | — | nhận thông báo kết quả | nhận báo, tiếp nhận, điều người, cập nhật ("Thiết bị cần xử lý") | cập nhật (R04) | báo nhân viên trực | — |
+| SOS (nút trên app hoặc trên vòng); "Tôi ổn" hủy sự cố đang mở | ✓ | nhận thông báo | nhận cảnh báo | — | — | Còn hiệu lực (không có → chỉ báo người thân) |
 | Xem camera trực tiếp | — | ✓ | ✓ (NCT được giao) | — | — | — |
 | Trả lời sự cố (tự xử lý / cần hỗ trợ) | — | ✓ | xem | — | — | — |
 | Xử lý sự cố, điều người | — | — | ✓ | — | — | — |
@@ -112,14 +126,14 @@ flowchart LR
 | Quản trị (tài khoản, gói, thiết bị, phân công, thống kê) | — | — | — | — | ✓ | — |
 
 ### 2.3 Ràng buộc
-- Chỉ Android (minSdk ở techstack). Camera IP hỗ trợ RTSP. Vòng tay BLE qua máy NCT.
+- Chỉ Android (minSdk ở techstack). Camera IP hỗ trợ RTSP (cùng mạng máy chủ) hoặc camera Wi-Fi **Imou** qua cloud của hãng (mạng nào cũng được). Vòng tay BLE qua máy NCT.
 - **Không OTP, không SMS, server không gọi thoại** (D-05, D-46). Push qua **FCM**, code tối giản (D-50).
 - Thanh toán VNPay / MoMo **sandbox**; chỉ kích hoạt từ IPN hợp lệ.
 - Dữ liệu nhạy cảm (hồ sơ y tế, nhịp tim, hình ảnh): đồng ý của người thân, mã hóa, phân quyền theo phân công.
 
 ### 2.4 Giả định & phụ thuộc
 - PC dự án chạy backend, CSDL, dịch vụ AI, máy chủ xem trực tiếp; ra Internet qua tunnel HTTPS (techstack).
-- Cloudinary, FCM, VNPay/MoMo sandbox là dịch vụ ngoài; mất kết nối tới chúng không được làm mất sự cố (sự cố vẫn tạo, media/push gửi lại sau — FR-30, FR-55).
+- Cloudinary, FCM, VNPay/MoMo sandbox, Imou Open Platform là dịch vụ ngoài; mất kết nối tới chúng không được làm mất sự cố (sự cố vẫn tạo, media/push gửi lại sau — FR-30, FR-55).
 
 ## 3. Yêu cầu chức năng (FR)
 
@@ -132,7 +146,7 @@ Cột **UC RDS** là tên use case trong sơ đồ của RDS (bản Google Docs)
 | **M1 — Tài khoản** |||||||
 | FR-01 | Đăng ký tài khoản người thân | App | — | Cao | Register (Guest) | BR-01 |
 | FR-02 | Đăng nhập / đăng xuất | App, CMS | — | Cao | Log In; Log In to CMS | BR-02 |
-| FR-03 | Xác thực TOTP cho Admin | CMS | — | Cao | Verify TOTP Code | BR-02 |
+| ~~FR-03~~ | ~~Xác thực TOTP cho Admin~~ — **bỏ** 2026-12-09 (code), số giữ trống | — | — | — | (Verify TOTP Code — không làm) | BR-02 |
 | FR-04 | Quên / đổi mật khẩu | App, CMS | — | Cao | (mô tả actor Guest) | BR-02, BR-22, BR-23 |
 | FR-05 | Hồ sơ cá nhân | App, CMS | — | TB | (ERD: Profile) | BR-03 |
 | **M2 — Hồ sơ NCT & thiết bị** |||||||
@@ -173,8 +187,10 @@ Cột **UC RDS** là tên use case trong sơ đồ của RDS (bản Google Docs)
 | FR-63 | Quản lý thiết bị | CMS | — | Cao | Manage Devices; View Device List | BR-25 |
 | FR-64 | Phân công NCT cho nhân viên theo dõi | CMS | — | Cao | Assign Elderly to Monitoring Staff; View Unassigned Elderly List | BR-26 |
 | FR-65 | Báo cáo thống kê | CMS | — | TB | View Statistical Reports | BR-27 |
+| FR-66 | Kiểm tra vòng tay "Chờ kiểm tra" | CMS (NV theo dõi), App (NV hiện trường) | — | TB | (bổ sung ngoài RDS, 2026-12-14) | BR-25 |
 
-Tổng: **35 FR** trong 8 module. Mọi use case trong 6 sơ đồ RDS đều có FR (trừ `VerifyOTP` — bỏ theo D-46).
+Tổng: **35 FR** trong 8 module (bỏ FR-03, thêm FR-66). Mọi use case trong 6 sơ đồ RDS đều có FR, trừ `VerifyOTP` (D-46) và
+`Verify TOTP Code` (bỏ 2026-12-09 — nhóm cần sửa sơ đồ UC Admin trên RDS).
 
 ### 3.2 Quy ước chung
 
@@ -188,7 +204,8 @@ Tổng: **35 FR** trong 8 module. Mọi use case trong 6 sơ đồ RDS đều c�
 | V-FILE | Tệp hồ sơ y tế | JPG/PNG/PDF ≤ 5 MB | "Tệp phải là JPG, PNG hoặc PDF và không quá 5 MB" |
 | V-RTSP | Địa chỉ camera | Bắt đầu `rtsp://`, ≤ 300 ký tự | "Địa chỉ RTSP không hợp lệ" |
 | V-MONEY | Số tiền (VND) | Số nguyên 1.000–100.000.000 | "Số tiền từ 1.000 đến 100.000.000 đ" |
-| V-TOTP | Mã TOTP | 6 chữ số | "Mã xác thực gồm 6 chữ số" |
+| V-SERIAL | Số serial camera | Bỏ khoảng trắng, viết hoa; 6–32 ký tự `A-Z 0-9 -`; không trùng toàn hệ thống | "Số serial 6–32 ký tự, chỉ gồm chữ, số và dấu -" / "Số serial đã gắn với camera khác" |
+| V-IDNUMBER | Số CCCD / hộ chiếu NCT | Bỏ khoảng trắng; 6–20 chữ / số; không bắt buộc | "Số CCCD / hộ chiếu không hợp lệ" |
 
 - **Đăng nhập bằng SĐT** cho mọi vai trò (nhân viên, Admin cũng dùng SĐT) — một kiểu định danh duy nhất.
 - Thời gian hiển thị giờ Việt Nam, `dd/MM/yyyy HH:mm`; tiền `100.000 đ`.
@@ -217,7 +234,9 @@ tương ứng trong app / dịch vụ AI); đổi bằng cách sửa file và kh
 | CFG-14 | Số camera tối đa / NCT | 4 | FR-13 |
 | CFG-15 | Hạn URL media có chữ ký | 1 giờ | FR-30, FR-11 |
 | CFG-16 | SĐT hỗ trợ (dialog "Quên mật khẩu" F01 / C01) — hằng số trong app và CMS, không có ở backend | `1900 0000` (số mẫu bản demo) | FR-04 |
-| CFG-17 | Ngưỡng ngã vòng tay — hằng số trong firmware, đổi phải nạp lại vòng | rơi tự do < 0,4 g → va chạm > 2,5 g trong 1 s → nằm yên 2 s (lệch 1 g < 0,3 g) | FR-34 |
+| CFG-17 | Ngưỡng ngã vòng tay — hằng số trong firmware, đổi phải nạp lại vòng | rơi tự do < 0,4 g → va chạm > 2,5 g trong 1 s → nằm yên 2 s (lệch 1 g < 0,3 g); chỉ khi đang đeo hoặc vừa thấy da trong 10 s (`FALL_WORN_GRACE`, D-60) | FR-34 |
+| CFG-18 | NCT tháo vòng liên tục quá bao lâu thì hệ thống tự cảnh báo Admin (và nhắc lại mỗi chừng ấy) — `NOT_WORN_ALERT_HOURS` | 12 giờ | FR-63 |
+| CFG-19 | Vòng đang dùng không có tín hiệu quá bao lâu thì tự chuyển "Chờ kiểm tra" — `PENDING_CHECK_AFTER_HOURS` | 24 giờ | FR-63, FR-66 |
 
 ### 3.4 Loại thông báo
 
@@ -232,6 +251,15 @@ tương ứng trong app / dịch vụ AI); đổi bằng cách sửa file và kh
 | `SUBSCRIPTION_ACTIVE` | Người thân | Gói kích hoạt | ✓ | ✓ |
 | `DEVICE_OFFLINE` | Người thân | Camera / vòng tay / máy NCT mất kết nối | ✓ | ✓ |
 | `WEARABLE_LOW_BATTERY` | Người thân | Pin vòng tay < CFG-06 | ✓ | ✓ |
+| `WEARABLE_CHECK_ASSIGNED` | NV hiện trường | Được điều đi kiểm tra vòng "Chờ kiểm tra" (FR-66) | ✓ | ✓ |
+| `WEARABLE_CHECK_CANCELLED` | NV hiện trường | Bị hủy điều / đổi người / vòng đã được xử lý | ✓ | ✓ |
+| `WEARABLE_CHECK_DONE` | Người thân | Vòng đã được kiểm tra (đã khắc phục / hỏng / mất) | ✓ | ✓ |
+| `CAMERA_APPROVED` | Người thân | Admin duyệt camera (FR-13) | ✓ | ✓ |
+| `CAMERA_REJECTED` | Người thân | Admin từ chối camera (kèm lý do) | ✓ | ✓ |
+| `WEARABLE_CHANGED` | Máy NCT | Vòng vừa được ghép / gỡ → máy NCT nối / ngắt vòng ngay | ✓ | — |
+
+`INCIDENT_CLOSED` cũng gửi người thân khi NCT tự bấm "Tôi ổn" (FR-32). Nội dung **lưu** ở `notifications` (chỉ xem sau khi đăng nhập)
+ghi rõ tên NCT và thiết bị; push dùng câu chung không PII.
 
 Push **chỉ chứa** `type` + mã bản ghi (`incidentId` / `missionId` / `elderId`); app gọi API để lấy chi tiết (QT-15).
 
@@ -240,18 +268,18 @@ Push **chỉ chứa** `type` + mã bản ghi (`incidentId` / `missionId` / `elde
 | Mã | Quy tắc |
 |----|---------|
 | QT-01 | **1 SĐT – 1 tài khoản – 1 vai trò** (`FAMILY`, `MONITOR`, `RESPONDER`, `ADMIN`). Vai trò không đổi sau khi tạo. Người thân tự đăng ký; các vai trò khác do Admin tạo (Admin đầu tiên tạo bằng script khởi tạo) |
-| QT-02 | **Phân quyền dữ liệu ở server:** `FAMILY` chỉ NCT có `familyId` = mình; `MONITOR` chỉ NCT có `assignedTo` = mình **hoặc chưa phân công**; `RESPONDER` chỉ nhiệm vụ của mình (và thông tin NCT của nhiệm vụ đang chạy); `ADMIN` quản trị tài khoản / gói / thiết bị / phân công / thống kê, **không** xem camera, nhịp tim, hồ sơ y tế. Máy NCT chỉ dữ liệu của NCT mình |
+| QT-02 | **Phân quyền dữ liệu ở server:** `FAMILY` chỉ NCT có `familyId` = mình; `MONITOR` chỉ NCT có `assignedTo` = mình **hoặc chưa phân công**; `RESPONDER` chỉ nhiệm vụ của mình (và thông tin NCT của nhiệm vụ đang chạy, vòng đang được điều đi kiểm tra); `ADMIN` quản trị tài khoản / gói / thiết bị / phân công / thống kê, **không** xem camera, nhịp tim, hồ sơ y tế (ngoại lệ NFR-16). Máy NCT chỉ dữ liệu của NCT mình |
 | QT-03 | **Gói còn hiệu lực** của NCT = bản ghi `subscriptions` có `status = ACTIVE` và `startDate ≤ bây giờ < endDate`. **Loại gói hiện tại** = loại của gói đó. Không lưu "số ngày còn lại" — tính khi đọc |
 | QT-04 | **Cộng dồn:** mua khi đang còn hiệu lực → chỉ được mua **cùng loại** (`SUBSCRIPTION_TIER_CONFLICT`); bản mới có `startDate` = `endDate` của bản đang/sắp hiệu lực muộn nhất |
 | QT-05 | **Gộp sự cố:** NCT đang có sự cố `NEW` / `IN_PROGRESS` → phát hiện mới (bất kỳ nguồn) **gắn vào sự cố đó** (thêm media, cập nhật vị trí, ghi nguồn bổ sung), không tạo sự cố mới; vẫn bắn `INCIDENT_NEW` để nhân viên chú ý |
 | QT-06 | **Người xử lý sự cố** = `elders.assignedTo` lúc tạo (có thể rỗng nếu chưa phân công). Admin đổi phân công (FR-64) → sự cố đang mở của NCT đó chuyển sang người mới |
 | QT-07 | **Điều nhân viên hiện trường:** chỉ người `ACTIVE` và `AVAILABLE`; chuyển `AVAILABLE → BUSY` bằng **một lệnh cập nhật có điều kiện** (hai người điều cùng lúc → chỉ 1 thành công, người kia nhận `RESPONDER_NOT_AVAILABLE`). Mỗi sự cố có tối đa **1 nhiệm vụ đang chạy** (`ASSIGNED`/`HANDLING`) |
-| QT-08 | **Trạng thái nhiệm vụ** (swimlane: Receive → Handle → Complete assignment): `ASSIGNED → HANDLING → COMPLETED` (chỉ nhân viên hiện trường của nhiệm vụ, đi đúng thứ tự); `ASSIGNED`/`HANDLING → CANCELLED` (nhân viên theo dõi hủy, hoặc người thân chọn "Tôi tự xử lý được" — QT-17). `COMPLETED` hoặc `CANCELLED` → nhân viên hiện trường về `AVAILABLE`. `COMPLETED` → sự cố `CLOSED` kết quả `RESCUED` |
-| QT-09 | **Trạng thái sự cố:** `NEW → IN_PROGRESS` (nhân viên bấm "Xử lý") `→ CLOSED`. Kết quả đóng: `NO_ACTION` (không cần xử lý), `RESCUED` (nhiệm vụ hoàn tất), `EXTERNAL` (đã gọi xe bên ngoài), `FAMILY_HANDLED` (người thân tự xử lý — QT-17). Đóng `NO_ACTION`/`EXTERNAL` khi còn nhiệm vụ đang chạy → `INCIDENT_HAS_ACTIVE_MISSION`. Sự cố `CLOSED` không sửa được |
+| QT-08 | **Trạng thái nhiệm vụ** (swimlane: Receive → Handle → Complete assignment): `ASSIGNED → HANDLING → COMPLETED` (chỉ nhân viên hiện trường của nhiệm vụ, đi đúng thứ tự); `ASSIGNED`/`HANDLING → CANCELLED` (nhân viên theo dõi hủy, người thân chọn "Tôi tự xử lý được" — QT-17, hoặc NCT bấm "Tôi ổn" — FR-32; `cancelledBy` = `MONITOR` / `FAMILY` / `ELDER`). `COMPLETED` hoặc `CANCELLED` → nhân viên hiện trường về `AVAILABLE`. `COMPLETED` → sự cố `CLOSED` kết quả `RESCUED` |
+| QT-09 | **Trạng thái sự cố:** `NEW → IN_PROGRESS` (nhân viên bấm "Xử lý") `→ CLOSED`. Kết quả đóng: `NO_ACTION` (không cần xử lý), `RESCUED` (nhiệm vụ hoàn tất), `EXTERNAL` (đã gọi xe bên ngoài), `FAMILY_HANDLED` (người thân tự xử lý — QT-17), `ELDER_OK` (NCT tự báo ổn — FR-32). Đóng `NO_ACTION`/`EXTERNAL` khi còn nhiệm vụ đang chạy → `INCIDENT_HAS_ACTIVE_MISSION`. Sự cố `CLOSED` không sửa được |
 | QT-10 | **Mất kết nối:** camera theo trạng thái dịch vụ AI báo; vòng tay / máy NCT `OFFLINE` khi `lastSeenAt` cũ hơn CFG-05 (tính khi đọc, không cần job); chuyển ONLINE → OFFLINE lần đầu thì bắn `DEVICE_OFFLINE` (backend kiểm tra mỗi phút — HLD) |
 | QT-11 | **Không có gói còn hiệu lực:** AI không phân tích camera của NCT; SOS chỉ gửi `SOS_NO_PLAN` cho người thân (không tạo sự cố); nhịp tim không nhận. Nhịp tim, SpO2 và **ngã vòng tay** cần **Advanced** (không có → `PLAN_REQUIRED`, máy NCT bỏ) |
 | QT-12 | **Xóa hồ sơ NCT:** chỉ khi không có gói còn hiệu lực và không có sự cố mở; gỡ máy NCT, trả vòng tay về kho, xóa camera và hồ sơ y tế; hồ sơ chuyển `DELETED` (giữ cho lịch sử sự cố, thanh toán, thống kê) |
-| QT-13 | **Mật khẩu tạm:** Admin đặt lại → mật khẩu tạm 12 ký tự hiện **một lần**, cờ `mustChangePassword`; mọi API trừ đổi mật khẩu / đăng xuất trả `PASSWORD_CHANGE_REQUIRED` tới khi đổi |
+| QT-13 | **Mật khẩu tạm:** Admin tạo nhân viên / đặt lại → mật khẩu tạm 12 ký tự hiện **một lần**, cờ `mustChangePassword`. Từ 2026-12-15 cờ **chỉ để nhắc**: API **không** chặn (không trả `PASSWORD_CHANGE_REQUIRED`); app vào trang chủ bình thường, F03 (app) và C03 (CMS) hiện lời nhắc "nên đổi (không bắt buộc)" và mở sẵn form đổi mật khẩu (chủ dự án chốt 2026-12-17). Đổi mật khẩu → cờ tắt |
 | QT-14 | **Khóa tài khoản / đổi mật khẩu** → mọi phiên cũ hết hiệu lực ngay (tăng `tokenVersion`). Khóa nhân viên theo dõi đang được giao NCT → NCT đó hiện ở "cần phân công lại" (FR-64) |
 | QT-15 | **Push không chứa dữ liệu sức khỏe / PII**, chỉ `type` + mã; nội dung lấy qua API có phân quyền |
 | QT-16 | **Media** (ảnh/clip sự cố, tệp hồ sơ y tế) lưu Cloudinary chế độ **authenticated**; API chỉ trả **URL có chữ ký** hạn CFG-15 cho người có quyền |
@@ -266,11 +294,10 @@ Push **chỉ chứa** `type` + mã bản ghi (`incidentId` / `missionId` / `elde
 | `VALIDATION_ERROR` | 400 | Theo từng trường (§3.2) |
 | `AUTH_INVALID` | 401 | "Số điện thoại hoặc mật khẩu không đúng" |
 | `AUTH_TOKEN_INVALID` | 401 | "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." |
-| `AUTH_TOTP_INVALID` | 401 | "Mã xác thực không đúng" |
 | `DEVICE_KEY_INVALID` | 401 | (Chế độ NCT về màn gắn máy E01) |
 | `AUTH_TEMP_LOCKED` | 423 | "Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau {n} phút." |
 | `AUTH_LOCKED` | 423 | "Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên." |
-| `PASSWORD_CHANGE_REQUIRED` | 403 | "Bạn cần đổi mật khẩu trước khi tiếp tục" |
+| `PASSWORD_CHANGE_REQUIRED` | 403 | "Bạn cần đổi mật khẩu trước khi tiếp tục" — còn trong code, **không API nào trả** (QT-13) |
 | `AUTH_WRONG_PASSWORD` | 400 | "Mật khẩu hiện tại không đúng" |
 | `FORBIDDEN` | 403 | "Bạn không có quyền thực hiện thao tác này" |
 | `NOT_FOUND` | 404 | "Không tìm thấy dữ liệu" |
@@ -288,6 +315,7 @@ Push **chỉ chứa** `type` + mã bản ghi (`incidentId` / `missionId` / `elde
 | `MISSION_INVALID_TRANSITION` | 409 | "Không thể chuyển sang trạng thái này" |
 | `RESPONDER_HAS_ACTIVE_MISSION` | 409 | "Bạn đang có nhiệm vụ chưa hoàn tất" |
 | `LIVE_NOT_AVAILABLE` | 409 | "Camera đang mất kết nối" |
+| `CAMERA_NOT_APPROVED` | 409 | "Camera chưa được Admin duyệt" |
 | `RATE_LIMITED` | 429 | "Bạn thao tác quá nhanh. Vui lòng thử lại sau." |
 | `PAYMENT_GATEWAY_ERROR` | 502 | "Cổng thanh toán đang lỗi. Vui lòng thử lại." |
 | `INTERNAL_ERROR` | 500 | "Hệ thống đang gặp sự cố. Vui lòng thử lại sau." |
@@ -324,9 +352,9 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 - **Luồng chính (app):** F01 nhập SĐT + mật khẩu → đúng, `ACTIVE` → theo vai trò: `FAMILY` → F04 (Chế độ người thân),
   `RESPONDER` → R01 (Chế độ nhân viên hiện trường). `MONITOR`/`ADMIN` đăng nhập trên app → `FORBIDDEN` "Tài khoản này dùng
   trên Web CMS". Gửi push token (`PUT /me/push-token`).
-- **Luồng chính (CMS):** C01 nhập SĐT + mật khẩu → `MONITOR` → C04; `ADMIN` → C02 (FR-03). `FAMILY`/`RESPONDER` → `FORBIDDEN`
+- **Luồng chính (CMS):** C01 nhập SĐT + mật khẩu → `MONITOR` → C04; `ADMIN` → C09 (không còn bước TOTP). `FAMILY`/`RESPONDER` → `FORBIDDEN`
   "Tài khoản này dùng trên ứng dụng di động".
-- **Có cờ bắt buộc đổi mật khẩu** → F03 / C03 phần đổi mật khẩu trước (QT-13).
+- **Có cờ mật khẩu tạm** (QT-13): app và CMS vào trang chủ bình thường; F03 / C03 hiện lời nhắc nên đổi.
 - **Đăng xuất:** xác nhận → hủy phiên, gỡ push token thiết bị → app về E01 (máy chưa gắn) hoặc E03 (máy là máy NCT), CMS về C01.
 - **Chọn chế độ khi mở app:** máy đã gắn làm máy NCT → **E03** (Chế độ NCT, không nhớ phiên đăng nhập); máy chưa gắn + có
   phiên → F04 hoặc R01 theo vai trò; chưa có phiên → E01.
@@ -334,16 +362,11 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 - **AC:** Given sai mật khẩu 5 lần — Then khóa 15 phút, nhập đúng trong thời gian khóa vẫn `AUTH_TEMP_LOCKED`. Given tài
   khoản `RESPONDER` đăng nhập app — Then vào R01. Given `MONITOR` đăng nhập app — Then `FORBIDDEN`.
 
-#### FR-03 — Xác thực TOTP cho Admin
-- **Tác nhân / Tiền / Hậu:** Admin / đã qua bước mật khẩu (FR-02) với **mã tạm** 5 phút / phiên CMS đầy đủ. **Màn hình:** C02.
-- **Lần đầu (chưa có TOTP):** C02 hiện **mã QR** (`otpauth://totp/ElderCare:<SĐT>?secret=…`) và chuỗi secret → Admin quét bằng
-  Google Authenticator / Microsoft Authenticator → nhập mã 6 số → đúng → lưu secret (mã hóa), tạo phiên.
-- **Các lần sau:** C02 chỉ có ô nhập mã 6 số → đúng (cho phép lệch ±1 bước 30 giây) → tạo phiên.
-- **Ngoại lệ:** sai → `AUTH_TOTP_INVALID`, tính vào CFG-10; mã tạm hết hạn → về C01. **Mất điện thoại xác thực:** chạy
-  script `npm run reset-totp -- <SĐT>` trên máy chủ (không có giao diện — tránh thêm luồng khôi phục).
-- **Validate:** V-TOTP.
-- **AC:** Given Admin đã bật TOTP — When nhập đúng mật khẩu nhưng sai mã — Then không có phiên. Given nhân viên theo dõi —
-  Then không qua C02.
+#### ~~FR-03 — Xác thực TOTP cho Admin~~ (bỏ)
+- **Đã bỏ trong code ngày 2026-12-09** (commit `f69722c` "remove admin TOTP, admin logs in with password only"): không còn
+  `/auth/totp/*`, màn C02, trường `users.totpSecret` / `totpEnabled`, script `reset-totp`, mã lỗi `AUTH_TOTP_INVALID`. Admin đăng
+  nhập như nhân viên khác (FR-02); vẫn có khóa tạm CFG-10 và giới hạn 10 lần đăng nhập / IP / phút (NFR-15).
+- **Việc của nhóm:** RDS (sơ đồ UC Admin "Verify TOTP Code"), bộ Word SWP391 còn ghi TOTP — sửa khi cập nhật bộ nộp.
 
 #### FR-04 — Quên / đổi mật khẩu
 - **Quên:** F01 / C01 có "Quên mật khẩu" → hiện "Vui lòng liên hệ trung tâm ElderCare để đặt lại mật khẩu" + SĐT hỗ trợ (CFG-16, nút gọi)
@@ -351,8 +374,8 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 - **Đổi** (F03, C03): mật khẩu hiện tại + mới + nhập lại → đổi → các phiên khác hết hiệu lực (QT-14), giữ phiên hiện tại.
 - **Ngoại lệ / validate:** sai mật khẩu hiện tại → `AUTH_WRONG_PASSWORD` (tính vào CFG-10) · mới trùng cũ → "Mật khẩu mới phải
   khác mật khẩu hiện tại" · mới theo V-PASS · nhập lại không khớp.
-- **AC:** Given Admin đặt lại mật khẩu cho A — When A đăng nhập bằng mật khẩu tạm — Then mọi API trừ đổi mật khẩu trả
-  `PASSWORD_CHANGE_REQUIRED` tới khi A đổi.
+- **AC:** Given Admin đặt lại mật khẩu cho A — When A đăng nhập bằng mật khẩu tạm — Then đăng nhập được, `me.mustChangePassword = true`
+  (app vào trang chủ bình thường; F03 / C03 hiện lời nhắc nên đổi); đổi xong → cờ `false`, phiên khác hết hiệu lực.
 
 #### FR-05 — Hồ sơ cá nhân
 - Mỗi tài khoản có 1 hồ sơ (`profiles`: họ tên, ngày sinh — theo ERD `User 1 — Has — 1 Profile`). Xem / sửa ở F03 (app),
@@ -364,11 +387,16 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 #### FR-10 — Quản lý hồ sơ NCT
 - **Tác nhân / Hậu:** Người thân / `elders` `ACTIVE`, `familyId` = người tạo. **Màn hình:** F04 (danh sách), F05 (thêm/sửa), F06 (trang NCT).
 - **Danh sách (F04):** thẻ mỗi NCT: tên, tuổi, **gói hiện tại + hạn** (hoặc "Chưa có gói"), máy NCT đã gắn chưa, sự cố đang mở.
-- **Thêm / sửa (F05):** họ tên (V-NAME, bắt buộc), ngày sinh (V-DOB, bắt buộc), giới tính, **địa chỉ** (bắt buộc, ≤ 300 ký
-  tự — dùng cho cứu hộ), SĐT NCT (V-PHONE, không bắt buộc), ghi chú (V-TEXT), **nhóm máu** (A / B / AB / O, không bắt buộc),
-  **danh sách bệnh** (tick nhiều, không bắt buộc — lấy từ phần "Tiền sử bản thân" của Giấy khám sức khỏe Mẫu số 03, chỉ giữ
-  bệnh cứu hộ cần biết: Tăng huyết áp · Bệnh tim mạch · Máy tạo nhịp, stent, mổ tim · Đái tháo đường · Tai biến, liệt · Ngất, chóng mặt, mất ý thức · Hen, bệnh phổi, khó thở · Bệnh thận, lọc máu · Thần kinh, tâm thần, sa sút trí tuệ · Bệnh cột sống · Giảm thị lực, thính lực, thăng bằng). Bệnh khác ghi ở hồ sơ y tế (FR-11). Lưu → F06.
-  Nhóm máu và danh sách bệnh hiện ở F08 (Hồ sơ y tế), C05, C07 và R02 (nhân viên hiện trường).
+- **Thêm / sửa (F05)** — các ô theo **Giấy khám sức khỏe Mẫu số 03** (phần hành chính + "Tiền sử bệnh"), 6 thẻ:
+  1. **Thông tin cá nhân:** họ tên (V-NAME, bắt buộc), giới tính, ngày sinh (V-DOB, bắt buộc), **số CCCD / hộ chiếu** (V-IDNUMBER,
+     không bắt buộc, mã hóa), **nhóm máu** (A / B / AB / O, không bắt buộc — chưa có Rh).
+  2. **Nơi ở và liên lạc:** **địa chỉ** (bắt buộc, ≤ 300 ký tự — dùng cho cứu hộ), SĐT NCT (V-PHONE, không bắt buộc).
+  3. **Tiền sử bản thân:** tick nhiều trong **đủ 21 bệnh, tật** của Mẫu số 03 (đúng thứ tự trên giấy, hiển thị theo 7 nhóm) +
+     ô "Bệnh khác (ghi rõ)" (mục 22, V-TEXT).
+  4. **Tiền sử gia đình** (câu hỏi Có / Không + ô chữ, V-TEXT). 5. **Đang điều trị** — bệnh, thuốc, liều (Có / Không + ô chữ).
+  6. **Ghi chú cho trung tâm** (V-TEXT). Lưu → F06 (thêm) / màn trước (sửa).
+  Tiền sử bệnh (5 trường cuối) mã hóa khi lưu; hiện ở F06 (tóm tắt), F08, C05, C07 và R02 (nhân viên hiện trường — nhóm máu,
+  bệnh, thuốc đang dùng). Dữ liệu cũ dùng mã gộp (`NEURO_MENTAL`, `SENSORY`) tự đổi sang mã mới khi đọc.
 - **Xóa:** theo QT-12; vi phạm → `ELDER_HAS_ACTIVE_SUBSCRIPTION`. Hỏi xác nhận "Xóa hồ sơ {tên}? Máy NCT sẽ bị gỡ, camera và
   hồ sơ y tế bị xóa."
 - **Quy tắc:** QT-02, QT-12.
@@ -377,12 +405,20 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 
 #### FR-11 — Quản lý hồ sơ y tế
 - **Tác nhân:** Người thân (thêm / sửa / xóa); nhân viên theo dõi được giao (xem — FR-42). **Màn hình:** F08, F09; CMS C05, C07.
-- **Bản ghi** (`medical_records`, nhiều bản ghi / NCT — ERD `Elderly 1 — Has — N Medical_record`): **loại** (Bệnh nền /
-  Tiền sử bệnh / Dị ứng / Thuốc đang dùng / Kết quả khám sức khỏe / Khác), **nội dung** (`medicalHistory`, V-TEXT, bắt buộc), **ngày ghi nhận**
-  (V-DOB-style, không tương lai), **tệp đính kèm** (V-FILE, tùy chọn, lưu Cloudinary — QT-16).
-- **F08:** danh sách nhóm theo loại, mới nhất trước; F09 thêm/sửa; xóa có xác nhận (xóa luôn tệp trên Cloudinary).
-- **AC:** Given người thân thêm bản ghi "Dị ứng: penicillin" — Then nhân viên theo dõi được giao thấy ở C05 và C07 của
-  sự cố NCT đó; nhân viên khác không thấy.
+- **Bản ghi** (`medical_records`, nhiều bản ghi / NCT — ERD `Elderly 1 — Has — N Medical_record`) = **một lần khám sức khỏe**
+  theo Giấy khám sức khỏe Mẫu số 03: **ngày khám** (bỏ trống = hôm nay, không ở tương lai), **nơi khám**;
+  **I. Khám thể lực** — chiều cao 50–250 cm, cân nặng 20–250 kg, mạch 20–250, huyết áp tâm thu 50–300 / tâm trương 30–200 mmHg
+  (nhận dấu phẩy thập phân), **BMI** tự tính; **II. Khám lâm sàng** — tuần hoàn, hô hấp, tiêu hóa, thận - tiết niệu - sinh dục,
+  nội tiết, cơ - xương - khớp, thần kinh, tâm thần, ngoại khoa, da liễu, mắt, tai - mũi - họng, răng - hàm - mặt; **III. Cận lâm
+  sàng** — huyết học, đường máu, urê, creatinin, GOT, GPT, nước tiểu, X-quang tim phổi, khác; **IV. Kết luận** + **phân loại sức
+  khỏe** I–V (Bộ Y tế). Mọi ô kết quả không bắt buộc (V-TEXT với ô chữ) nhưng phải có **ít nhất một kết quả hoặc ảnh giấy khám**
+  ("Nhập ít nhất một kết quả khám hoặc đính kèm ảnh giấy khám"). **Tệp** (V-FILE, tùy chọn, Cloudinary — QT-16). Toàn bộ kết
+  quả mã hóa khi lưu. Bản ghi cũ (một đoạn chữ) hiện ở ô Kết luận.
+- **F08:** thẻ **Tiền sử bệnh** (từ hồ sơ NCT — FR-10, nút Sửa → F05) rồi danh sách lần khám, mới nhất trước (ngày, nơi khám,
+  nhãn phân loại, huyết áp — đỏ khi ≥ 140/90, mạch, BMI, đường máu, kết luận, 📎). F09 thêm/sửa theo 4 mục; xóa có xác nhận
+  (xóa luôn tệp trên Cloudinary).
+- **AC:** Given người thân thêm lần khám có kết luận "Tăng huyết áp" — Then nhân viên theo dõi được giao thấy ở C05 và C07 của
+  sự cố NCT đó; nhân viên khác không thấy. Given không nhập kết quả nào và không có tệp — Then `VALIDATION_ERROR` ô `exam`.
 
 #### FR-12 — Gắn điện thoại NCT bằng QR (theo BP 1.2.1 của RDS)
 - **Tác nhân / Tiền / Hậu:** Người thân (máy mình, F07); NCT (máy NCT ở E01) / NCT đã có hồ sơ / *Thành công:* `elders.device`
@@ -404,18 +440,33 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 
 #### FR-13 — Quản lý camera
 - **Tác nhân:** Người thân. **Màn hình:** F10 (danh sách), F11 (thêm/sửa).
-- **Trường:** tên (2–50 ký tự), **vị trí phòng** (`roomLocation`, bắt buộc, vd "Phòng khách"), **địa chỉ RTSP** (V-RTSP;
-  tên đăng nhập / mật khẩu camera nằm trong địa chỉ — lưu **mã hóa**), bật/tắt giám sát.
-- **F10:** mỗi camera: tên, phòng, trạng thái (`ONLINE`/`OFFLINE`/`DISABLED`, QT-10), lần hoạt động cuối, nút "Xem trực tiếp" (FR-41).
-- Thêm / sửa → dịch vụ AI nhận danh sách camera mới trong ≤ 60 giây (HLD). Tối đa CFG-14 camera (`CAMERA_LIMIT`).
-- **AC:** Given NCT có 4 camera — When thêm camera thứ 5 — Then `CAMERA_LIMIT`. Given camera tắt giám sát — Then AI không phân tích.
+- **Hai loại** (chọn lúc thêm, không đổi được khi sửa):
+  - **Camera Imou (Wi-Fi)** — người nhà **không cần biết RTSP**: quét mã dưới đáy camera (điền **số serial** + **mã thiết bị /
+    Safety Code**) → hệ thống gắn camera vào tài khoản ElderCare trên **Imou Open Platform**; camera ở mạng nào cũng được.
+    Safety Code chỉ dùng để gắn, **không lưu**; serial không đổi được khi sửa. Lỗi theo ô: không tìm thấy serial · camera còn
+    thuộc tài khoản Imou Life khác · sai mã thiết bị / camera chưa có Internet · máy chủ chưa cấu hình Imou. Xóa → gỡ khỏi tài
+    khoản ElderCare (người nhà gắn lại được vào Imou Life). Trạng thái ONLINE / OFFLINE hỏi cloud mỗi 60 giây.
+  - **Camera khác (RTSP)** — **địa chỉ RTSP** (V-RTSP; tài khoản camera nằm trong địa chỉ — lưu **mã hóa**); camera phải cùng
+    mạng với máy chủ. Sửa: bỏ trống địa chỉ = giữ.
+- **Trường chung:** **số serial** (V-SERIAL, bắt buộc, không trùng toàn hệ thống — mã quản lý in trên tem), tên (2–50 ký tự, không
+  trùng trong cùng NCT), **vị trí phòng** (`roomLocation`, bắt buộc, ≤ 50), bật/tắt giám sát.
+- **Duyệt camera (2026-12-15):** camera mới thêm ở trạng thái **Chờ duyệt**; Admin duyệt / từ chối (lý do ≤ 200 ký tự) ở C12
+  (FR-63) → `CAMERA_APPROVED` / `CAMERA_REJECTED` tới người thân. Chưa duyệt / bị từ chối → AI không phân tích, không xem trực
+  tiếp (`CAMERA_NOT_APPROVED`). Sửa camera bị từ chối, hoặc đổi nguồn hình (RTSP / serial) của camera đã duyệt → **chờ duyệt lại**.
+  Camera tạo trước khi có bước duyệt coi như đã duyệt.
+- **F10:** mỗi camera: tên, phòng, chip trạng thái (Đang hoạt động / Mất kết nối / Đã tắt giám sát / **Chờ duyệt** / **Bị từ
+  chối** + lý do), lần hoạt động cuối, nút "Xem trực tiếp" (FR-41, chỉ khi đã duyệt và đang hoạt động).
+- Thêm / sửa → dịch vụ AI nhận danh sách camera (đã duyệt) mới trong ≤ 60 giây (HLD). Tối đa CFG-14 camera (`CAMERA_LIMIT`).
+- **AC:** Given NCT có 4 camera — When thêm camera thứ 5 — Then `CAMERA_LIMIT`. Given camera tắt giám sát hoặc chưa duyệt — Then
+  AI không phân tích. Given serial đã gắn với camera của NCT khác — Then lỗi ô serial.
 
 #### FR-14 — Ghép vòng tay (Advanced)
 - **Tác nhân / Tiền:** Người thân / NCT có gói **Advanced** còn hiệu lực (khác → `PLAN_REQUIRED`); vòng tay do trung tâm
   gửi kèm gói, có **mã vòng** in QR trên hộp. **Màn hình:** F13.
 - **Luồng chính:** F13 → "Ghép vòng tay" → quét QR mã vòng (hoặc nhập tay) → hệ thống kiểm tra vòng có trong kho, trạng
   thái `IN_STOCK` → gán vòng cho NCT (`ASSIGNED`, `elderId`) → máy NCT nhận mã vòng (lần gọi `GET /device/me` kế tiếp) và
-  **tự kết nối BLE** với vòng có tên quảng bá chứa mã đó → F13 hiện trạng thái "Đã kết nối", pin, đang đeo.
+  **tự kết nối BLE** với vòng có tên quảng bá chứa mã đó → F13 hiện trạng thái "Đã kết nối", pin, đang đeo. Ghép / gỡ xong
+  hệ thống push `WEARABLE_CHANGED` tới máy NCT để nối / ngắt ngay (không chờ lượt hỏi 60 giây); F13 tự hỏi lại mỗi 5 giây.
 - **Gỡ vòng:** F13 "Gỡ vòng tay" → vòng về `IN_STOCK` (Admin thu hồi vật lý ngoài hệ thống).
 - **Ngoại lệ:** mã sai / vòng đã gán / hỏng → `WEARABLE_NOT_AVAILABLE`. Mỗi NCT 1 vòng (ERD `Elderly 1 — Wears — 1 Wearable`).
 - **AC:** Given NCT gói Basic — When ghép vòng — Then `PLAN_REQUIRED`. Given vòng đã gán cho NCT khác — Then `WEARABLE_NOT_AVAILABLE`.
@@ -473,7 +524,7 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
   worn, battery, time}` (`spo2` rỗng khi vòng chưa đo được); mất mạng → giữ trong bộ nhớ tối đa 1 giờ, gửi bù kèm thời điểm thật. Chỉ lưu khi đang đeo.
 - **Phát hiện (ở backend):** mỗi lần nhận, nếu **mọi** bản ghi đang đeo trong CFG-03 gần nhất (≥ 6 bản ghi) đều < hoặc > ngưỡng
   CFG-02 → tạo sự cố nguồn `HEART_RATE` (hoặc gộp — QT-05), lưu chuỗi nhịp tim trong khoảng đó vào sự cố.
-- **SpO2 (D-56):** chỉ lưu và hiển thị (FR-42) với nhãn "tham khảo"; **không** có ngưỡng, **không** tạo sự cố.
+- **SpO2 (D-56):** chỉ lưu và hiển thị (FR-42); **không** có ngưỡng, **không** tạo sự cố.
 - **Ghi chú với RDS:** RDS mô tả "AI Detection Service" nhận cả nhịp tim; bản hiện thực dùng **quy tắc ngưỡng ở backend**
   (đơn giản, giải thích được), dịch vụ AI chỉ xử lý camera.
 - **AC:** Given giả lập nhịp tim 140 liên tục 2 phút — Then 1 sự cố `HEART_RATE`. Given 135 nhưng có 1 bản ghi 120 trong 2 phút — Then không có sự cố.
@@ -485,8 +536,13 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
   không có thì gửi không vị trí) → gửi → E04 "Đã gửi yêu cầu trợ giúp" (giọng nói). Có gói còn hiệu lực → sự cố nguồn `SOS`
   có vị trí (hoặc gộp, cập nhật vị trí — QT-05); không có → `SOS_NO_PLAN` tới người thân (QT-11), E04 đọc "Đã báo người thân".
 - **Mất mạng:** thử lại mỗi 10 giây tới khi gửi được, E04 hiện "Đang gửi…". **Không** tự gọi điện (D-52).
+- **"Tôi ổn" — NCT tự hủy (2026-12-17):** khi NCT đang có sự cố mở, nút SOS ở E03 đổi thành nút xanh **"Tôi ổn"** (chạm 1 lần) →
+  sự cố đang mở của NCT (mọi nguồn) `CLOSED` kết quả `ELDER_OK`; nhiệm vụ đang chạy `CANCELLED` (`cancelledBy = ELDER`, lý do "NCT
+  tự báo đã ổn"), NV hiện trường về Rảnh + `MISSION_CANCELLED`; người thân nhận `INCIDENT_CLOSED`; CMS cập nhật realtime. Không còn
+  sự cố mở → `INCIDENT_CLOSED`.
 - **AC:** Given NCT có gói giữ SOS 3 giây — Then C06 có sự cố `SOS` với vị trí ≤ 15 giây. Given thả tay ở giây thứ 2 — Then không gửi.
-  Given giữ nút trên vòng 3 giây — Then như giữ nút trên E03.
+  Given giữ nút trên vòng 3 giây — Then như giữ nút trên E03. Given sự cố SOS đang có nhiệm vụ `ASSIGNED` — When NCT bấm "Tôi ổn" —
+  Then sự cố `ELDER_OK`, nhiệm vụ `CANCELLED`, NV hiện trường Rảnh.
 
 #### FR-33 — Trạng thái thiết bị
 - **Camera:** AI báo `ONLINE`/`OFFLINE` khi đổi trạng thái. **Vòng tay:** pin, đang đeo, lần cuối có dữ liệu. **Máy NCT:**
@@ -501,7 +557,8 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
   D-59) → vòng báo `fallAlert` (§7) một lần. Vòng không đeo bị rơi → không báo.
 - **Luồng:** máy NCT nhận `fallAlert` → lấy GPS (như FR-32, tối đa 10 giây) → `POST /device/sos` với `cause = FALL` → backend tạo
   sự cố nguồn `WEARABLE_FALL` có vị trí (hoặc gộp — QT-05), bắn `INCIDENT_NEW` → E04 đọc "Phát hiện ngã — đã báo trung tâm".
-- **Không hủy được (D-58):** không đếm ngược, không "Tôi ổn"; báo nhầm → nhân viên gọi lại và đóng `NO_ACTION`.
+- **Hủy (D-58, sửa 2026-12-17):** không đếm ngược trước khi gửi; sau khi gửi NCT có thể bấm **"Tôi ổn"** ở E03 (FR-32) để hủy
+  sự cố. Báo nhầm mà NCT không bấm → nhân viên gọi lại và đóng `NO_ACTION`.
 - **Ngoại lệ:** không có Advanced còn hiệu lực → `PLAN_REQUIRED`, máy NCT bỏ (QT-11). Mất mạng → thử lại như FR-32.
 - **AC:** Given NCT Advanced đeo vòng, thả rơi vòng xuống đệm rồi để yên — Then C06 có sự cố `WEARABLE_FALL` ≤ 15 giây. Given vòng
   không đeo (đã tháo quá 10 giây) bị thả rơi — Then không có sự cố (D-60). Given NCT gói Basic — Then không có sự cố.
@@ -527,8 +584,8 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 #### FR-42 — Xem dữ liệu sức khỏe
 - **Tác nhân:** Người thân (F14, F08); nhân viên theo dõi (C05).
 - **Nhịp tim (Advanced):** giá trị mới nhất (làm mới mỗi CFG-04), biểu đồ 1 giờ / 24 giờ / 7 ngày (trung bình theo phút /
-  giờ), số lần ngoài ngưỡng; dữ liệu ≤ CFG-08. **SpO2** mới nhất hiện cạnh nhịp tim, chữ nhỏ, nhãn "tham khảo" (không biểu đồ,
-  không tô đỏ). Không có Advanced → thẻ khóa "Cần gói Advanced" (`PLAN_REQUIRED`).
+  giờ), số lần ngoài ngưỡng; dữ liệu ≤ CFG-08. **SpO2** mới nhất hiện cạnh nhịp tim, chữ nhỏ (không biểu đồ, không tô đỏ; bỏ
+  chữ "tham khảo" theo chủ dự án 2026-12-14). Không có Advanced → thẻ khóa "Cần gói Advanced" (`PLAN_REQUIRED`).
 - **Hồ sơ y tế:** FR-11 (nhân viên chỉ xem).
 - **AC:** Given nhịp tim mới nhất gửi lúc t — Then hiện ở F14 / C05 trước t + 15 giây.
 
@@ -598,19 +655,22 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 
 #### FR-51 — Nhận & xem nhiệm vụ cứu hộ
 - Push `MISSION_ASSIGNED` (chuông nổi bật) → mở R02: tên, tuổi NCT, **địa chỉ**, **vị trí GPS** (nếu có — nút mở Google Maps
-  chỉ đường), SĐT NCT và SĐT nhân viên theo dõi (nút gọi), nguồn sự cố, ghi chú y tế quan trọng (dị ứng, bệnh nền).
+  chỉ đường), SĐT NCT và SĐT nhân viên theo dõi (nút gọi), nguồn sự cố, lưu ý y tế (nhóm máu, bệnh tiền sử, thuốc đang dùng — FR-10).
   R01 luôn hiện nhiệm vụ đang chạy ở đầu.
 - **AC:** Given được giao — Then push tới ≤ 10 giây và R02 hiện đủ địa chỉ + nút chỉ đường.
 
 #### FR-52 — Cập nhật trạng thái cứu hộ
 - R02 có **một nút theo bước** (swimlane: *Receive → Handle → Complete assignment*): "Bắt đầu xử lý" (`HANDLING`) →
-  "Hoàn tất" (`COMPLETED`, ghi chú tùy chọn). Mỗi bước cập nhật C07 realtime. Hoàn tất → QT-08 (sự cố `RESCUED`, nhân viên về Rảnh).
+  "Hoàn tất" (`COMPLETED`, ghi chú tùy chọn + **ảnh bằng chứng bắt buộc** — chụp tại chỗ, JPG/PNG ≤ 5 MB; lưu media nguồn
+  `RESPONDER`, NV theo dõi xem ở C07, người thân ở F19). Mỗi bước cập nhật C07 realtime. Hoàn tất → QT-08 (sự cố `RESCUED`, nhân viên về Rảnh).
 - **Ngoại lệ:** bỏ bước / nhiệm vụ đã hủy → `MISSION_INVALID_TRANSITION` ("Nhiệm vụ đã bị hủy" nếu `CANCELLED` — kể cả do
   người thân tự xử lý).
-- **AC:** Given nhiệm vụ `ASSIGNED` — When gửi `COMPLETED` — Then `MISSION_INVALID_TRANSITION`.
+- **AC:** Given nhiệm vụ `ASSIGNED` — When gửi `COMPLETED` — Then `MISSION_INVALID_TRANSITION`. Given `HANDLING` — When hoàn tất
+  không kèm ảnh — Then `VALIDATION_ERROR` ô `photo`.
 
 #### FR-53 — Lịch sử cứu hộ
 - R03: nhiệm vụ đã `COMPLETED` / `CANCELLED` của mình, mới nhất trước: NCT, địa chỉ, thời gian giao / bắt đầu / hoàn tất, lý do hủy.
+  Chạm → **R03b** chi tiết chỉ đọc (thông tin NCT, mốc trạng thái, ảnh bằng chứng của chính mình).
 
 ### M7 — Thông báo
 
@@ -618,34 +678,53 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 - **Gửi:** theo §3.4 qua FCM (một hàm gửi duy nhất — D-50); token hỏng → xóa token. FCM lỗi → vẫn lưu bản ghi thông báo
   (người dùng xem ở F20 khi mở app).
 - **Xem (F20):** người thân và nhân viên hiện trường xem danh sách thông báo, mới nhất trước, đánh dấu đã đọc; bấm → màn liên
-  quan (F19 / R02 / F15 / F06). `INCIDENT_NEW` → F19 có 2 nút phản hồi (FR-46).
-- **Máy NCT:** nhận `INCIDENT_DISPATCHED` → E04 "Người hỗ trợ đang đến" (giọng nói); `INCIDENT_CLOSED` → về E03.
+  quan (F19 / R02 / R04 / F15 / F10 / F06). `INCIDENT_NEW` → F19 có 2 nút phản hồi (FR-46).
+- **Máy NCT:** nhận `INCIDENT_DISPATCHED` → E04 "Người hỗ trợ đang đến" (giọng nói); `INCIDENT_CLOSED` → về E03;
+  `WEARABLE_CHANGED` → nối / ngắt vòng ngay.
 - **AC:** Given app người thân đang tắt — When có sự cố mới hoặc sự cố được điều người — Then điện thoại hiện thông báo; bấm → F19.
 
 ### M8 — Quản trị (Admin)
 
 #### FR-60 — Quản lý tài khoản người thân
-- **C09:** danh sách (tìm theo tên / SĐT, lọc trạng thái), chi tiết: hồ sơ cá nhân, ngày đăng ký, danh sách NCT quản lý (chỉ
-  tên, gói — không dữ liệu sức khỏe). **Khóa / mở khóa** (extend Lock User Account — lý do bắt buộc; QT-14), **đặt lại mật
+- **C09:** danh sách (tìm theo tên / SĐT, lọc trạng thái, kèm tên NCT đang quản lý), chi tiết: hồ sơ cá nhân, ngày đăng ký, mỗi
+  NCT một thẻ — NV theo dõi phụ trách, gói đang chạy + 5 lần mua gần nhất, thiết bị (máy NCT, vòng tay, camera) — không dữ liệu sức khỏe. **Khóa / mở khóa** (extend Lock User Account — lý do bắt buộc; QT-14), **đặt lại mật
   khẩu** (QT-13).
 - **AC:** Given khóa người thân A — Then mọi phiên của A hết hiệu lực ngay.
 
 #### FR-61 — Quản lý tài khoản nhân viên
 - **C10:** danh sách nhân viên theo dõi, nhân viên hiện trường và Admin; **tạo** (vai trò, họ tên, SĐT, mật khẩu tạm — QT-13),
-  sửa họ tên, khóa / mở khóa, đặt lại mật khẩu. Cột thêm: số NCT được giao (theo dõi), trạng thái Rảnh/Bận (hiện trường).
+  sửa họ tên, khóa / mở khóa, đặt lại mật khẩu. Cột thêm: số NCT được giao (theo dõi), trạng thái NV hiện trường **Rảnh /
+  Đang làm nhiệm vụ / Chưa sẵn sàng** (mới tạo, chưa bật Rảnh hoặc đã đăng xuất).
 - Không tự khóa chính mình; phải còn ≥ 1 Admin `ACTIVE`.
-- **AC:** Given tạo nhân viên hiện trường — Then người đó đăng nhập app bằng mật khẩu tạm và bị buộc đổi mật khẩu.
+- **AC:** Given tạo nhân viên hiện trường — Then người đó đăng nhập app bằng mật khẩu tạm, vào R01 bình thường; F03 có lời nhắc nên đổi (QT-13).
+  Nhân viên CMS cũng vậy (lời nhắc ở C03).
 
 #### FR-62 — Quản lý gói dịch vụ
 - **C11:** tạo / sửa gói: tên (2–50 ký tự), loại `BASIC`/`ADVANCED`, thời hạn (1–365 ngày), giá (V-MONEY), mô tả, **đang bán /
-  ngừng bán**. Sửa giá **không** ảnh hưởng đơn đã tạo (đơn lưu số tiền riêng). Không xóa gói đã có người mua — chỉ ngừng bán.
+  ngừng bán**. Sửa giá **không** ảnh hưởng đơn đã tạo (đơn lưu số tiền riêng). Không xóa gói đã có người mua — chỉ ngừng bán;
+  loại gói khóa sau khi tạo. Cột **Đang dùng** = số NCT đang dùng gói, bấm → danh sách NCT (sắp hết hạn trước). **Lịch sử** mỗi
+  gói: tạo / sửa, ai, lúc nào, trường nào cũ → mới (`package_histories`).
 - **AC:** Given gói ngừng bán — Then không hiện ở F15 và đơn mới bị `PACKAGE_INACTIVE`.
 
 #### FR-63 — Quản lý thiết bị
-- **Vòng tay (C12, tab 1):** nhập vòng (mã vòng duy nhất, model), danh sách (lọc trạng thái `IN_STOCK` / `ASSIGNED` / `BROKEN`),
-  NCT đang dùng, pin, lần cuối có dữ liệu; **đánh dấu hỏng**, **thu hồi** (gỡ khỏi NCT → `IN_STOCK`).
-- **Camera (C12, tab 2):** chỉ xem: NCT, phòng, trạng thái, lần hoạt động cuối (không xem hình — QT-02).
-- **AC:** Given vòng `BROKEN` — Then người thân ghép bị `WEARABLE_NOT_AVAILABLE`.
+- **Vòng tay — 5 trạng thái:** Trong kho `IN_STOCK` · Đang dùng `ASSIGNED` · **Chờ kiểm tra** `PENDING_CHECK` (đang dùng quá CFG-19
+  không có tín hiệu — hệ thống tự chuyển, **vẫn gắn NCT**, kết nối lại vẫn giữ trạng thái này) · Hỏng `BROKEN` · Mất `LOST`.
+  Mỗi lần đổi trạng thái ghi **nhật ký** (`wearable_events`: từ, sang, lý do, ghi chú, ai làm / hệ thống, lúc nào).
+- **C12 → Vòng tay → Kho vòng tay:** lọc trạng thái (kèm số đếm), tìm mã; **nhập vòng** (mã viết hoa 3–20 ký tự chữ / số / `-`,
+  model) hoặc **nhập từ Excel** (xem trước dòng hợp lệ / lỗi, nhập dòng hợp lệ, tải file kết quả); **sửa model**; menu **Xử lý**
+  chỉ hiện thao tác hợp lệ: thu hồi (`ASSIGNED` → `IN_STOCK`) · báo hỏng / báo mất (lý do bắt buộc, gỡ khỏi NCT) · sửa xong
+  (`BROKEN` → `IN_STOCK`) · tìm thấy (`LOST` → `IN_STOCK`); vòng **Chờ kiểm tra** chỉ có **"Báo nhân viên trực"** = NV theo dõi
+  được phân công cho NCT (chưa phân công → khóa + đường tới C13; đã báo chưa xong → khóa) → FR-66. **Chi tiết** vòng: thông tin,
+  lần báo hỏng / mất / chờ kiểm tra gần nhất, nhật ký, lịch sử báo nhân viên, hướng dẫn xử lý theo trạng thái.
+- **C12 → Vòng tay → Đang dùng:** mọi NCT đang có vòng gắn — đang đeo / đang tháo / chưa có dữ liệu, NV phụ trách, người thân;
+  tháo liên tục quá CFG-18 → **hệ thống tự cảnh báo Admin** (thông báo nổi, dòng tô đỏ lên đầu, số đỏ ở menu "Thiết bị"), chưa đeo
+  thì cứ CFG-18 nhắc lại; không gửi người thân / máy NCT / NV theo dõi. Vòng Chờ kiểm tra cũng lên đầu và cộng vào số đỏ. Mở rộng
+  dòng: thông tin NCT, thiết bị, **biểu đồ nhịp tim 24 giờ** trước lúc tháo / tới lần cuối có dữ liệu (ngoại lệ NFR-16).
+- **C12 → Camera:** NCT, người thân (tên, SĐT), loại (RTSP / Imou), serial, tên, phòng, trạng thái, duyệt, lần hoạt động cuối —
+  không xem hình (QT-02). Tìm theo tên NCT / tên camera / serial; lọc trạng thái, duyệt. **Chờ duyệt** lên đầu, số chờ duyệt ở nhãn
+  tab và cộng vào số đỏ menu "Thiết bị"; **Duyệt / Từ chối** (lý do) — FR-13.
+- **AC:** Given vòng `BROKEN` — Then người thân ghép bị `WEARABLE_NOT_AVAILABLE`. Given vòng `ASSIGNED` không gửi dữ liệu 24 giờ —
+  Then vòng thành `PENDING_CHECK`, nhật ký ghi "hệ thống". Given file Excel có 2 dòng trùng mã — Then dòng sau báo lỗi, dòng đầu vẫn nhập.
 
 #### FR-64 — Phân công NCT cho nhân viên theo dõi
 - **C13:** tab "Chưa phân công" (NCT có gói còn hiệu lực, `assignedTo` rỗng **hoặc** người được giao đã bị khóa — QT-14);
@@ -659,6 +738,30 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
   (trung bình, P90), **nhiệm vụ cứu hộ** (số lượng, thời gian giao → hoàn tất trung bình), tỷ lệ đóng `NO_ACTION` (báo nhầm), tỷ lệ `FAMILY_HANDLED`.
   Xuất CSV.
 - **AC:** Given 3 đơn `PAID` trong kỳ — Then doanh thu bằng tổng số tiền 3 đơn.
+
+#### FR-66 — Kiểm tra vòng tay "Chờ kiểm tra" (NV theo dõi, NV hiện trường — 2026-12-14)
+- **Tác nhân / Tiền:** NV theo dõi phụ trách NCT (CMS **"Thiết bị cần xử lý"**), NV hiện trường (app **R04**) / vòng `PENDING_CHECK`
+  (FR-63). **Hậu:** vòng được cập nhật Đã khắc phục (`ASSIGNED`) / Hỏng / Mất; lần báo `RESOLVED`.
+- **Luồng chính:**
+
+  | # | Ai | Việc | Hệ thống |
+  |---|----|------|----------|
+  | 1 | Admin | "Báo nhân viên trực" ở C12 | Tạo lần báo `OPEN` (mã vòng, tên NCT, lần cuối có tín hiệu) → thông báo nổi ở CMS NV theo dõi phụ trách (không âm báo), số đỏ ở menu "Thiết bị cần xử lý" |
+  | 2 | NV theo dõi | **Tiếp nhận** | `ACCEPTED` |
+  | 3 | NV theo dõi | **Điều NV hiện trường** (danh sách NV hiện trường đang hoạt động, Rảnh trước, kèm số vòng đang được điều) — đổi người / **hủy điều** được | `DISPATCHED`; push `WEARABLE_CHECK_ASSIGNED` / `WEARABLE_CHECK_CANCELLED`. **Không** đổi Rảnh / Bận (cứu hộ luôn ưu tiên) |
+  | 4 | NV hiện trường (R04) hoặc NV theo dõi | **Cập nhật kết quả:** Đã khắc phục / Hỏng / Mất + **lý do** (bắt buộc ≤ 200) + ghi chú (≤ 500) | Đổi trạng thái vòng (Hỏng / Mất gỡ khỏi NCT), nhật ký `CHECK_*`, lần báo `RESOLVED`; push `WEARABLE_CHECK_DONE` tới người thân; Admin + NV theo dõi tự thấy |
+
+- **NV theo dõi tự xử lý được** không cần cử người (vd gọi người thân, chỉ hết pin). NV theo dõi cũng thấy vòng Chờ kiểm tra của NCT
+  mình phụ trách dù Admin chưa báo. C04 cột Vòng tay có nhãn cam "Chờ kiểm tra", **không tô đỏ dòng**.
+- **Không dùng bảng sự cố / nhiệm vụ cứu hộ** (mỗi NCT chỉ 1 sự cố mở — cú ngã thật sẽ bị gộp vào việc thiết bị).
+- **Tab "Đã xử lý" (2026-12-16):** các lần báo đã xong (NV theo dõi: NCT mình phụ trách / lần mình nhận; NV hiện trường: lần mình
+  cập nhật), lọc kết quả (khắc phục / hỏng / mất / **vòng bị gỡ khỏi NCT trước khi xong**) + khoảng ngày; mở dòng xem các mốc Admin
+  báo → tiếp nhận → điều → cập nhật kèm lý do / ghi chú.
+- **Ngoại lệ:** Admin chưa báo / đã tiếp nhận → lỗi ô `report`; NV hiện trường không còn được điều vòng đó → `FORBIDDEN` (R04 báo
+  "đã hủy hoặc đã được xử lý", về R01). Người thân gỡ vòng giữa chừng → lần báo `RESOLVED` không có kết quả.
+- **Chưa có:** ảnh minh chứng khi kiểm tra vòng.
+- **AC:** Given vòng Chờ kiểm tra đã được điều cho R1 — When NV theo dõi đổi sang R2 — Then R1 nhận `WEARABLE_CHECK_CANCELLED`, R2 nhận
+  `WEARABLE_CHECK_ASSIGNED`. Given R2 cập nhật "Hỏng" — Then vòng `BROKEN`, gỡ khỏi NCT, người thân nhận `WEARABLE_CHECK_DONE`.
 
 ## 5. Yêu cầu phi chức năng (NFR)
 
@@ -678,8 +781,8 @@ Quy mô tham chiếu (demo — D-07): 20 NCT, 20 người thân, 3 nhân viên t
 | NFR-09 | Đồng thời | Điều nhân viên hiện trường và IPN đồng thời không tạo trùng (QT-07, FR-22) — kiểm thử 10 yêu cầu song song | BR-10, BR-17 |
 | NFR-10 | Sẵn sàng | Backend, AI, máy chủ xem trực tiếp tự khởi động lại khi lỗi; dịch vụ nền máy NCT tự chạy lại sau khởi động máy | BR-11, BR-12 |
 | NFR-11 | Bảo mật truyền tải | HTTPS (TLS ≥ 1.2) và WSS cho mọi kết nối ngoài; API không xác thực chỉ có: đăng ký, đăng nhập, gắn máy bằng mã QR, IPN (xác thực bằng chữ ký) | Ràng buộc |
-| NFR-12 | Xác thực | Mật khẩu băm argon2id; JWT có hạn CFG-13, thu hồi bằng `tokenVersion`; máy NCT bằng khóa thiết bị (lưu băm); Admin bắt buộc TOTP | BR-02 |
-| NFR-13 | Bảo mật lưu trữ | Mã hóa khi lưu: địa chỉ RTSP camera, nội dung hồ sơ y tế, danh sách bệnh của NCT, TOTP secret; media Cloudinary chế độ authenticated + URL có chữ ký (QT-16) | Ràng buộc |
+| NFR-12 | Xác thực | Mật khẩu băm argon2id; JWT có hạn CFG-13, thu hồi bằng `tokenVersion`; máy NCT bằng khóa thiết bị (lưu băm); khóa tạm CFG-10 cho mọi vai trò (TOTP Admin bỏ 2026-12-09) | BR-02 |
+| NFR-13 | Bảo mật lưu trữ | Mã hóa khi lưu: địa chỉ RTSP camera, kết quả khám (hồ sơ y tế), CCCD + tiền sử bệnh của NCT; Safety Code camera Imou không lưu; media Cloudinary chế độ authenticated + URL có chữ ký (QT-16) | Ràng buộc |
 | NFR-14 | Phân quyền | Mọi API kiểm tra vai trò **và** quan hệ dữ liệu ở server (QT-02); sai → `FORBIDDEN` | BR-15, BR-22 |
 | NFR-15 | Lập trình an toàn | Checklist `ST.TIM.ITC.16`; không bí mật trong mã nguồn / APK; không log PII / dữ liệu sức khỏe; giới hạn tần suất đăng nhập, đăng ký, gắn máy | Ràng buộc |
 | NFR-16 | Quyền riêng tư | Nhịp tim tự xóa sau CFG-08; nhân viên chỉ xem NCT được giao; Admin không xem dữ liệu sức khỏe, **trừ** biểu đồ nhịp tim 24 giờ của NCT đang dùng vòng ở Thiết bị → Vòng tay → Đang dùng (chủ dự án chốt 2026-12-13, bỏ cột lần đo cuối 2026-12-14); dữ liệu không dùng huấn luyện mô hình | BR-15 |
@@ -694,12 +797,15 @@ Quy mô tham chiếu (demo — D-07): 20 NCT, 20 người thân, 3 nhân viên t
 
 | Thực thể ERD | Collection | Phân loại | Ghi chú |
 |--------------|-----------|-----------|---------|
-| User | `users` | PII | SĐT, mật khẩu băm, vai trò, trạng thái, Rảnh/Bận (hiện trường), TOTP secret (mã hóa) |
+| User | `users` | PII | SĐT, mật khẩu băm, vai trò, trạng thái, Rảnh/Bận (hiện trường) |
 | Profile | `profiles` | PII | Họ tên, ngày sinh (1–1 với User) |
-| Elderly | `elders` | PII | Họ tên, ngày sinh, địa chỉ, SĐT; `familyId` (Manages), `assignedTo` (Assign_to), máy NCT |
-| Medical_record | `medical_records` | **Nhạy cảm** | Nội dung mã hóa; tệp trên Cloudinary |
-| Camera | `cameras` | Nhạy cảm (RTSP có mật khẩu) | Thuộc NCT (Installed_for) |
-| Wearable | `wearables` | — | Mã vòng, model, trạng thái, pin |
+| Elderly | `elders` | PII + **Nhạy cảm** | Họ tên, ngày sinh, địa chỉ, SĐT, CCCD (mã hóa), tiền sử bệnh (mã hóa); `familyId` (Manages), `assignedTo` (Assign_to), máy NCT |
+| Medical_record | `medical_records` | **Nhạy cảm** | Một lần khám (Mẫu số 03), kết quả mã hóa; tệp trên Cloudinary |
+| Camera | `cameras` | Nhạy cảm (RTSP có mật khẩu) | Thuộc NCT (Installed_for); loại RTSP / Imou, serial, trạng thái duyệt |
+| Wearable | `wearables` | — | Mã vòng, model, 5 trạng thái, pin, mốc tháo vòng |
+| *(ngoài ERD)* | `wearable_events` | — | Nhật ký đổi trạng thái vòng (FR-63) |
+| *(ngoài ERD)* | `wearable_reports` | — | Lần Admin báo nhân viên trực + tiến độ kiểm tra (FR-66) |
+| *(ngoài ERD)* | `package_histories` | — | Lịch sử tạo / sửa gói (FR-62) |
 | Heart_Rate_Reading | `heart_rate_readings` | **Nhạy cảm** | Time-series, TTL CFG-08; có thêm SpO2 (CR-05) |
 | Service_Package | `service_packages` | — | |
 | Subscription | `subscriptions` | — | Đồng ý điều khoản & camera; "remainingDay" của ERD tính từ `endDate` |
@@ -719,8 +825,9 @@ Quy mô tham chiếu (demo — D-07): 20 NCT, 20 người thân, 3 nhân viên t
 | Giao diện | Mô tả |
 |-----------|-------|
 | Vòng tay → máy NCT (BLE GATT) | Heart Rate Service `0x180D` (đặc tính `0x2A37`, notify), Battery `0x180F` (`0x2A19`), dịch vụ riêng ElderCare: `wearableCode` (read), `wornState` (notify), `spo2` (notify), `sosButton` (notify), `fallAlert` (notify). Tên quảng bá `EC-<mã vòng>`. UUID chi tiết ở LLD |
-| Dịch vụ AI ↔ backend | REST nội bộ có token dịch vụ: lấy danh sách camera, gửi kết quả phát hiện (multipart ảnh + clip), báo trạng thái camera |
-| Máy chủ xem trực tiếp ↔ backend | Hook xác thực phiên xem (FR-41) |
+| Dịch vụ AI ↔ backend | REST nội bộ có token dịch vụ: lấy danh sách camera (đã duyệt; camera Imou kèm link HLS của cloud), gửi kết quả phát hiện (multipart ảnh + clip), báo trạng thái camera |
+| Imou Open Platform | Backend gắn / gỡ camera vào tài khoản ElderCare (serial + Safety Code), hỏi online, lấy link HLS; xem trực tiếp qua backend (`/live/imou/…`), không cần MediaMTX. Khóa `IMOU_APP_ID` / `IMOU_APP_SECRET` / `IMOU_DATACENTER` |
+| Máy chủ xem trực tiếp (MediaMTX, chỉ camera RTSP) ↔ backend | Hook xác thực phiên xem (FR-41) |
 | VNPay / MoMo | Tạo giao dịch, IPN, return URL (sandbox) |
 | Cloudinary | Tải lên / xóa / tạo URL có chữ ký cho media |
 | FCM | Gửi data message tới token Android |
@@ -730,17 +837,18 @@ Quy mô tham chiếu (demo — D-07): 20 NCT, 20 người thân, 3 nhân viên t
 | BR | FR |
 |----|----|
 | BR-01 | FR-01 |
-| BR-02 | FR-02, FR-03, FR-04 |
+| BR-02 | FR-02, FR-04 (FR-03 đã bỏ) |
 | BR-03 | FR-05 |
 | BR-04..BR-08 | FR-10, FR-11, FR-12, FR-13, FR-14 |
 | BR-09, BR-10 | FR-20, FR-21, FR-22 |
 | BR-11..BR-14 | FR-30, FR-31, FR-32, FR-33 |
+| BR-30 | FR-32 ("Tôi ổn") |
 | BR-29 | FR-34 |
 | BR-15..BR-18 | FR-40..FR-45 |
 | BR-19, BR-20 | FR-50..FR-53 |
 | BR-21 | FR-55 |
 | BR-28 | FR-46 |
-| BR-22..BR-27 | FR-60..FR-65 |
+| BR-22..BR-27 | FR-60..FR-65, FR-66 (BR-25) |
 
 Màn hình ↔ FR: FSD §5. API ↔ FR: api-spec. Collection ↔ FR: LLD §7.
 
@@ -755,8 +863,9 @@ Màn hình ↔ FR: FSD §5. API ↔ FR: api-spec. Collection ↔ FR: LLD §7.
 ---
 
 ## ✅ Checklist SRS
-- [x] Mọi use case trong 6 sơ đồ RDS có FR (cột UC RDS), trừ `VerifyOTP` (D-46).
+- [x] Mọi use case trong 6 sơ đồ RDS có FR (cột UC RDS), trừ `VerifyOTP` (D-46) và `Verify TOTP Code` (bỏ 2026-12-09).
 - [x] Mọi FR có luồng chính, ngoại lệ, validate, AC; mọi thông báo lỗi là câu tiếng Việt.
 - [x] Thực thể khớp ERD mới nhất (§6.1); chỗ ERD thiếu ghi rõ cách bổ sung.
-- [x] NFR đo được; quy tắc dùng chung QT-01..QT-16; hằng số CFG-01..CFG-17.
+- [x] NFR đo được; quy tắc dùng chung QT-01..QT-17; hằng số CFG-01..CFG-19.
+- [x] v2.4: đối chiếu code `dev` 2026-12-17 (route, model, enum, hằng số, màn hình).
 - [ ] Chủ dự án duyệt CR-03 và duyệt lại GATE-2.

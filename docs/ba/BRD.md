@@ -1,7 +1,12 @@
 # BRD — ElderCare: Theo dõi sức khỏe, cảnh báo & xử lý sự cố cho người cao tuổi
 
-| Phiên bản | v2.3 | Ngày | 2026-12-07 | Người viết | BA | Trạng thái | DONE — chờ duyệt CR-05 |
+| Phiên bản | v2.4 | Ngày | 2026-12-17 | Người viết | BA | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
 |-----------|------|------|------------|------------|----|-----------|------------------------|
+
+> **v2.4 (2026-12-17 — rà code, sửa phạm vi theo những gì nhóm đã làm):** bỏ **TOTP** Admin (D-61); NCT tự hủy sự cố bằng nút
+> **"Tôi ổn"** (D-62); hồ sơ NCT / hồ sơ y tế theo **Giấy khám sức khỏe Mẫu số 03** (D-63); **camera Wi-Fi Imou** qua cloud + **Admin
+> duyệt camera** (D-64); vòng tay 5 trạng thái, **kiểm tra vòng "Chờ kiểm tra"** bởi NV theo dõi / NV hiện trường (D-65); ảnh bằng
+> chứng khi hoàn tất cứu hộ (D-66). D-61..D-66 **ghi nhận từ code** — chủ dự án cần xác nhận ở GATE-4.
 
 > BRD trả lời **VÌ SAO & CÁI GÌ** ở mức nghiệp vụ. Luồng chi tiết, validate, công nghệ → SRS / HLD.
 >
@@ -76,22 +81,23 @@ Giai đoạn 1 làm **đủ toàn bộ BR** (D-08).
 
 | Nhóm | Nội dung |
 |------|----------|
-| Tài khoản | Khách đăng ký tài khoản người thân (SĐT + mật khẩu, **không OTP**); đăng nhập app / CMS; Admin đăng nhập CMS có **TOTP**; hồ sơ cá nhân |
-| Hồ sơ NCT | Người thân tạo/sửa/xóa hồ sơ NCT, **hồ sơ y tế**; gắn điện thoại NCT bằng **QR hiện trên app người thân** |
-| Thiết bị | Camera IP (RTSP) tại nhà NCT; **vòng tay ElderCare** tự chế (Advanced) ghép bằng mã vòng, gửi BLE qua điện thoại NCT |
+| Tài khoản | Khách đăng ký tài khoản người thân (SĐT + mật khẩu, **không OTP**); đăng nhập app / CMS bằng SĐT + mật khẩu (Admin cũng vậy — bỏ TOTP, D-61); hồ sơ cá nhân |
+| Hồ sơ NCT | Người thân tạo/sửa/xóa hồ sơ NCT (theo **Giấy khám sức khỏe Mẫu số 03**: CCCD, tiền sử bệnh, thuốc đang dùng), **hồ sơ y tế** = các lần khám sức khỏe (D-63); gắn điện thoại NCT bằng **QR hiện trên app người thân** |
+| Thiết bị | Camera IP (RTSP) hoặc **camera Wi-Fi Imou** (quét tem, qua cloud — D-64) tại nhà NCT, **Admin duyệt** trước khi giám sát; **vòng tay ElderCare** tự chế (Advanced) ghép bằng mã vòng, gửi BLE qua điện thoại NCT |
 | Gói & thanh toán | Gói **Basic / Advanced** do Admin định nghĩa (thời hạn, giá); mua trong app qua **VNPay / MoMo** (sandbox), đồng ý điều khoản & cho phép trung tâm xem camera |
 | Phát hiện sự cố | AI phát hiện ngã qua camera; vòng tay phát hiện ngã; nhịp tim bất thường; SOS kèm GPS (nút trên app hoặc trên vòng); nhân viên tự tạo sự cố |
 | Trung tâm theo dõi | Danh sách NCT được giao (realtime), xem camera trực tiếp, nhịp tim, hồ sơ y tế; nhận & xử lý cảnh báo: **đóng (không cần xử lý)**, **điều nhân viên hiện trường**, **ghi nhận gọi xe bên ngoài** |
-| Nhân viên hiện trường | Báo rảnh/bận; nhận nhiệm vụ (push); bắt đầu xử lý → hoàn tất; lịch sử |
+| Nhân viên hiện trường | Báo rảnh/bận; nhận nhiệm vụ (push); bắt đầu xử lý → hoàn tất (kèm ảnh bằng chứng — D-66); lịch sử; kiểm tra vòng tay "Chờ kiểm tra" (D-65) |
+| NCT tự hủy | Sau khi SOS / sự cố được tạo, NCT bấm **"Tôi ổn"** trên điện thoại → sự cố đóng, nhiệm vụ đang chạy bị hủy (D-62) |
 | Người thân & sự cố | Nhận thông báo khi có sự cố; trả lời **"Tôi tự xử lý được"** (hủy điều người) hoặc **"Cần trung tâm hỗ trợ"**; nhận thông báo hoàn tất |
 | Thông báo | Push qua **FCM** tới người thân, nhân viên hiện trường, máy NCT; danh sách thông báo trong app |
-| Web CMS Admin | Tài khoản người thân & nhân viên, gói dịch vụ, thiết bị, **phân công NCT cho nhân viên theo dõi**, báo cáo thống kê |
+| Web CMS Admin | Tài khoản người thân & nhân viên, gói dịch vụ (lịch sử sửa), thiết bị (kho vòng tay, nhập Excel, giám sát đeo vòng, báo nhân viên trực; duyệt camera), **phân công NCT cho nhân viên theo dõi**, báo cáo thống kê |
 
 ### Ngoài phạm vi
 
 - **Chẩn đoán bệnh** bằng AI; đo huyết áp, điện tim; cảnh báo theo SpO2 (SpO2 chỉ hiển thị tham khảo — D-56).
 - **OTP** (SMS, Firebase Phone Auth) — D-46; tự động gọi 115; server tự gọi điện; SMS.
-- Cảnh báo "Tôi ổn" / đếm ngược; phát hiện ngã bằng điện thoại; chuông báo động lặp cho người thân (D-41).
+- Đếm ngược "Tôi ổn" **trước khi** tạo sự cố; phát hiện ngã bằng điện thoại; chuông báo động lặp cho người thân (D-41). (Nút "Tôi ổn" **sau khi** đã gửi — D-62 — là trong phạm vi.)
 - Nhiều người thân cùng quản lý 1 NCT; danh sách liên hệ SOS (D-48).
 - Chuyên viên y tế, báo cáo sức khỏe tuần, chăm sóc tại nhà, ca trực & leo thang tự động (D-41).
 - Danh mục, cấu hình tham số trên CMS (tham số là hằng số trong code — D-50), nhật ký truy cập dữ liệu.
@@ -117,17 +123,17 @@ Giai đoạn 1 làm **đủ toàn bộ BR** (D-08).
 | ID | Yêu cầu nghiệp vụ | Ưu tiên | Mục tiêu |
 |----|-------------------|---------|----------|
 | BR-01 | Khách **tự đăng ký tài khoản người thân** bằng SĐT + mật khẩu, **không OTP** (D-46) | Cao | Tất cả |
-| BR-02 | Đăng nhập: người thân và nhân viên hiện trường trên **app**; Admin và nhân viên theo dõi trên **CMS**. **Admin** nhập thêm **mã TOTP** 6 số (Google Authenticator) (D-47). Quên mật khẩu → Admin đặt lại | Cao | Tất cả |
+| BR-02 | Đăng nhập: người thân và nhân viên hiện trường trên **app**; Admin và nhân viên theo dõi trên **CMS**. ~~Admin nhập thêm mã TOTP (D-47)~~ — bỏ, Admin đăng nhập bằng mật khẩu (D-61). Quên mật khẩu → Admin đặt lại | Cao | Tất cả |
 | BR-03 | Mỗi tài khoản có **hồ sơ cá nhân** (họ tên, ngày sinh) | TB | — |
 
 ### 5.2 Hồ sơ NCT & thiết bị (người thân)
 
 | ID | Yêu cầu nghiệp vụ | Ưu tiên | Mục tiêu |
 |----|-------------------|---------|----------|
-| BR-04 | Người thân **tạo / sửa / xóa hồ sơ NCT** (họ tên, ngày sinh, địa chỉ, SĐT). Mỗi NCT do **1 người thân** quản lý; 1 người thân quản lý nhiều NCT (D-48) | Cao | BG-03 |
-| BR-05 | Người thân quản lý **hồ sơ y tế** của NCT: tiền sử bệnh, bệnh nền, dị ứng, thuốc đang dùng, ghi chú, tệp đính kèm; nhân viên theo dõi xem khi xử lý sự cố (D-49) | Cao | BG-03 |
+| BR-04 | Người thân **tạo / sửa / xóa hồ sơ NCT** (họ tên, ngày sinh, CCCD, nhóm máu, địa chỉ, SĐT, tiền sử bệnh theo Mẫu số 03 — D-63). Mỗi NCT do **1 người thân** quản lý; 1 người thân quản lý nhiều NCT (D-48) | Cao | BG-03 |
+| BR-05 | Người thân quản lý **hồ sơ y tế** của NCT = các **lần khám sức khỏe** theo Mẫu số 03 (thể lực, lâm sàng, cận lâm sàng, kết luận, phân loại sức khỏe, ảnh giấy khám); nhân viên theo dõi xem khi xử lý sự cố (D-49, D-63) | Cao | BG-03 |
 | BR-06 | **Gắn điện thoại NCT bằng QR**: app người thân tạo mã QR có hạn; điện thoại NCT (Chế độ NCT) quét để gắn. NCT **không có tài khoản** (D-43) | Cao | BG-07 |
-| BR-07 | Người thân **quản lý camera IP** (RTSP) tại nhà NCT, ghi vị trí phòng | Cao | BG-01, BG-02 |
+| BR-07 | Người thân **quản lý camera** tại nhà NCT, ghi vị trí phòng: camera IP (RTSP) hoặc **camera Wi-Fi Imou** chỉ cần quét tem dưới đáy camera; camera mới phải được **Admin duyệt** mới giám sát / xem được (D-64) | Cao | BG-01, BG-02 |
 | BR-08 | Người thân **ghép vòng tay** (gói Advanced) bằng mã in trên vòng; điện thoại NCT tự kết nối vòng qua Bluetooth | Cao | BG-05 |
 
 ### 5.3 Gói & thanh toán
@@ -144,7 +150,8 @@ Giai đoạn 1 làm **đủ toàn bộ BR** (D-08).
 | BR-11 | **Dịch vụ AI** phân tích camera của NCT có gói còn hạn **24/7**, phát hiện ngã, gửi **ảnh + clip** (lưu Cloudinary) → tạo **cảnh báo sự cố** | Cao | BG-01, BG-02 |
 | BR-12 | Vòng tay gửi **nhịp tim**, **SpO2** (chỉ hiển thị, tham khảo — D-56), trạng thái đeo, pin qua điện thoại NCT; **nhịp tim ngoài ngưỡng liên tục 2 phút** → cảnh báo sự cố (Advanced) | Cao | BG-05 |
 | BR-13 | NCT **giữ nút SOS 3 giây** — trên màn hình điện thoại hoặc **nút trên vòng tay** (D-57) → cảnh báo sự cố kèm **vị trí GPS** (D-52). Không có gói còn hạn → chỉ thông báo người thân | Cao | BG-01 |
-| BR-29 | **Vòng tay phát hiện ngã** (gia tốc kế; chỉ khi đang đeo hoặc vừa đeo trong 10 giây trước — D-60) → cảnh báo sự cố kèm vị trí GPS ngay, không đếm ngược hủy (D-58, Advanced) | Cao | BG-01 |
+| BR-29 | **Vòng tay phát hiện ngã** (gia tốc kế; chỉ khi đang đeo hoặc vừa đeo trong 10 giây trước — D-60) → cảnh báo sự cố kèm vị trí GPS ngay, không đếm ngược trước khi gửi (D-58, Advanced); NCT có thể bấm "Tôi ổn" sau đó (D-62) | Cao | BG-01 |
+| BR-30 | NCT đang có sự cố mở bấm **"Tôi ổn"** trên điện thoại → sự cố đóng (kết quả *NCT tự báo ổn*), nhiệm vụ đang chạy bị hủy, người thân được báo (D-62) | TB | BG-01, BG-03 |
 | BR-14 | Camera hoặc vòng tay **mất kết nối / pin yếu** → hiện trên danh sách theo dõi và báo người thân | TB | BG-01 |
 
 ### 5.5 Trung tâm theo dõi (nhân viên theo dõi)
@@ -161,7 +168,7 @@ Giai đoạn 1 làm **đủ toàn bộ BR** (D-08).
 | ID | Yêu cầu nghiệp vụ | Ưu tiên | Mục tiêu |
 |----|-------------------|---------|----------|
 | BR-19 | Nhân viên hiện trường **báo rảnh / bận** trên app; chỉ người **rảnh** mới được điều | Cao | BG-03 |
-| BR-20 | Nhận **nhiệm vụ cứu hộ** (push) kèm thông tin NCT, địa chỉ, vị trí; cập nhật **Bắt đầu xử lý → Hoàn tất** (theo swimlane: Receive → Handle → Complete assignment — D-54); xem lịch sử cứu hộ (D-45) | Cao | BG-03 |
+| BR-20 | Nhận **nhiệm vụ cứu hộ** (push) kèm thông tin NCT, địa chỉ, vị trí; cập nhật **Bắt đầu xử lý → Hoàn tất** (theo swimlane: Receive → Handle → Complete assignment — D-54), hoàn tất phải **chụp ảnh bằng chứng** (D-66); xem lịch sử cứu hộ (D-45) | Cao | BG-03 |
 
 ### 5.7 Thông báo
 
@@ -176,8 +183,8 @@ Giai đoạn 1 làm **đủ toàn bộ BR** (D-08).
 |----|-------------------|---------|----------|
 | BR-22 | **Quản lý tài khoản người thân**: tìm, xem, **khóa / mở khóa**, đặt lại mật khẩu | Cao | Tất cả |
 | BR-23 | **Quản lý tài khoản nhân viên** (nhân viên theo dõi, nhân viên hiện trường): tạo, sửa, khóa, đặt lại mật khẩu | Cao | BG-03 |
-| BR-24 | **Quản lý gói dịch vụ** (tên, loại Basic/Advanced, thời hạn, giá, đang bán / ngừng bán) | Cao | BG-06 |
-| BR-25 | **Quản lý thiết bị**: kho vòng tay (nhập, hỏng, thu hồi), xem trạng thái vòng tay & camera | Cao | BG-05 |
+| BR-24 | **Quản lý gói dịch vụ** (tên, loại Basic/Advanced, thời hạn, giá, đang bán / ngừng bán); xem lịch sử sửa và NCT đang dùng gói | Cao | BG-06 |
+| BR-25 | **Quản lý thiết bị**: kho vòng tay 5 trạng thái (trong kho, đang dùng, chờ kiểm tra, hỏng, mất — nhập tay / từ Excel, nhật ký), giám sát NCT tháo vòng quá lâu, **báo nhân viên trực** kiểm tra vòng không có tín hiệu → NV theo dõi / NV hiện trường kiểm tra và cập nhật (D-65); xem & **duyệt camera** (D-64) | Cao | BG-05 |
 | BR-26 | **Phân công** mỗi NCT có gói cho **1 nhân viên theo dõi**; danh sách NCT chưa phân công; đổi người phụ trách (sự cố đang mở chuyển theo) | Cao | BG-01 |
 | BR-27 | **Báo cáo thống kê**: người dùng, gói đang hiệu lực, doanh thu, sự cố theo nguồn / kết quả, thời gian xử lý, nhiệm vụ cứu hộ | TB | BG-01..06 |
 
@@ -249,7 +256,7 @@ flowchart LR
 - SC-06: Giữ SOS 3 s (trên app hoặc trên vòng tay) → cảnh báo có vị trí GPS trên CMS ≤ 15 s (BG-01).
 - SC-10: Thả rơi vòng tay đang đeo (dựng cảnh ngã) → cảnh báo nguồn "Ngã (vòng tay)" trên CMS ≤ 15 s (BG-01, BR-29).
 - SC-07: Mua gói qua sandbox VNPay và MoMo đều kích hoạt ≤ 10 s sau IPN; IPN sai chữ ký / sai số tiền không kích hoạt; IPN lặp không cộng hạn hai lần (BG-06).
-- SC-08: Admin đăng nhập phải nhập đúng TOTP; QR gắn máy hết hạn thì không gắn được.
+- SC-08: Sai mật khẩu 5 lần thì tài khoản bị khóa tạm 15 phút (mọi vai trò); QR gắn máy hết hạn thì không gắn được.
 - SC-09: Đủ mọi BR được hiện thực và demo được (D-08); không lỗi bảo mật High/Critical ở B5.
 
 ## 8. Rủi ro
@@ -295,6 +302,12 @@ D-25 thanh toán VNPay/MoMo sandbox, chỉ kích hoạt khi IPN hợp lệ, cộ
 | D-58 | 2026-12-07 | Ngã bằng vòng tay (CR-05) | Lắp lại **MPU6050** (chỉ gia tốc kế); phát hiện ngã → **tạo sự cố ngay** nguồn "Ngã (vòng tay)", không cho hủy (vòng không có rung/còi; "Tôi ổn" đã bỏ — D-41); báo nhầm → nhân viên đóng "Không cần xử lý" |
 | D-59 | 2026-12-14 | Ngã không cần "đang đeo" | Vòng báo ngã **cả khi cảm biến nhịp tim không thấy da**: vòng lệch khỏi da lúc ngã vẫn báo được. Chấp nhận báo nhầm khi vòng không đeo bị rơi (tháo ra thả xuống giường, rơi khỏi bàn); nhân viên đóng "Không cần xử lý" như D-58 — **chủ dự án quyết định**. **Thay bằng D-60** |
 | D-60 | 2026-12-17 | Ngã cần "đang đeo" (thay D-59) | Vòng chỉ báo ngã khi cảm biến nhịp tim **đang thấy da hoặc vừa thấy da trong 10 giây trước** cú ngã: vòng lệch khỏi da lúc ngã vẫn báo, vòng không đeo bị rơi (tháo ra thả xuống giường, rơi khỏi bàn) không báo nữa. Đổi lại: vòng đeo quá lỏng (cảm biến không áp da) thì ngã không được báo — **chủ dự án quyết định** |
+| D-61 | 2026-12-09 | Bỏ TOTP Admin (thay D-47) | Admin đăng nhập CMS bằng SĐT + mật khẩu như nhân viên khác; vẫn khóa tạm sau 5 lần sai. *Ghi nhận từ code (commit `f69722c`) — chờ chủ dự án xác nhận* |
+| D-62 | 2026-12-17 | NCT tự hủy sự cố | Khi đang có sự cố mở, nút SOS ở điện thoại NCT đổi thành **"Tôi ổn"**; bấm → sự cố đóng `ELDER_OK`, nhiệm vụ đang chạy hủy. Khác D-41 (đếm ngược trước khi gửi vẫn bỏ). *Ghi nhận từ code (`de2c7d7`)* |
+| D-63 | 2026-12-14 | Hồ sơ theo Mẫu số 03 | Hồ sơ NCT theo phần hành chính + tiền sử bệnh của Giấy khám sức khỏe Mẫu số 03 (21 bệnh, tiền sử gia đình, đang điều trị); hồ sơ y tế = các lần khám (mục I–IV + phân loại I–V). *Ghi nhận từ code* |
+| D-64 | 2026-12-14 / 2026-12-15 | Camera Imou + duyệt camera | Theo góp ý GV "người nhà chỉ cần quét QR và cho phép": thêm camera Wi-Fi **Imou** qua cloud của hãng (quét tem, không cần RTSP); camera người thân thêm phải được **Admin duyệt** |
+| D-65 | 2026-12-14 | Kiểm tra vòng tay | Vòng đang dùng quá 24 giờ không tín hiệu → "Chờ kiểm tra"; Admin báo NV theo dõi phụ trách → tiếp nhận → điều NV hiện trường (không đổi Rảnh / Bận) → cập nhật đã khắc phục / hỏng / mất; không dùng bảng sự cố |
+| D-66 | 2026-12-13 | Ảnh bằng chứng cứu hộ | NV hiện trường phải chụp 1 ảnh khi bấm "Hoàn tất" nhiệm vụ. *Ghi nhận từ code (`90628ac`)* |
 
 ---
 
@@ -304,3 +317,4 @@ D-25 thanh toán VNPay/MoMo sandbox, chỉ kích hoạt khi IPN hợp lệ, cộ
 - [x] Phạm vi khớp 6 sơ đồ UC + Context Diagram + 2 BP + ERD của RDS (D-39).
 - [ ] Chủ dự án duyệt **CR-03** (v2.1 — D-39..D-55) và duyệt lại GATE-1.
 - [x] CR-05 (v2.3 — D-56..D-58): chủ dự án chọn chức năng và chốt cách báo ngã / SpO2 ngày 2026-12-07.
+- [ ] v2.4: chủ dự án xác nhận D-61..D-66 (ghi nhận từ code ngày 2026-12-17).

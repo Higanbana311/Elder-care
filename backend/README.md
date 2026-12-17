@@ -4,9 +4,13 @@ Express 5 + JavaScript (CommonJS) + MongoDB 8 (Mongoose 8). Thiết kế: `docs/
 
 ## Chạy ở máy mình
 
-Cần: **Node.js 24** và **Docker Desktop** (để chạy MongoDB).
+Cần: **Node.js 24**. CSDL: nhóm dùng chung **MongoDB Atlas** (xem cuối bước 2); muốn chạy MongoDB riêng trên máy thì cần
+**Docker Desktop** như bước 1.
 
-1. Chạy MongoDB (chỉ làm lần đầu). MongoDB phải chạy kiểu *replica set* thì mới dùng được transaction:
+> Bản demo chạy trên PC nhóm qua Tailscale Funnel (`https://eldercare.<tailnet>.ts.net`): backend `npm start` cổng 3000, CMS
+> `vite preview` cổng 80, MediaMTX container Docker. Cách chạy chi tiết: `docs/sa/HLD.md` §6.
+
+1. (Không bắt buộc — chỉ khi không dùng Atlas) Chạy MongoDB trên máy. MongoDB phải chạy kiểu *replica set* thì mới dùng được transaction:
 
    ```
    docker run -d --name eldercare-mongo -p 27017:27017 mongo:8.0 --replSet rs0
@@ -33,14 +37,24 @@ Cần: **Node.js 24** và **Docker Desktop** (để chạy MongoDB).
    trong `.env`, nhớ có `/eldercare` trước dấu `?`. Nhờ chủ project Atlas thêm IP máy mình ở **Network Access**
    (xem IP tại https://api.ipify.org). `npm test` không đụng Atlas hay Mongo trên máy: test tự bật MongoDB tạm trong bộ nhớ.
 
+   **Các khóa khác trong `.env`** (mẫu và cách lấy ghi ngay trong `.env.example`; bỏ trống thì chỉ phần đó không chạy):
+   `AI_SERVICE_TOKEN` (giống `ai/.env` — API nội bộ cho dịch vụ AI) · `CLOUDINARY_URL` (tải tệp hồ sơ y tế / ảnh sự cố) ·
+   `PUBLIC_URL` (địa chỉ backend nhìn từ Internet — cổng thanh toán, link xem camera) · `VNP_*`, `MOMO_*` (sandbox; chưa có thì
+   `npm run fake-ipn <orderId>`) · `MEDIAMTX_API`, `MEDIAMTX_HLS` (xem camera RTSP — `mediamtx/README.md`) · `IMOU_APP_ID`,
+   `IMOU_APP_SECRET`, `IMOU_DATACENTER` (camera Wi-Fi Imou — `docs/PHUONG-AN-CAMERA-WIFI.md`; xin riêng, không commit).
+
 3. Chạy:
 
    ```
    npm run dev      # tự khởi động lại khi sửa code
    npm start        # chạy bình thường
    npm test         # chạy test: tự bật MongoDB tạm (replica set) trong bộ nhớ, lần đầu tải mongod ~780 MB vào cache
-   npm run seed     # tạo tài khoản mẫu: Admin, NV theo dõi, NV hiện trường (xem scripts/seed.js)
+   npm run seed     # tạo tài khoản mẫu (mật khẩu Demo12345): 0900000001 Admin · 0900000002 NV theo dõi · 0900000003 NV hiện trường
+                    # · 0900000004 người thân + NCT demo có dữ liệu sức khỏe; gói mẫu, vòng tay mẫu (xem scripts/seed.js)
    npm run swagger  # sinh lại tài liệu Swagger sau khi thêm / sửa route
+   npm run fake-ipn <orderId>       # giả cổng thanh toán báo đã trả tiền (khi chưa có tài khoản sandbox)
+   npm run fake-detection           # giả dịch vụ AI báo một cú ngã (xem scripts/fake-detection.js)
+   node scripts/migrate-wearable-status.js   # một lần: đổi vòng RETIRED → BROKEN và index mới (báo nhóm trước khi chạy trên Atlas)
    ```
 
 4. Kiểm tra: mở http://localhost:3000/health → `{"data":{"status":"ok","db":"up"}}`
@@ -49,7 +63,8 @@ Cần: **Node.js 24** và **Docker Desktop** (để chạy MongoDB).
 
 Mở http://localhost:3000/api/docs (backend phải đang chạy).
 
-1. Mở `POST /api/v1/auth/login` → **Try it out** → **Execute** (ô body có sẵn tài khoản NV theo dõi mẫu).
+1. Mở `POST /api/v1/auth/login` → **Try it out** → **Execute** (ô body có sẵn tài khoản NV theo dõi mẫu; Admin đăng nhập
+   giống hệt — không còn TOTP).
 2. Chép `data.token` trong kết quả → bấm **Authorize** (góc trên) → dán vào → **Authorize** → **Close**.
 3. Gọi các API còn lại, ví dụ `GET /api/v1/me/`. Token tự được gửi kèm.
 
@@ -66,13 +81,17 @@ src/
   server.js        # điểm khởi động: kết nối MongoDB rồi mở cổng
   app.js           # tạo Express app: chống spam (rate limit), gắn routes, hàm xử lý lỗi duy nhất
   config/          # env.js (biến môi trường), db.js (kết nối MongoDB), constants.js (hằng số CFG-xx), swagger.json (tự sinh)
-  routes/          # khai báo URL → controller (không có gì khác)
+  routes/          # khai báo URL → controller (không có gì khác) — 16 file, gắn ở app.js
   controllers/     # kiểm đăng nhập (gọi service), gọi service, trả { data }
   services/        # nghiệp vụ: kiểm token, kiểm dữ liệu, kiểm quyền, gọi model; sai thì throw AppError
-  models/          # schema Mongoose, mỗi collection 1 file
-  utils/           # errors.js (mã lỗi), validators.js (luật kiểm dữ liệu), enums.js, crypto.js (mã hóa AES)
-scripts/           # seed.js, swagger.js (sinh config/swagger.json)
-tests/             # test Jest
+                   #   (gồm imou / imouLive = camera Imou qua cloud, notWorn = giám sát đeo vòng, wearables = kho + kiểm tra vòng)
+  models/          # schema Mongoose, mỗi collection 1 file (17 collection — LLD §1)
+  socket/index.js  # Socket.IO /cms cho CMS (phòng user:<id>, monitors, admins)
+  jobs/deviceMonitor.js  # việc định kỳ duy nhất, mỗi 60 s: mất kết nối, camera Imou, vòng "Chờ kiểm tra", cảnh báo tháo vòng
+  utils/           # errors.js (mã lỗi), validators.js (luật kiểm dữ liệu), enums.js, crypto.js (mã hóa AES), access.js (quyền
+                   #   theo dữ liệu), push.js (FCM), media.js (Cloudinary, multer), mediamtx.js, payGateway.js (VNPay / MoMo)
+scripts/           # seed.js, swagger.js, fake-ipn.js, fake-detection.js, migrate-wearable-status.js
+tests/             # test Jest (mongodb-memory-server)
 ```
 
 Luồng một request: **route → controller → service → model**. Controller không gọi model trực tiếp.

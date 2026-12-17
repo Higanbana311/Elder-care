@@ -135,7 +135,7 @@ const DATA = {
   project:"ElderCare — Theo dõi sức khỏe, cảnh báo & xử lý sự cố cho người cao tuổi",
   category:"HealthCare · 1 app Android (3 chế độ) + Web CMS (2 vai trò) · Basic / Advanced",
   coverageLabel:"SRS v2.3",
-  updated:"2026-12-06",
+  updated:"2026-12-17",
   milestone:"2.1",
   platforms:[
     {id:"elder",     name:"App — Chế độ NCT",              icon:"👴"},
@@ -145,9 +145,10 @@ const DATA = {
     {id:"admin",     name:"CMS — Admin",                   icon:"🖥"}
   ],
   changelog:{
-    title:"Đã đổi trong BRD v2.0 / SRS v2.0 (CR-03)",
-    sub:"Phạm vi lấy theo RDS trên Google Docs của nhóm (6 Use Case theo actor, Context Diagram, 2 Business Process, ERD mới nhất). Hai gói đều trả phí; không OTP; Admin có TOTP; FCM giữ cho push nhưng gói trong một hàm. FR/màn hình đánh số lại.",
+    title:"Đã đổi đến SRS v2.4 (2026-12-17 — đồng bộ theo code)",
+    sub:"Phạm vi lấy theo RDS trên Google Docs của nhóm (6 Use Case theo actor, Context Diagram, 2 Business Process, ERD mới nhất). Hai gói đều trả phí; không OTP; TOTP Admin đã bỏ (2026-12-09); FCM giữ cho push nhưng gói trong một hàm. FR/màn hình đánh số lại.",
     items:[
+      {code:"v2.4", ver:"2.4", title:"Đồng bộ theo code 2026-12-17.", desc:"Bỏ FR-03 TOTP; NCT bấm 'Tôi ổn' hủy sự cố (FR-32); hồ sơ NCT / hồ sơ y tế theo Giấy khám Mẫu số 03; camera Imou + Admin duyệt camera (FR-13, FR-63); ảnh bằng chứng khi hoàn tất cứu hộ (FR-52); kho vòng 5 trạng thái, Excel, giám sát đeo vòng; FR-66 kiểm tra vòng 'Chờ kiểm tra'."},
       {code:"FR-01→05", ver:"2.0", title:"Đăng ký không OTP; một kiểu đăng nhập SĐT cho mọi vai trò; Admin thêm TOTP.", desc:"Bỏ VerifyOTP (D-46); quên mật khẩu → liên hệ trung tâm, Admin đặt lại (D-47)."},
       {code:"FR-10→14", ver:"2.0", title:"Hồ sơ NCT, hồ sơ y tế, gắn máy NCT bằng QR hiện trên máy người thân, camera thuộc NCT, vòng tay từ kho.", desc:"Đảo chiều QR so với v1.x: người thân hiện QR, máy NCT quét (BP 1.2.1, D-43). Hồ sơ y tế do người thân nhập (D-49)."},
       {code:"FR-20→22", ver:"2.0", title:"Hai gói trả phí Basic / Advanced qua VNPay / MoMo.", desc:"Không còn Free; chỉ IPN kích hoạt; cộng dồn cùng loại; hạn gói tính khi đọc (D-42)."},
@@ -159,11 +160,11 @@ const DATA = {
     ]
   },
   modules:[
-    { code:"M1", fr:"FR-01→05", name:"Tài khoản", scr:{app:"E01 · F01–F03", cms:"C01–C03"},
+    { code:"M1", fr:"FR-01→05", name:"Tài khoản", scr:{app:"E01 · F01–F03", cms:"C01, C03"},
       features:[
         {name:"Đăng ký tài khoản người thân (SĐT + mật khẩu, không OTP)", fr:"FR-01", platform:"family", plan:"", status:"done", version:"2.0", note:"D-46; rate-limit 5 / IP / giờ."},
         {name:"Đăng nhập / đăng xuất; chọn chế độ app theo máy & vai trò", fr:"FR-02", platform:"family responder monitor admin elder", plan:"", status:"done", version:"2.0"},
-        {name:"Xác thực TOTP cho Admin (Google / Microsoft Authenticator)", fr:"FR-03", platform:"admin", plan:"", status:"done", version:"2.0", note:"Mất điện thoại → script reset-totp trên máy chủ."},
+        {name:"Xác thực TOTP cho Admin", fr:"FR-03", platform:"admin", plan:"", status:"na", version:"2.4", note:"Bỏ 2026-12-09 (code) — Admin đăng nhập bằng mật khẩu."},
         {name:"Quên mật khẩu (liên hệ trung tâm) / đổi mật khẩu", fr:"FR-04", platform:"family responder monitor admin", plan:"", status:"done", version:"2.0"},
         {name:"Hồ sơ cá nhân (họ tên, ngày sinh)", fr:"FR-05", platform:"family responder monitor admin", plan:"", status:"done", version:"2.0"},
         {name:"Xác minh SĐT bằng OTP (Firebase / SMS)", fr:"—", platform:"family", plan:"", status:"na", note:"D-46."}
@@ -171,10 +172,10 @@ const DATA = {
     },
     { code:"M2", fr:"FR-10→14", name:"Hồ sơ NCT & thiết bị", scr:{app:"E01–E02 · F04–F13"},
       features:[
-        {name:"Thêm / sửa / xóa hồ sơ NCT (xóa mềm)", fr:"FR-10", platform:"family", plan:"", status:"done", version:"2.0"},
-        {name:"Hồ sơ y tế nhiều bản ghi + tệp đính kèm (Cloudinary)", fr:"FR-11", platform:"family monitor", plan:"", status:"done", version:"2.0", note:"Người thân nhập, NV theo dõi chỉ xem (D-49)."},
+        {name:"Thêm / sửa / xóa hồ sơ NCT (xóa mềm) — CCCD, tiền sử bệnh theo Mẫu số 03", fr:"FR-10", platform:"family", plan:"", status:"done", version:"2.4"},
+        {name:"Hồ sơ y tế = các lần khám (Mẫu số 03) + ảnh giấy khám (Cloudinary)", fr:"FR-11", platform:"family monitor", plan:"", status:"done", version:"2.4", note:"Người thân nhập, NV theo dõi chỉ xem (D-49)."},
         {name:"Gắn máy NCT: người thân hiện QR, máy NCT quét", fr:"FR-12", platform:"family elder", plan:"", status:"done", version:"2.0", note:"BP 1.2.1; mã 5 phút, dùng 1 lần."},
-        {name:"Quản lý camera IP (RTSP, tối đa 4 / NCT)", fr:"FR-13", platform:"family", plan:"", status:"done", version:"2.0"},
+        {name:"Quản lý camera RTSP / Imou (quét tem), tối đa 4 / NCT, chờ Admin duyệt", fr:"FR-13", platform:"family admin", plan:"", status:"done", version:"2.4", note:"Imou qua cloud hãng (ADR-30)."},
         {name:"Ghép vòng tay từ kho bằng mã vòng", fr:"FR-14", platform:"family elder", plan:"advanced", status:"done", version:"2.0"}
       ]
     },
@@ -189,11 +190,11 @@ const DATA = {
     { code:"M4", fr:"FR-30→34", name:"Phát hiện sự cố", scr:{app:"E03–E04", cms:"C04"},
       features:[
         {name:"Phát hiện ngã qua camera (AI YOLO26-pose), ảnh + clip 10 giây", fr:"FR-30", platform:"sys", plan:"both", status:"done", version:"2.0"},
-        {name:"Thu nhịp tim + SpO2 (tham khảo) từ vòng tay & cảnh báo nhịp tim ngoài ngưỡng 2 phút", fr:"FR-31", platform:"elder sys", plan:"advanced", status:"done", version:"2.3", note:"Quy tắc ở backend (ADR-27); RDS ghi AI nhận nhịp tim — OQ-01. SpO2 chỉ hiển thị (D-56)."},
-        {name:"Giữ SOS 3 giây (trên app hoặc nút trên vòng tay) gửi cảnh báo kèm GPS", fr:"FR-32", platform:"elder", plan:"both", status:"done", version:"2.3", note:"Không gói → chỉ báo người thân (QT-11). Nút trên vòng: D-57."},
+        {name:"Thu nhịp tim + SpO2 (chỉ hiển thị) từ vòng tay & cảnh báo nhịp tim ngoài ngưỡng 2 phút", fr:"FR-31", platform:"elder sys", plan:"advanced", status:"done", version:"2.3", note:"Quy tắc ở backend (ADR-27); RDS ghi AI nhận nhịp tim — OQ-01. SpO2 chỉ hiển thị (D-56)."},
+        {name:"Giữ SOS 3 giây (trên app hoặc nút trên vòng tay) gửi cảnh báo kèm GPS; 'Tôi ổn' hủy sự cố đang mở", fr:"FR-32", platform:"elder", plan:"both", status:"done", version:"2.4", note:"Không gói → chỉ báo người thân (QT-11). Nút trên vòng: D-57. 'Tôi ổn': D-62."},
         {name:"Trạng thái camera / vòng tay / máy NCT, báo mất kết nối & pin yếu", fr:"FR-33", platform:"family monitor admin sys", plan:"both", status:"done", version:"2.0"},
         {name:"Vòng tay phát hiện ngã (MPU6050) → sự cố ngay, kèm GPS", fr:"FR-34", platform:"elder sys", plan:"advanced", status:"done", version:"2.3", note:"CR-05, D-58: không đếm ngược hủy."},
-        {name:"Ngã bằng gia tốc kế điện thoại; 'Tôi ổn'; tự gọi điện", fr:"—", platform:"elder", plan:"", status:"na", note:"D-41, D-52."}
+        {name:"Ngã bằng gia tốc kế điện thoại; đếm ngược 'Tôi ổn' trước khi gửi; tự gọi điện", fr:"—", platform:"elder", plan:"", status:"na", note:"D-41, D-52."}
       ]
     },
     { code:"M5", fr:"FR-40→46", name:"Theo dõi & xử lý sự cố", scr:{app:"F14, F18–F19", cms:"C04–C08"},
@@ -208,12 +209,13 @@ const DATA = {
         {name:"Hàng chờ chung, leo thang, chuyên viên y tế", fr:"—", platform:"monitor", plan:"", status:"na", note:"D-40, D-51."}
       ]
     },
-    { code:"M6", fr:"FR-50→53", name:"Nhân viên hiện trường", scr:{app:"R01–R03"},
+    { code:"M6", fr:"FR-50→53, 66", name:"Nhân viên hiện trường", scr:{app:"R01–R04, R03b", cms:"C15"},
       features:[
         {name:"Công tắc Rảnh / Bận", fr:"FR-50", platform:"responder", plan:"", status:"done", version:"2.0"},
         {name:"Nhận & xem nhiệm vụ cứu hộ (địa chỉ, GPS, chỉ đường)", fr:"FR-51", platform:"responder", plan:"", status:"done", version:"2.0"},
-        {name:"Cập nhật Bắt đầu xử lý → Hoàn tất (Receive → Handle → Complete)", fr:"FR-52", platform:"responder", plan:"", status:"done", version:"2.1"},
-        {name:"Lịch sử cứu hộ", fr:"FR-53", platform:"responder", plan:"", status:"done", version:"2.0"}
+        {name:"Cập nhật Bắt đầu xử lý → Hoàn tất (ảnh bằng chứng bắt buộc)", fr:"FR-52", platform:"responder", plan:"", status:"done", version:"2.4"},
+        {name:"Lịch sử cứu hộ + chi tiết (R03b)", fr:"FR-53", platform:"responder", plan:"", status:"done", version:"2.4"},
+        {name:"Kiểm tra vòng tay 'Chờ kiểm tra' (R04; CMS Thiết bị cần xử lý)", fr:"FR-66", platform:"responder monitor", plan:"", status:"done", version:"2.4", note:"Không dùng bảng sự cố; không đổi Rảnh / Bận (ADR-31)."}
       ]
     },
     { code:"M7", fr:"FR-55", name:"Thông báo", scr:{app:"F20, E04"},
@@ -226,8 +228,8 @@ const DATA = {
       features:[
         {name:"Tài khoản người thân: xem, khóa / mở, đặt lại mật khẩu", fr:"FR-60", platform:"admin", plan:"", status:"done", version:"2.0"},
         {name:"Tài khoản nhân viên (theo dõi, hiện trường, Admin)", fr:"FR-61", platform:"admin", plan:"", status:"done", version:"2.0"},
-        {name:"Gói dịch vụ: tạo, sửa, ngừng bán", fr:"FR-62", platform:"admin", plan:"", status:"done", version:"2.0"},
-        {name:"Kho vòng tay; danh sách camera (chỉ trạng thái)", fr:"FR-63", platform:"admin", plan:"", status:"done", version:"2.0"},
+        {name:"Gói dịch vụ: tạo, sửa, ngừng bán; lịch sử sửa; NCT đang dùng gói", fr:"FR-62", platform:"admin", plan:"", status:"done", version:"2.4"},
+        {name:"Kho vòng tay 5 trạng thái (Excel, nhật ký, báo nhân viên trực), giám sát đeo vòng; duyệt camera", fr:"FR-63", platform:"admin", plan:"", status:"done", version:"2.4"},
         {name:"Phân công NCT cho nhân viên theo dõi", fr:"FR-64", platform:"admin", plan:"", status:"done", version:"2.0"},
         {name:"Báo cáo thống kê + xuất CSV", fr:"FR-65", platform:"admin", plan:"", status:"done", version:"2.0"},
         {name:"Màn cấu hình tham số; nhật ký truy cập; Super Admin", fr:"—", platform:"admin", plan:"", status:"na", note:"D-40, D-41."}
