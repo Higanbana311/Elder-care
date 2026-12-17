@@ -1,7 +1,7 @@
 // SCR-C05 — Chi tiết NCT (FR-40, FR-41, FR-42, FR-11, FR-44) — NV theo dõi
 // API: #12 GET /elders/:id (kèm người thân) · #18 GET /elders/:id/medical-records · #29 / #30 nhịp tim (Advanced)
 // · #38 GET /incidents?elderId= (sự cố gần đây) · #52 POST /incidents (Tạo sự cố — BP: Real emergency? → Create incident).
-// Nhịp tim mới nhất hỏi lại mỗi CFG-04 (3 giây); cả trang tải lại khi có incident.* / elder.updated của NCT này.
+// Nhịp tim mới nhất hỏi lại mỗi CFG-04 (1 giây); cả trang tải lại khi có incident.* / elder.updated của NCT này.
 // Camera: danh sách + "Xem trực tiếp" (FR-41, CameraLive.jsx).
 import { App, Button, Card, Col, Descriptions, Empty, Form, Input, List, Modal, Row, Segmented, Space, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -30,7 +30,7 @@ function HeartRateCard({ elderId }) {
 
   useEffect(() => {
     loadLatest()
-    const timer = setInterval(loadLatest, 3000) // CFG-04
+    const timer = setInterval(loadLatest, 1000) // CFG-04
     return () => clearInterval(timer)
   }, [loadLatest])
 

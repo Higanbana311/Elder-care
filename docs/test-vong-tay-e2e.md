@@ -36,7 +36,7 @@ Ngày test: ______ · Người test: ______ · Bản app: ______ · Commit firmw
 
 ## 3. Nhịp tim, SpO2, đang đeo (FR-31)
 
-App gửi mỗi 10 s (CFG-04). Ngưỡng bất thường ở backend: dưới 45 hoặc trên 130 bpm, xét trong 2 phút, cần ≥ 6 bản ghi
+App gửi mỗi 3 s (CFG-04). Ngưỡng bất thường ở backend: dưới 45 hoặc trên 130 bpm, xét trong 2 phút, cần ≥ 6 bản ghi
 ([constants.js](../backend/src/config/constants.js)).
 
 - [ ] Đeo vòng, ngồi yên 1 phút → F14 (máy B) và C04/C05 (CMS) có điểm mới, nhịp tim hợp lý (so với đồng hồ / máy đo SpO2 kẹp ngón).
@@ -56,10 +56,11 @@ App gửi mỗi 10 s (CFG-04). Ngưỡng bất thường ở backend: dưới 45
 
 ## 5. Phát hiện ngã (FR-34)
 
-Thuật toán ([fall.h](../firmware/band/fall.h)): rơi (< 0,4 g) → va chạm (> 2,5 g) trong 1 s → nằm yên 2 s. Báo cả khi
-không đeo (D-59), sau mỗi lần báo nghỉ 30 s. Cần gói Advanced (không có thì app bỏ qua FALL).
+Thuật toán ([fall.h](../firmware/band/fall.h)): rơi (< 0,4 g) → va chạm (> 2,5 g) trong 1 s → nằm yên 2 s. Chỉ báo khi
+đang đeo hoặc vừa đeo trong 10 s trước (D-60), sau mỗi lần báo nghỉ 30 s. Cần gói Advanced (không có thì app bỏ qua FALL).
 
-Cách thử dễ nhất: dán mạch lên bìa cứng, thả rơi 40–50 cm xuống gối gấp đôi rồi để yên 3 s. Hoặc người test trẻ đeo vòng và
+Cách thử dễ nhất: dán mạch lên bìa cứng, áp ngón tay lên cảm biến nhịp tim tới khi Serial báo `worn 1`, bỏ tay ra rồi
+**trong 10 s** thả rơi 40–50 cm xuống gối gấp đôi, để yên 3 s. Hoặc người test trẻ đeo vòng và
 khuỵu/ngã xuống nệm dày. **Không** cho người lớn tuổi ngã thật.
 
 - [ ] Ngã xuống nệm, nằm yên 3 s → sự cố `cause=FALL` trên C06, máy B đổ chuông.
@@ -67,6 +68,7 @@ khuỵu/ngã xuống nệm dày. **Không** cho người lớn tuổi ngã thậ
 - [ ] Cử động thường **không** báo nhầm: đi bộ 2 phút, vẫy tay, vỗ tay mạnh, ngồi phịch xuống ghế, đặt tay lên bàn.
       Số lần báo nhầm: ___
 - [ ] Ngã rồi đứng dậy ngay (cử động trong 2 s) → không báo.
+- [ ] Vòng không đeo (tháo ra > 10 s) thả rơi xuống gối → **không** báo, Serial in `FALL bo qua: vong khong deo` (D-60).
 - [ ] Nếu bắt không đủ / báo nhầm nhiều: chỉnh `FREEFALL_G`, `IMPACT_G` trong `fall.h`, chạy lại self-test, nạp lại, test lại mục này.
       Cảm biến thật là MPU6500 (WHO_AM_I 0x70) nên ngưỡng có thể khác MPU6050.
 

@@ -274,7 +274,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 - Không có Advanced → §2.3.
 
 ### SCR-F14 — Nhịp tim *(FR-42)*
-- **API:** `GET /elders/:id/heart-rate/latest` (#30) mỗi 2 giây khi màn mở (máy NCT gửi mỗi CFG-04); `GET /elders/:id/heart-rate?range=` (#29), tải lại mỗi phút.
+- **API:** `GET /elders/:id/heart-rate/latest` (#30) mỗi CFG-04 (1 giây) khi màn mở; `GET /elders/:id/heart-rate?range=` (#29), tải lại mỗi phút.
 - **Phần số lớn theo trạng thái vòng** (không bao giờ hiện số cũ như số đang đo): **Trực tiếp** — chấm xanh "Trực tiếp · cập nhật {n}
   giây trước", tim đập theo nhịp, **{bpm} lần/phút** (đỏ nếu ngoài ngưỡng CFG-02), pin vòng; **Đang đo…** — đang đeo nhưng số mới
   nhất cũ hơn 30 giây so với lần cuối máy NCT gửi; **Chưa đeo vòng** — kèm "Lần đo gần nhất: {bpm} lúc …"; **Vòng mất kết nối** —
@@ -365,7 +365,7 @@ vòng tay được ghép / gỡ (không cần push riêng).
 - Như F03 (hồ sơ cá nhân, đổi mật khẩu, đăng xuất) trên giao diện web.
 
 ### SCR-C04 — Bảng theo dõi NCT *(FR-40, FR-33)* — MONITOR
-- **API:** `GET /monitor/elders` (#51); làm mới khi có `elder.updated` / `incident.*` và mỗi CFG-04 (cột nhịp tim).
+- **API:** `GET /monitor/elders` (#51); làm mới khi có `elder.updated` / `incident.*` và mỗi 3 giây (cột nhịp tim).
 - **Bảng:** Tên · Tuổi · Gói · **Nhịp tim** (đỏ nếu ngoài ngưỡng; "—" nếu Basic; SpO2 chữ nhỏ xám bên dưới) · Camera (số ONLINE / tổng, đỏ nếu có OFFLINE)
   · Vòng tay (biểu tượng đeo / pin / mất kết nối) · Máy NCT (hoạt động … trước) · **Sự cố đang mở** (nguồn, thời gian, nút
   "Xử lý" → C07) · nhãn "Chưa phân công". Dòng có sự cố mở nền đỏ nhạt, lên đầu. Tìm theo tên.

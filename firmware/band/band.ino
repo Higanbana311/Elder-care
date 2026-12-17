@@ -24,6 +24,7 @@ const uint32_t OFF_WINDOW_MS = 3000;
 const uint32_t WDT_SECONDS   = 60;     // treo quá 60 s thì chip tự khởi động lại; ngắn hơn thì nạp qua USB (~20 s) bị cắt ngang
 const uint8_t  HR_KEEP       = 9;      // số giữa của 9 lần đo gần nhất: một lần sai lặp 3 s liền (cửa sổ 4 s trượt 1 s) không áp đảo được
 const uint32_t FALL_COOLDOWN = 30000;  // sau 1 lần báo ngã, 30 s mới xét tiếp
+const uint32_t FALL_WORN_GRACE = 10000;  // D-60: chỉ báo ngã khi đang đeo hoặc vừa thấy da trong 10 s trước (vòng lệch lúc ngã vẫn báo)
 const uint32_t WORN_IR       = 50000;  // mức IR coi là đang áp da (theo ví dụ SparkFun)
 const uint8_t  MPU_ADDR      = 0x68;
 
@@ -47,6 +48,7 @@ uint32_t irBuf[N], redBuf[N];
 int32_t filled = 0, sinceCalc = 0;
 uint32_t lastIr = 0;
 bool maxOk = false, mpuOk = false, worn = false;
+uint32_t lastWornAt = 0;  // lần cuối còn thấy da (millis), 0 = chưa đeo lần nào từ lúc bật
 
 void initChr(BLECharacteristic& c, uint8_t props, uint8_t len) {
   c.setProperties(props);
@@ -157,7 +159,7 @@ void readMax() {
   if (max3010x.available()) lastSampleAt = now;
   else if (now - lastSampleAt > 2000) {  // 25 mẫu/s mà 2 s không có mẫu: chip vừa mất điện và tự reset, cài lại
     Serial.println("MAX30102 im 2 s, cai dat lai");
-    if (worn) { worn = false; notify8(wornChr, 0); }  // đang không đo được thì không coi là đang đeo
+    if (worn) { worn = false; lastWornAt = now; notify8(wornChr, 0); }  // đang không đo được thì không coi là đang đeo
     filled = sinceCalc = 0;
     startMax();
     lastSampleAt = now;
@@ -178,6 +180,7 @@ void readMax() {
   sinceCalc = 0;
 
   bool nowWorn = lastIr > WORN_IR;
+  if (worn || nowWorn) lastWornAt = millis();
   static uint32_t wornAt = 0;
   if (nowWorn != worn) { worn = nowWorn; wornAt = millis(); notify8(wornChr, worn); }
   // 5 s đầu sau khi đeo: cửa sổ 4 s của thuật toán còn lẫn lúc đặt tay vào → ra số ảo (vd 214), không tính
@@ -298,10 +301,17 @@ void loop() {
     static float aMin = 9, aMax = 0; static uint32_t aAt = 0;  // in gia tốc nhỏ / lớn nhất mỗi giây để chỉnh ngưỡng ngã
     aMin = min(aMin, a); aMax = max(aMax, a);
     if (now - aAt >= 1000) { if (aMin < 0.7f || aMax > 1.5f) Serial.printf("acc %.2f..%.2f g\n", aMin, aMax); aMin = 9; aMax = 0; aAt = now; }
-    if (fall.step(a, now) && !cooling) {  // D-59: báo cả khi cảm biến không thấy da (vòng lệch lúc ngã vẫn báo)
-      lastFallAt = now;
-      notify8(fallChr, 1);
-      Serial.println("FALL");
+    if (fall.step(a, now) && !cooling) {
+      // D-60: vòng không đeo bị rơi (tháo ra thả xuống giường, rơi khỏi bàn) thì không báo. Dùng millis() vì readMax() có
+      // thể vừa ghi lastWornAt sau `now`.
+      bool wornRecently = worn || (lastWornAt && millis() - lastWornAt <= FALL_WORN_GRACE);
+      if (wornRecently) {
+        lastFallAt = now;
+        notify8(fallChr, 1);
+        Serial.println("FALL");
+      } else {
+        Serial.println("FALL bo qua: vong khong deo");
+      }
     }
   }
 
