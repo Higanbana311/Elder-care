@@ -50,7 +50,9 @@ Cần: **Node.js 24**. CSDL: nhóm dùng chung **MongoDB Atlas** (xem cuối bư
    npm start        # chạy bình thường
    npm test         # chạy test: tự bật MongoDB tạm (replica set) trong bộ nhớ, lần đầu tải mongod ~780 MB vào cache
    npm run seed     # tạo tài khoản mẫu (mật khẩu Demo12345): 0900000001 Admin · 0900000002 NV theo dõi · 0900000003 NV hiện trường
-                    # · 0900000004 người thân + NCT demo có dữ liệu sức khỏe; gói mẫu, vòng tay mẫu (xem scripts/seed.js)
+                    # · 0900000004 người thân + NCT demo có dữ liệu sức khỏe · 05–06 NV theo dõi · 07–09 NV hiện trường
+                    # · 10–16 người thân (7 NCT, 5 gói đã mua, 1 tài khoản khóa); gói mẫu, 6 vòng tay (xem scripts/seed.js)
+   npm run seed:reset  # XÓA SẠCH database rồi seed lại — dừng backend trước, chạy xong mới bật lại
    npm run swagger  # sinh lại tài liệu Swagger sau khi thêm / sửa route
    npm run fake-ipn <orderId>       # giả cổng thanh toán báo đã trả tiền (khi chưa có tài khoản sandbox)
    npm run fake-detection           # giả dịch vụ AI báo một cú ngã (xem scripts/fake-detection.js)
