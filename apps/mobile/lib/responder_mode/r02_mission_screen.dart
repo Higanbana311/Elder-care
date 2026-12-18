@@ -35,6 +35,7 @@ class _MissionScreenState extends State<MissionScreen> {
   ApiError? error;
   bool busy = false;
   bool cancelShown = false;
+  _CompleteResult? draft; // ghi chú + ảnh đã xác nhận nhưng gửi lỗi → mở lại hộp Hoàn tất không phải chụp lại
   Timer? timer;
   StreamSubscription? sub;
 
@@ -100,12 +101,14 @@ class _MissionScreenState extends State<MissionScreen> {
   // Bước 2: PUT /missions/:id/status (multipart kèm ảnh khi Hoàn tất, FR-51) → hiện trạng thái mới;
   //         Hoàn tất → về R01 (backend đã đóng sự cố, chuyển mình về Rảnh)
   // Lỗi:   MISSION_INVALID_TRANSITION + current CANCELLED → hộp "Nhiệm vụ đã bị hủy"
+  //        MEDIA_UPLOAD_FAILED / mất mạng → nhiệm vụ vẫn HANDLING, bấm "Hoàn tất" gửi lại ảnh đã chụp
   Future<void> nextStep() async {
     final completing = mission!['status'] == 'HANDLING';
     _CompleteResult? complete;
     if (completing) {
       complete = await askCompleteNote();
       if (complete == null) return; // bấm Hủy
+      draft = complete;
     }
     setState(() => busy = true);
     try {
@@ -120,11 +123,16 @@ class _MissionScreenState extends State<MissionScreen> {
               ),
             })
           : {'status': 'HANDLING'};
-      final data = await callApi('PUT', '/missions/${widget.missionId}/status', body);
+      // Hoàn tất: backend tải ảnh lên xong mới trả lời → chờ lâu hơn mặc định
+      final data = await callApi(
+        'PUT',
+        '/missions/${widget.missionId}/status',
+        body,
+        completing ? const Duration(seconds: 75) : null,
+      );
       if (!mounted) return;
       if (completing) {
-        showToast(context, 'Đã hoàn tất nhiệm vụ', success: true);
-        Navigator.pop(context);
+        finish();
         return;
       }
       setState(() => mission = data);
@@ -133,24 +141,41 @@ class _MissionScreenState extends State<MissionScreen> {
       if (e.code == 'MISSION_INVALID_TRANSITION' && e.details is Map && e.details['current'] == 'CANCELLED') {
         load();
       } else {
+        await load();
+        if (!mounted) return;
+        // Mất mạng lúc chờ trả lời nhưng backend đã ghi xong
+        if (completing && mission!['status'] == 'COMPLETED') {
+          finish();
+          return;
+        }
         showToast(context, e.message);
-        load();
       }
     }
     if (mounted) setState(() => busy = false);
   }
 
+  // Hoàn tất xong → về R01
+  void finish() {
+    showToast(context, 'Đã hoàn tất nhiệm vụ', success: true);
+    Navigator.pop(context);
+  }
+
   // Hộp xác nhận Hoàn tất: bắt buộc chụp 1 ảnh bằng chứng (FR-51) + ghi chú tùy chọn. Trả null nếu bấm Hủy.
   Future<_CompleteResult?> askCompleteNote() {
-    final controller = TextEditingController();
-    List<int>? photoBytes;
+    final controller = TextEditingController(text: draft?.note);
+    List<int>? photoBytes = draft?.photoBytes;
     return showDialog<_CompleteResult>(
       context: context,
       builder: (_) => StatefulBuilder(
         builder: (context, setDialogState) {
           Future<void> takePhoto() async {
-            // imageQuality nén ảnh camera cho nhẹ (ảnh gốc dễ vượt 5 MB)
-            final photo = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80);
+            // Thu nhỏ + nén ảnh camera cho nhẹ (ảnh gốc dễ vượt 5 MB)
+            final photo = await ImagePicker().pickImage(
+              source: ImageSource.camera,
+              imageQuality: 80,
+              maxWidth: 1920,
+              maxHeight: 1920,
+            );
             if (photo == null) return;
             final bytes = await photo.readAsBytes();
             setDialogState(() => photoBytes = bytes);

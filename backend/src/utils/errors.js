@@ -28,6 +28,7 @@ const ERRORS = {
   CAMERA_NOT_APPROVED: { status: 409, message: 'Camera chưa được Admin duyệt' },
   RATE_LIMITED: { status: 429, message: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.' },
   PAYMENT_GATEWAY_ERROR: { status: 502, message: 'Cổng thanh toán đang lỗi. Vui lòng thử lại.' },
+  MEDIA_UPLOAD_FAILED: { status: 502, message: 'Chưa tải được ảnh lên. Vui lòng thử lại.' },
   INTERNAL_ERROR: { status: 500, message: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.' },
 };
 

@@ -8,7 +8,9 @@ jest.mock('../src/utils/media', () => ({
   ...jest.requireActual('../src/utils/media'),
   upload: jest.fn(async () => ({ publicId: 'eldercare/incidents/x/a', resourceType: 'image', format: 'jpg', bytes: 3 })),
   signedUrl: jest.fn((m) => 'https://signed.example/' + m.publicId),
+  destroy: jest.fn(async () => {}),
 }));
+const media = require('../src/utils/media');
 const app = require('../src/app');
 const { connectDb } = require('../src/config/db');
 const User = require('../src/models/User.model');
@@ -17,6 +19,7 @@ const Elder = require('../src/models/Elder.model');
 const Subscription = require('../src/models/Subscription.model');
 const Incident = require('../src/models/Incident.model');
 const RescueMission = require('../src/models/RescueMission.model');
+const Media = require('../src/models/Media.model');
 
 let server;
 let baseUrl;
@@ -152,10 +155,27 @@ describe('một vòng cứu hộ đầy đủ', () => {
     expect(res.body.error).toMatchObject({ code: 'MISSION_INVALID_TRANSITION', details: { current: 'ASSIGNED' } });
   });
 
-  test('FR-52: Bắt đầu xử lý → Hoàn tất kèm ảnh bằng chứng → sự cố CLOSED RESCUED, NV về Rảnh, R03 có lịch sử', async () => {
+  test('FR-52: Bắt đầu xử lý → HANDLING', async () => {
     expect((await api('PUT', `/missions/${missionId}/status`, { token: res1, body: { status: 'HANDLING' } })).body.data.status).toBe('HANDLING');
+  });
+
+  test('FR-52: tải ảnh lỗi → MEDIA_UPLOAD_FAILED, nhiệm vụ vẫn HANDLING, sự cố chưa đóng, NV vẫn Bận, không lưu ảnh', async () => {
+    media.upload.mockRejectedValueOnce(new Error('Cloudinary lỗi'));
+    const res = await api('PUT', `/missions/${missionId}/status`, { token: res1, body: { status: 'COMPLETED' }, photo: true });
+    expect(res.status).toBe(502);
+    expect(res.body.error.code).toBe('MEDIA_UPLOAD_FAILED');
+    expect((await RescueMission.findById(missionId)).status).toBe('HANDLING');
+    expect((await Incident.findById(incidentId)).status).toBe('IN_PROGRESS');
+    expect((await User.findById(res1User._id)).availability).toBe('BUSY');
+    expect(await Media.countDocuments({ incidentId })).toBe(0);
+  });
+
+  test('FR-52: gửi lại kèm ảnh bằng chứng → sự cố CLOSED RESCUED, NV về Rảnh, có ảnh, R03 có lịch sử', async () => {
     const done = await api('PUT', `/missions/${missionId}/status`, { token: res1, body: { status: 'COMPLETED', note: 'Đã sơ cứu' }, photo: true });
-    expect(done.body.data).toMatchObject({ status: 'COMPLETED', note: 'Đã sơ cứu' });
+    expect(done.body.data).toMatchObject({ status: 'COMPLETED', note: 'Đã sơ cứu', photoUrl: 'https://signed.example/eldercare/incidents/x/a' });
+    const photos = await Media.find({ incidentId });
+    expect(photos).toHaveLength(1);
+    expect(photos[0]).toMatchObject({ status: 'READY', source: 'RESPONDER' });
     expect((await User.findById(res1User._id)).availability).toBe('AVAILABLE');
     const inc = await api('GET', `/incidents/${incidentId}`, { token: monA });
     expect(inc.body.data).toMatchObject({ status: 'CLOSED', result: 'RESCUED' });
@@ -192,6 +212,24 @@ test('#56 hủy nhiệm vụ: thiếu lý do → lỗi; hủy → CANCELLED, NV 
   expect(late.body.error.details).toEqual({ current: 'CANCELLED' });
   // Sau khi hủy, sự cố đóng được
   expect((await api('POST', `/incidents/${incidentId}/close`, { token: monA, body: {} })).body.data.result).toBe('NO_ACTION');
+});
+
+test('FR-52: nhiệm vụ bị hủy trong lúc đang tải ảnh → MISSION_INVALID_TRANSITION (CANCELLED), xóa ảnh vừa tải', async () => {
+  const incidentId = await openIncidentOfNewElder();
+  const responderId = (await User.findOne({ phone: '0912500005' })).id;
+  const missionId = (await api('POST', `/incidents/${incidentId}/missions`, { token: monA, body: { responderId } })).body.data.id;
+  await api('PUT', `/missions/${missionId}/status`, { token: res2, body: { status: 'HANDLING' } });
+  media.destroy.mockClear();
+  const saved = { publicId: 'eldercare/incidents/x/huy', resourceType: 'image', format: 'jpg', bytes: 3 };
+  media.upload.mockImplementationOnce(async () => {
+    expect((await api('POST', `/missions/${missionId}/cancel`, { token: monA, body: { reason: 'Báo nhầm' } })).status).toBe(200);
+    return saved;
+  });
+  const res = await api('PUT', `/missions/${missionId}/status`, { token: res2, body: { status: 'COMPLETED' }, photo: true });
+  expect(res.status).toBe(409);
+  expect(res.body.error).toMatchObject({ code: 'MISSION_INVALID_TRANSITION', details: { current: 'CANCELLED' } });
+  expect(media.destroy).toHaveBeenCalledWith(saved);
+  expect(await Media.countDocuments({ incidentId })).toBe(0);
 });
 
 test('QT-07: hai NV theo dõi điều cùng một người cùng lúc → chỉ 1 thành công', async () => {
