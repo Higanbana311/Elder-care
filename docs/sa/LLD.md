@@ -558,8 +558,9 @@ function isAbnormal(rows, { low = 45, high = 130, minCount = 6 } = {}) {
 **`missions.updateStatus(user, missionId, {status, note}, photo)`** — bảng chuyển hợp lệ `{ASSIGNED:'HANDLING', HANDLING:'COMPLETED'}`;
 `COMPLETED` **bắt buộc `photo`** (`check.evidencePhoto`: JPG/PNG ≤ 5 MB):
 `findOneAndUpdate({_id, responderId: user._id, status: prev(status)}, {status, <mốc>At: now})` → `null` → `MISSION_INVALID_TRANSITION` (`details.current`).
-`COMPLETED` → cùng transaction: `users` → `AVAILABLE`; `incidents` → `CLOSED`, `RESCUED`, `closedAt`. Sau commit: tạo `media`
-`{type:'IMAGE', source:'RESPONDER', status:'UPLOADING'}` → tải Cloudinary nền (không chờ); `INCIDENT_CLOSED` (người thân + máy NCT), socket.
+`COMPLETED` → **tải ảnh lên Cloudinary và chờ xong trước** (lỗi → `MEDIA_UPLOAD_FAILED`, không ghi gì, nhiệm vụ vẫn `HANDLING`), rồi cùng
+transaction: `users` → `AVAILABLE`; `incidents` → `CLOSED`, `RESCUED`, `closedAt`; tạo `media` `{type:'IMAGE', source:'RESPONDER',
+status:'READY'}`. Transaction lỗi / nhiệm vụ vừa bị hủy → xóa tệp vừa tải. Sau commit: `INCIDENT_CLOSED` (người thân + máy NCT), socket.
 
 **`missions.cancel(user, missionId, reason)`**: chỉ `MONITOR` là `handledBy` của sự cố; trạng thái đang chạy → `CANCELLED`,
 người hiện trường → `AVAILABLE`, `MISSION_CANCELLED`.
@@ -639,6 +640,7 @@ Danh sách mã, HTTP và câu hiển thị: **SRS §3.6** (một nguồn duy nh�
 | `WEARABLE_NOT_AVAILABLE` | `wearables.pair`, `device.heartRate` |
 | `PLAN_REQUIRED` | `wearables.pair`, `heartRate.*`, `device.heartRate` |
 | `PACKAGE_INACTIVE`, `SUBSCRIPTION_TIER_CONFLICT`, `PAYMENT_GATEWAY_ERROR` | `billing.subscribe` |
+| `MEDIA_UPLOAD_FAILED` | `missions.updateStatus` |
 | `ELDER_HAS_ACTIVE_SUBSCRIPTION` | `elders.remove` |
 | `RESPONDER_NOT_AVAILABLE`, `RESPONDER_HAS_ACTIVE_MISSION`, `MISSION_INVALID_TRANSITION` | `missions.service` |
 | `INCIDENT_CLOSED`, `INCIDENT_HAS_ACTIVE_MISSION` | `incidents.service` (gồm `familyRespond`, `elderOk`), `missions.dispatch` |

@@ -318,6 +318,7 @@ Push **chỉ chứa** `type` + mã bản ghi (`incidentId` / `missionId` / `elde
 | `CAMERA_NOT_APPROVED` | 409 | "Camera chưa được Admin duyệt" |
 | `RATE_LIMITED` | 429 | "Bạn thao tác quá nhanh. Vui lòng thử lại sau." |
 | `PAYMENT_GATEWAY_ERROR` | 502 | "Cổng thanh toán đang lỗi. Vui lòng thử lại." |
+| `MEDIA_UPLOAD_FAILED` | 502 | "Chưa tải được ảnh lên. Vui lòng thử lại." |
 | `INTERNAL_ERROR` | 500 | "Hệ thống đang gặp sự cố. Vui lòng thử lại sau." |
 
 ## 4. Đặc tả chi tiết FR
@@ -664,9 +665,9 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
   "Hoàn tất" (`COMPLETED`, ghi chú tùy chọn + **ảnh bằng chứng bắt buộc** — chụp tại chỗ, JPG/PNG ≤ 5 MB; lưu media nguồn
   `RESPONDER`, NV theo dõi xem ở C07, người thân ở F19). Mỗi bước cập nhật C07 realtime. Hoàn tất → QT-08 (sự cố `RESCUED`, nhân viên về Rảnh).
 - **Ngoại lệ:** bỏ bước / nhiệm vụ đã hủy → `MISSION_INVALID_TRANSITION` ("Nhiệm vụ đã bị hủy" nếu `CANCELLED` — kể cả do
-  người thân tự xử lý).
+  người thân tự xử lý). Tải ảnh lên lỗi → `MEDIA_UPLOAD_FAILED`, nhiệm vụ **vẫn `HANDLING`**, sự cố chưa đóng; app giữ ảnh đã chụp để gửi lại.
 - **AC:** Given nhiệm vụ `ASSIGNED` — When gửi `COMPLETED` — Then `MISSION_INVALID_TRANSITION`. Given `HANDLING` — When hoàn tất
-  không kèm ảnh — Then `VALIDATION_ERROR` ô `photo`.
+  không kèm ảnh — Then `VALIDATION_ERROR` ô `photo`. Given `HANDLING` — When tải ảnh lên lỗi — Then `MEDIA_UPLOAD_FAILED`, nhiệm vụ vẫn `HANDLING`.
 
 #### FR-53 — Lịch sử cứu hộ
 - R03: nhiệm vụ đã `COMPLETED` / `CANCELLED` của mình, mới nhất trước: NCT, địa chỉ, thời gian giao / bắt đầu / hoàn tất, lý do hủy.

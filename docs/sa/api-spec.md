@@ -357,8 +357,9 @@ không dùng lại.
 - **#48 `GET /responder/missions?status=active|history`** [P với `history`] → `active`: *MissionDetail[]* (0–1 phần tử) · `history`: *Mission* + `elder: {fullName, address}`.
 - **#49 `GET /missions/:id`** → *MissionDetail* (R02; R03b xem lại một mục lịch sử, chỉ đọc).
 - **#50 `PUT /missions/:id/status`** `HANDLING`: JSON `{ status }` · `COMPLETED`: `multipart/form-data` `{ status, note?, photo }` —
-  **ảnh bằng chứng bắt buộc** (JPG/PNG ≤ 5 MB; thiếu → `VALIDATION_ERROR` ô `photo`), lưu `media` `source = RESPONDER`, tải
-  Cloudinary nền → *MissionDetail*. Lỗi:
+  **ảnh bằng chứng bắt buộc** (JPG/PNG ≤ 5 MB; thiếu → `VALIDATION_ERROR` ô `photo`), tải lên Cloudinary
+  **xong** rồi mới ghi `COMPLETED` + `media` `source = RESPONDER` → *MissionDetail*. Lỗi:
+  `MEDIA_UPLOAD_FAILED` (nhiệm vụ vẫn `HANDLING`, gửi lại được) ·
   `MISSION_INVALID_TRANSITION` (`details: {current}` — `CANCELLED` thì app hiện "Nhiệm vụ đã bị hủy").
 
 ### 3.10 CMS — Nhân viên theo dõi

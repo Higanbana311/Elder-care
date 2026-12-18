@@ -41,7 +41,8 @@ class ApiError implements Exception {
 void Function(String message)? onSessionExpired;
 
 // method: 'GET', 'POST', 'PUT'... Trả về phần "data" (null nếu không có).
-Future<dynamic> callApi(String method, String path, [Object? body]) async {
+// timeout: chờ lâu hơn mặc định, dùng khi gửi tệp mà backend tải xong mới trả lời.
+Future<dynamic> callApi(String method, String path, [Object? body, Duration? timeout]) async {
   final headers = <String, String>{};
   if (session.token != null) {
     headers['Authorization'] = 'Bearer ${session.token}';
@@ -55,7 +56,7 @@ Future<dynamic> callApi(String method, String path, [Object? body]) async {
     final res = await dio.request(
       path,
       data: body,
-      options: Options(method: method, headers: headers),
+      options: Options(method: method, headers: headers, sendTimeout: timeout, receiveTimeout: timeout),
     );
     if (res.data is Map) return res.data['data'];
     return null;

@@ -388,6 +388,7 @@ không nhận push — các màn tự hỏi lại định kỳ.
   | 5 | **Nút bước** lớn: "Bắt đầu xử lý" → "Hoàn tất" (swimlane: Receive → Handle → Complete assignment) | `PUT /missions/:id/status` (#50); "Hoàn tất" mở hộp: ghi chú tùy chọn + **chụp ảnh bằng chứng (bắt buộc)** + xác nhận → gửi multipart |
   | 6 | Dòng thời gian trạng thái | — |
 - **Nhiệm vụ bị hủy** (NV theo dõi hủy hoặc người thân tự xử lý): push `MISSION_CANCELLED` hoặc `MISSION_INVALID_TRANSITION` → dialog "Nhiệm vụ đã bị hủy: {lý do}" → R01.
+- **Gửi ảnh lỗi** (`MEDIA_UPLOAD_FAILED` / mất mạng): toast, nhiệm vụ vẫn "Đang xử lý"; bấm lại "Hoàn tất" → hộp còn sẵn ghi chú + ảnh đã chụp.
 
 ### SCR-R03 — Lịch sử cứu hộ *(FR-53)*
 - **API:** `GET /responder/missions?status=history` (#48, trang đầu 20 mục). Mỗi dòng: NCT, địa chỉ, ngày, kết quả (Hoàn tất / Bị
