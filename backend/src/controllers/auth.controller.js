@@ -2,6 +2,7 @@
 // Không cần try/catch: service throw AppError, Express 5 tự chuyển tới hàm xử lý lỗi trong app.js.
 const authService = require('../services/auth.service');
 const passwordRequestsService = require('../services/passwordRequests.service');
+const loginHistoryService = require('../services/loginHistory.service');
 
 async function register(req, res) {
   const result = await authService.register(req.body);
@@ -9,7 +10,7 @@ async function register(req, res) {
 }
 
 async function login(req, res) {
-  const result = await authService.login(req.body);
+  const result = await authService.login(req.body, req.ip); // req.ip: IP máy đăng nhập → ghi lịch sử (#114)
   res.json({ data: result });
 }
 
@@ -49,6 +50,12 @@ async function setPushToken(req, res) {
   res.status(204).end();
 }
 
+// #114 Lịch sử đăng nhập của chính mình (F23)
+async function loginHistory(req, res) {
+  const { user } = await authService.checkLogin(req);
+  res.json({ data: await loginHistoryService.list(user, req.query) });
+}
+
 module.exports = {
   register,
   login,
@@ -58,4 +65,5 @@ module.exports = {
   updateProfile,
   changePassword,
   setPushToken,
+  loginHistory,
 };

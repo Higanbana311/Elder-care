@@ -31,4 +31,8 @@ router.put(
   controller.setPushToken,
 );
 
+// ---------- Phần 1 ----------
+// #114 Lịch sử đăng nhập của mình (?page=&size=), mới nhất trước — mọi vai trò
+router.get('/login-history', /* #swagger.tags = ['Me'] */ controller.loginHistory);
+
 module.exports = router;

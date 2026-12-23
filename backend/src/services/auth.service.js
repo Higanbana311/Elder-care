@@ -12,6 +12,7 @@ const Profile = require('../models/Profile.model');
 const { AppError } = require('../utils/errors');
 const { CHANNEL_ROLES } = require('../utils/enums');
 const check = require('../utils/validators');
+const loginHistory = require('./loginHistory.service');
 
 // ---------- Hàm phụ ----------
 
@@ -129,8 +130,8 @@ async function register({ fullName, dob, phone, password, acceptTerms } = {}) {
   return { token: signToken(user, 'APP'), me: await buildMe(user) };
 }
 
-// #2 POST /auth/login
-async function login({ phone, password, channel } = {}) {
+// #2 POST /auth/login — ip (req.ip, controller truyền vào) để ghi lịch sử đăng nhập (#114)
+async function login({ phone, password, channel } = {}, ip) {
   phone = check.normalizePhone(phone);
   check.throwIfInvalid({
     phone: check.phone(phone),
@@ -143,6 +144,12 @@ async function login({ phone, password, channel } = {}) {
 
   checkTempLock(user); // đang khóa tạm thì nhập đúng cũng không vào được
   const ok = await argon2.verify(user.passwordHash, password);
+
+  // Phần 1 (#114, F23): đã kiểm mật khẩu → ghi 1 dòng login_histories. success = vào được thật
+  // (đúng mật khẩu, tài khoản không bị khóa, đúng kênh). Ghi lỗi thì record() chỉ in log, vẫn đăng nhập tiếp.
+  const allowed = ok && user.status !== 'LOCKED' && CHANNEL_ROLES[channel].includes(user.role);
+  await loginHistory.record(user, channel, allowed, ip);
+
   if (!ok) await recordFailure(user, 'AUTH_INVALID');
 
   if (user.status === 'LOCKED') throw new AppError('AUTH_LOCKED');

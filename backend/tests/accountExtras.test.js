@@ -1,4 +1,4 @@
-// Test Phần 1 — tài khoản mở rộng: quên mật khẩu (#108–#111).
+// Test Phần 1 — tài khoản mở rộng: quên mật khẩu (#108–#111), lịch sử đăng nhập (#114).
 // Mỗi chức năng: luồng đúng, lỗi dữ liệu, lỗi quyền, mọi lần đổi trạng thái (PENDING → DONE, PENDING → REJECTED).
 const mongoose = require('mongoose');
 const argon2 = require('argon2');
@@ -8,6 +8,7 @@ const { connectDb } = require('../src/config/db');
 const User = require('../src/models/User.model');
 const Profile = require('../src/models/Profile.model');
 const PasswordRequest = require('../src/models/PasswordRequest.model');
+const LoginHistory = require('../src/models/LoginHistory.model');
 
 let server;
 let baseUrl;
@@ -33,7 +34,7 @@ let adminUser, admin, famUser, fam, resUser, monUser;
 beforeAll(async () => {
   await connectDb();
   await mongoose.connection.dropDatabase();
-  await Promise.all([User, PasswordRequest].map((m) => m.syncIndexes()));
+  await Promise.all([User, PasswordRequest, LoginHistory].map((m) => m.syncIndexes()));
   server = app.listen(0);
   baseUrl = 'http://localhost:' + server.address().port;
   adminUser = await createUser('0912700001', 'ADMIN', 'Quản trị');
@@ -186,5 +187,79 @@ describe('#109–#111 Admin xử lý yêu cầu', () => {
       api('POST', `/admin/password-requests/${r.id}/reject`, { token: admin, body: { reason: 'Trùng' } }),
     ]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);
+  });
+});
+
+describe('#114 lịch sử đăng nhập', () => {
+  const login = (phone, password, channel = 'APP') => api('POST', '/auth/login', { body: { phone, password, channel } });
+  let histUser, otherUser;
+
+  beforeAll(async () => {
+    histUser = await createUser('0912700011', 'FAMILY', 'Người thân lịch sử');
+    otherUser = await createUser('0912700012', 'FAMILY', 'Người thân khác');
+  });
+  beforeEach(async () => {
+    await LoginHistory.deleteMany({});
+  });
+
+  test('sai 1 lần rồi đúng 1 lần → 2 dòng, mới nhất trước, đủ trường', async () => {
+    expect((await login('0912700011', 'SaiMatKhau1')).status).toBe(401);
+    const ok = await login('0912700011', 'Matkhau123');
+    expect(ok.status).toBe(200);
+
+    const res = await api('GET', '/me/login-history', { token: ok.body.data.token });
+    expect(res.status).toBe(200);
+    expect(res.body.data.total).toBe(2);
+    const [last, first] = res.body.data.items;
+    expect(last).toMatchObject({ channel: 'APP', success: true });
+    expect(first).toMatchObject({ channel: 'APP', success: false });
+    expect(Object.keys(last).sort()).toEqual(['channel', 'createdAt', 'id', 'ip', 'success']);
+    expect(typeof last.ip).toBe('string');
+  });
+
+  test('số không có tài khoản → không ghi', async () => {
+    await login('0912799998', 'Matkhau123');
+    expect(await LoginHistory.countDocuments()).toBe(0);
+  });
+
+  test('đúng mật khẩu nhưng tài khoản bị khóa / sai kênh → ghi success = false', async () => {
+    await login('0912700011', 'Matkhau123', 'CMS'); // người thân đăng nhập CMS → FORBIDDEN
+    await User.updateOne({ _id: otherUser._id }, { status: 'LOCKED' });
+    expect((await login('0912700012', 'Matkhau123')).body.error.code).toBe('AUTH_LOCKED');
+    await User.updateOne({ _id: otherUser._id }, { status: 'ACTIVE' });
+
+    const rows = await LoginHistory.find().sort({ createdAt: 1 });
+    expect(rows.map((r) => [r.userId.toString(), r.channel, r.success])).toEqual([
+      [histUser.id, 'CMS', false],
+      [otherUser.id, 'APP', false],
+    ]);
+  });
+
+  test('đang khóa tạm (chưa kiểm mật khẩu) → không ghi', async () => {
+    await User.updateOne({ _id: otherUser._id }, { lockedUntil: new Date(Date.now() + 60000) });
+    expect((await login('0912700012', 'Matkhau123')).body.error.code).toBe('AUTH_TEMP_LOCKED');
+    await User.updateOne({ _id: otherUser._id }, { $unset: { lockedUntil: 1 } });
+    expect(await LoginHistory.countDocuments()).toBe(0);
+  });
+
+  test('ghi lịch sử bị lỗi → vẫn đăng nhập được', async () => {
+    const spy = jest.spyOn(LoginHistory, 'create').mockRejectedValueOnce(new Error('DB lỗi'));
+    const errLog = jest.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await login('0912700011', 'Matkhau123')).status).toBe(200);
+    spy.mockRestore();
+    errLog.mockRestore();
+  });
+
+  test('chỉ xem được của mình; tài khoản CMS cũng xem được; chưa đăng nhập → AUTH_TOKEN_INVALID', async () => {
+    await login('0912700011', 'Matkhau123');
+    const other = await api('GET', '/me/login-history', { token: tokenOf(await User.findById(otherUser._id), 'APP') });
+    expect(other.body.data).toMatchObject({ items: [], total: 0 });
+
+    expect((await login('0912700001', 'Matkhau123', 'CMS')).status).toBe(200);
+    const adm = await api('GET', '/me/login-history', { token: tokenOf(await User.findById(adminUser._id), 'CMS') });
+    expect(adm.body.data.items[0]).toMatchObject({ channel: 'CMS', success: true });
+
+    expect((await api('GET', '/me/login-history')).body.error.code).toBe('AUTH_TOKEN_INVALID');
+    expect((await api('GET', '/me/login-history?size=0', { token: fam })).body.error.code).toBe('VALIDATION_ERROR');
   });
 });

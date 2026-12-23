@@ -62,4 +62,8 @@ module.exports = {
 
   // CFG-09: đơn thanh toán chờ IPN quá chừng này phút thì hiện là hết hạn (FR-21)
   PAYMENT_PENDING_MINUTES: 15,
+
+  // ---------- 21 màn mới (docs/prompts/QUY-UOC-CHUNG.md mục 6) ----------
+  // Phần 1: lịch sử đăng nhập (login_histories) tự xóa sau chừng này ngày (TTL)
+  LOGIN_HISTORY_DAYS: 90,
 };
