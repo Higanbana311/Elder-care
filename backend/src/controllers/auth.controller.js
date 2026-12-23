@@ -3,6 +3,7 @@
 const authService = require('../services/auth.service');
 const passwordRequestsService = require('../services/passwordRequests.service');
 const loginHistoryService = require('../services/loginHistory.service');
+const notificationsService = require('../services/notifications.service');
 
 async function register(req, res) {
   const result = await authService.register(req.body);
@@ -56,6 +57,18 @@ async function loginHistory(req, res) {
   res.json({ data: await loginHistoryService.list(user, req.query) });
 }
 
+// #112 Xem cài đặt thông báo (F22)
+async function getNotificationSettings(req, res) {
+  const { user } = await authService.checkLogin(req);
+  res.json({ data: await notificationsService.getSettings(user) });
+}
+
+// #113 Lưu cài đặt thông báo (F22)
+async function updateNotificationSettings(req, res) {
+  const { user } = await authService.checkLogin(req);
+  res.json({ data: await notificationsService.updateSettings(user, req.body) });
+}
+
 module.exports = {
   register,
   login,
@@ -66,4 +79,6 @@ module.exports = {
   changePassword,
   setPushToken,
   loginHistory,
+  getNotificationSettings,
+  updateNotificationSettings,
 };

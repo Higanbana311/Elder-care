@@ -1,8 +1,14 @@
-// Test Phần 1 — tài khoản mở rộng: quên mật khẩu (#108–#111), lịch sử đăng nhập (#114).
+// Test Phần 1 — tài khoản mở rộng: quên mật khẩu (#108–#111), lịch sử đăng nhập (#114), cài đặt thông báo (#112, #113).
 // Mỗi chức năng: luồng đúng, lỗi dữ liệu, lỗi quyền, mọi lần đổi trạng thái (PENDING → DONE, PENDING → REJECTED).
+// utils/push được giả lập: kiểm notify() có gửi push hay không mà không cần Firebase thật.
 const mongoose = require('mongoose');
 const argon2 = require('argon2');
 const jwt = require('jsonwebtoken');
+
+jest.mock('../src/utils/push', () => ({ send: jest.fn(async () => []) }));
+const push = require('../src/utils/push');
+const notifications = require('../src/services/notifications.service');
+const Notification = require('../src/models/Notification.model');
 const app = require('../src/app');
 const { connectDb } = require('../src/config/db');
 const User = require('../src/models/User.model');
@@ -261,5 +267,86 @@ describe('#114 lịch sử đăng nhập', () => {
 
     expect((await api('GET', '/me/login-history')).body.error.code).toBe('AUTH_TOKEN_INVALID');
     expect((await api('GET', '/me/login-history?size=0', { token: fam })).body.error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('#112, #113 cài đặt thông báo và notify()', () => {
+  let setUser, setTok, resp, respTok;
+
+  beforeAll(async () => {
+    setUser = await createUser('0912700021', 'FAMILY', 'Người thân cài đặt');
+    setUser.fcmTokens = ['token-may-nguoi-than'];
+    await setUser.save();
+    setTok = tokenOf(setUser, 'APP');
+    resp = await createUser('0912700022', 'RESPONDER', 'Hiện trường cài đặt');
+    respTok = tokenOf(resp, 'APP');
+  });
+
+  test('#112 người thân: thấy 4 nhóm của mình, mặc định bật hết', async () => {
+    const res = await api('GET', '/me/notification-settings', { token: setTok });
+    expect(res.status).toBe(200);
+    expect(res.body.data.groups).toEqual([
+      { key: 'DEVICE', label: 'Thiết bị', enabled: true },
+      { key: 'MEDICATION', label: 'Nhắc uống thuốc', enabled: true },
+      { key: 'PACKAGE', label: 'Gói dịch vụ', enabled: true },
+      { key: 'SUPPORT', label: 'Yêu cầu hỗ trợ', enabled: true },
+    ]);
+  });
+
+  test('#112 NV hiện trường: chỉ nhóm Đánh giá', async () => {
+    const res = await api('GET', '/me/notification-settings', { token: respTok });
+    expect(res.body.data.groups).toEqual([{ key: 'REVIEW', label: 'Đánh giá', enabled: true }]);
+  });
+
+  test('#112, #113 NV theo dõi, Admin → FORBIDDEN', async () => {
+    expect((await api('GET', '/me/notification-settings', { token: admin })).body.error.code).toBe('FORBIDDEN');
+    expect((await api('PUT', '/me/notification-settings', { token: admin, body: { muted: [] } })).status).toBe(403);
+  });
+
+  test('#113 tắt nhóm Thiết bị → lưu vào users.mutedNotifications, đọc lại vẫn tắt; bật lại bằng []', async () => {
+    const res = await api('PUT', '/me/notification-settings', { token: setTok, body: { muted: ['DEVICE'] } });
+    expect(res.status).toBe(200);
+    expect(res.body.data.groups.find((g) => g.key === 'DEVICE').enabled).toBe(false);
+    expect((await User.findById(setUser._id)).mutedNotifications).toEqual(['DEVICE']);
+    const again = await api('GET', '/me/notification-settings', { token: setTok });
+    expect(again.body.data.groups.filter((g) => !g.enabled).map((g) => g.key)).toEqual(['DEVICE']);
+
+    await api('PUT', '/me/notification-settings', { token: setTok, body: { muted: [] } });
+    expect((await User.findById(setUser._id)).mutedNotifications).toEqual([]);
+  });
+
+  test('#113 dữ liệu sai: nhóm không có, nhóm của vai trò khác, trùng, không phải mảng → VALIDATION_ERROR', async () => {
+    for (const muted of [['ABC'], ['REVIEW'], ['DEVICE', 'DEVICE'], 'DEVICE', undefined]) {
+      const res = await api('PUT', '/me/notification-settings', { token: setTok, body: { muted } });
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      expect(res.body.error.details[0].field).toBe('muted');
+    }
+    expect((await api('PUT', '/me/notification-settings', { token: respTok, body: { muted: ['DEVICE'] } })).status).toBe(400);
+  });
+
+  test('notify(): đã tắt nhóm → không push nhưng vẫn có bản ghi; sự cố thì luôn push', async () => {
+    await User.updateOne({ _id: setUser._id }, { mutedNotifications: ['DEVICE'] });
+    await Notification.deleteMany({});
+    const refId = new mongoose.Types.ObjectId();
+
+    push.send.mockClear();
+    await notifications.notify([setUser._id], 'DEVICE_OFFLINE', refId);
+    expect(push.send).toHaveBeenCalledWith([], expect.objectContaining({ type: 'DEVICE_OFFLINE' }));
+    expect(await Notification.countDocuments({ userId: setUser._id, type: 'DEVICE_OFFLINE' })).toBe(1);
+
+    push.send.mockClear();
+    await notifications.notify([setUser._id], 'INCIDENT_NEW', refId);
+    expect(push.send).toHaveBeenCalledWith(['token-may-nguoi-than'], expect.objectContaining({ type: 'INCIDENT_NEW' }));
+
+    // Nhóm khác (Gói dịch vụ) chưa tắt → vẫn push
+    push.send.mockClear();
+    await notifications.notify([setUser._id], 'SUBSCRIPTION_ACTIVE', refId);
+    expect(push.send).toHaveBeenCalledWith(['token-may-nguoi-than'], expect.objectContaining({ type: 'SUBSCRIPTION_ACTIVE' }));
+
+    // Bật lại → push lại
+    await User.updateOne({ _id: setUser._id }, { mutedNotifications: [] });
+    push.send.mockClear();
+    await notifications.notify([setUser._id], 'DEVICE_OFFLINE', refId);
+    expect(push.send).toHaveBeenCalledWith(['token-may-nguoi-than'], expect.anything());
   });
 });
