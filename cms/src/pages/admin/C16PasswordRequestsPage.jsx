@@ -143,6 +143,7 @@ export default function C16PasswordRequestsPage() {
         loading={data === null}
         columns={columns}
         dataSource={data?.items ?? []}
+        scroll={{ x: 'max-content' }} // màn hẹp: bảng cuộn ngang, không cắt mất cột "Xử lý"
         pagination={{ current: page, pageSize: PAGE_SIZE, total: data?.total ?? 0, onChange: setPage, showSizeChanger: false }}
         locale={{ emptyText: status === 'PENDING' ? 'Không có yêu cầu nào đang chờ' : 'Chưa có yêu cầu nào' }}
       />

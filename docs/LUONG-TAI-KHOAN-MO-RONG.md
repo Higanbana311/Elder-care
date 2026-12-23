@@ -203,3 +203,21 @@ Tài khoản mẫu (`npm run seed`, database `eldercare_p1`), mật khẩu `Demo
 5. F03 → "Cài đặt thông báo" → tắt "Thiết bị" → thoát app mở lại vẫn thấy tắt.
 
 Test tự động: `npm --prefix backend test -- accountExtras` (quên mật khẩu, lịch sử đăng nhập, cài đặt thông báo, `notify()`).
+
+## 6. Đã thử (24/12/2026, backend + CMS chạy trên máy, database `eldercare_p1`)
+
+Máy lúc thử **không có Android / emulator**, nên phần app được thử bằng cách gửi **đúng request mà màn app gửi** (cùng đường dẫn,
+cùng body, `channel: 'APP'`) thẳng tới backend. Phần CMS bấm thật trên trình duyệt. **Chưa mở F21, F22, F23 trên điện thoại thật.**
+
+| # | Trường hợp | Cách thử | Kết quả |
+|---|-----------|----------|---------|
+| 1a | Gửi quên mật khẩu số `0900000004` | API như F21 `send()` | 204 |
+| 1b | CMS Admin `0900000001` | Bấm trên CMS | Menu "Cấp lại mật khẩu" có số **1**; C16 có 1 dòng "Người thân mẫu · 0900000004 · Người thân · Hoạt động · Chờ xử lý" |
+| 1c | Bấm "Cấp mật khẩu tạm" | Bấm trên CMS | Hộp hỏi lại → hộp "Mật khẩu tạm" 12 ký tự + nút sao chép; bảng chờ trống, số đỏ trên menu mất; lọc "Đã cấp mật khẩu tạm" thấy "Quản trị viên · 24/12/2026 01:16" |
+| 1d | Đăng nhập app bằng mật khẩu cũ → mật khẩu tạm | API như F01 `login()` | Cũ: 401 `AUTH_INVALID` · Tạm: 200, `FAMILY`, `mustChangePassword = true` |
+| 2 | Gửi quên mật khẩu số không có tài khoản `0987654321` | API như F21 | 204 (giống hệt số có tài khoản); C16 "Không có yêu cầu nào đang chờ", menu không có số |
+| 3 | Đăng nhập sai 1 lần rồi đúng 1 lần, xem lịch sử | API như F01 rồi F23 `load()` | `total: 2`, mới nhất trước: "thành công · APP" (01:17:34), "không thành công · APP" (01:17:33). IP `::1` vì gọi từ chính máy (localhost) |
+| 4 | Tắt nhóm "Thiết bị", đọc lại | API như F22 `toggle()` rồi `load()` | Trước: 4 nhóm bật · sau khi lưu và đọc lại: "Thiết bị: TẮT", 3 nhóm còn lại bật |
+
+Lỗi tìm được khi thử và đã sửa: bảng C16 trên màn hẹp bị cắt cột "Xử lý" → thêm cuộn ngang (`scroll={{ x: 'max-content' }}`).
+Thử xong đã trả tài khoản `0900000004` về mật khẩu `Demo12345` và bật lại mọi nhóm thông báo.
