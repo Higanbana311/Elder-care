@@ -23,4 +23,12 @@ router.post(
 // #5 Đăng xuất
 router.post('/logout', /* #swagger.tags = ['Auth'] */ controller.logout);
 
+// #108 Quên mật khẩu: tạo yêu cầu chờ Admin cấp mật khẩu tạm (luôn 204; giới hạn 5 lần / IP / giờ — xem app.js)
+router.post(
+  '/forgot-password',
+  // #swagger.tags = ['Auth']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { phone: '0900000004' } } } } */
+  controller.forgotPassword,
+);
+
 module.exports = router;
