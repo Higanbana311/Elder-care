@@ -3,7 +3,8 @@
 //      · #106 POST …/accept · #107 POST …/close
 //
 // Luồng chính:
-//   Bước 1: Mở trang → bảng gồm yêu cầu chưa ai nhận và yêu cầu mình đã nhận (server lọc quyền), tin mới nhất ở trên.
+//   Bước 1: Mở trang → bảng gồm yêu cầu chưa ai nhận và yêu cầu mình đã nhận (server lọc quyền).
+//           Thứ tự do server xếp: đang xử lý (nền xanh) → mới (nền đỏ) → đã đóng; cùng trạng thái thì tin mới nhất ở trên.
 //   Bước 2: Chạm một dòng → Drawer bên phải có nội dung trao đổi.
 //   Bước 3: Yêu cầu "Mới" → bấm "Nhận xử lý". Người khác nhận trước → báo câu TICKET_TAKEN, đóng Drawer.
 //   Bước 4: Đã nhận → trả lời hoặc bấm "Đóng yêu cầu". Người thân nhận thông báo trên app.
@@ -16,6 +17,7 @@ import { useSocketEvent } from '../../socket.js'
 
 const PAGE_SIZE = 20
 const STATUS_COLORS = { NEW: 'red', IN_PROGRESS: 'blue', CLOSED: 'default' }
+const ROW_COLORS = { NEW: '#FDECEA', IN_PROGRESS: '#E6F4FF' } // nền dòng: mới = đỏ nhạt (như C04), đang xử lý = xanh nhạt, đã đóng = không tô
 const statusTag = (status) => <Tag color={STATUS_COLORS[status]}>{STATUS_LABELS[status]}</Tag>
 
 export default function C20SupportPage() {
@@ -138,7 +140,7 @@ export default function C20SupportPage() {
         columns={columns}
         dataSource={data?.items ?? []}
         pagination={{ current: page, pageSize: PAGE_SIZE, total: data?.total ?? 0, onChange: setPage, showSizeChanger: false }}
-        onRow={(row) => ({ onClick: () => openTicket(row.id), style: { cursor: 'pointer' } })}
+        onRow={(row) => ({ onClick: () => openTicket(row.id), style: { cursor: 'pointer', background: ROW_COLORS[row.status] } })}
         locale={{ emptyText: 'Chưa có yêu cầu nào' }}
       />
 
