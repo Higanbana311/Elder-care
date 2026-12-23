@@ -4,6 +4,8 @@
 // Push INCIDENT_DISPATCHED khi đang mở → mở E04 "Người hỗ trợ đang đến".
 // Có vòng tay (Advanced): BandService nối BLE theo wearableCode, dòng 3 hiện trạng thái vòng; hỏi lại #43 mỗi 60 giây
 // để biết vòng mới ghép / bị gỡ (LLD §2.7).
+// Có thuốc hôm nay → nút "Thuốc hôm nay" mở E05; có liều đến giờ chưa nhắc lần nào thì tự mở E05 (API #99, hỏi cùng nhịp với #43
+// nên nhắc được cả khi máy không nhận được push). Đang có sự cố, đang giữ nút SOS hoặc đang ở màn khác thì không tự mở.
 // Thiếu quyền vị trí / thông báo → banner "Điện thoại chưa đủ quyền", chạm → E02. Kiểm tra lại mỗi khi app trở lại màn hình.
 import 'dart:async';
 
@@ -18,6 +20,7 @@ import 'e01_pair_screen.dart';
 import 'band_service.dart';
 import 'e02_permissions_screen.dart';
 import 'e04_help_screen.dart';
+import 'e05_medications_today_screen.dart';
 import 'sos.dart';
 
 const _bandLabels = {
@@ -54,6 +57,8 @@ class _ElderHomeState extends State<ElderHome>
   Timer? vibrate;
   Timer? poll;
   StreamSubscription? sub;
+  bool hasMedications = false; // hôm nay có thuốc → hiện nút "Thuốc hôm nay"
+  final reminded = <String>{}; // các liều đã tự mở E05 để nhắc, không mở lại
 
   @override
   void initState() {
@@ -117,6 +122,7 @@ class _ElderHomeState extends State<ElderHome>
           error = null;
           offline = false;
         });
+        await checkMedications();
       }
     } on ApiError catch (e) {
       if (e.code == 'DEVICE_KEY_INVALID') {
@@ -138,6 +144,26 @@ class _ElderHomeState extends State<ElderHome>
       }
     }
   }
+
+  // Nhắc uống thuốc: hỏi #99, có liều đang chờ chưa nhắc → tự mở E05
+  Future<void> checkMedications() async {
+    try {
+      final items = await callApi('GET', '/device/medications/today') as List;
+      if (!mounted) return;
+      setState(() => hasMedications = items.isNotEmpty);
+      final waiting = [for (final i in items) if (i['status'] == 'PENDING' && !reminded.contains(i['logId'])) i['logId'] as String];
+      // SOS luôn ưu tiên: đang có sự cố, đang giữ nút SOS, hoặc đang ở màn khác (E02, E04, E05) → để lượt sau
+      final busy = info?['openIncident'] != null || hold.isAnimating || ModalRoute.of(context)?.isCurrent != true;
+      if (waiting.isEmpty || busy) return;
+      reminded.addAll(waiting);
+      openMedications();
+    } on ApiError {
+      // lỗi phần thuốc không được ảnh hưởng nút SOS: bỏ qua, lượt sau hỏi lại
+    }
+  }
+
+  void openMedications() =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const MedicationsTodayScreen()));
 
   // Giữ nút: chạy vòng tiến trình, rung ngay và mỗi giây
   void startHold() {
@@ -189,7 +215,8 @@ class _ElderHomeState extends State<ElderHome>
     final size = MediaQuery.sizeOf(context).width * 0.75; // nút SOS ≥ 1/2 màn
     return Scaffold(
       body: SafeArea(
-        child: Padding(
+        // Máy màn nhỏ mà hiện đủ các dòng thì cuộn được, không bị cắt; đủ chỗ thì vẫn giãn kín màn như thường
+        child: fillOrScroll(Padding(
           padding: const EdgeInsets.all(24),
           // Column co theo bề rộng widget con rộng nhất (nút SOS, chỉ 75% màn hình) nên cần ép full-width
           // ở đây thì center mới canh giữa đúng theo cả màn hình, không phải theo riêng bề rộng nút SOS.
@@ -318,6 +345,21 @@ class _ElderHomeState extends State<ElderHome>
                   ),
                 const Spacer(),
 
+                // Nút mở E05 — chỉ khi hôm nay có thuốc
+                if (hasMedications)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(72),
+                        textStyle: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                      ),
+                      onPressed: openMedications,
+                      icon: const Icon(Icons.medication, size: 32),
+                      label: const Text('Thuốc hôm nay'),
+                    ),
+                  ),
+
                 // 3. Trạng thái vòng tay — chỉ khi có vòng
                 ValueListenableBuilder<String?>(
                   valueListenable: BandService.instance.status,
@@ -396,8 +438,18 @@ class _ElderHomeState extends State<ElderHome>
               ],
             ),
           ),
-        ),
+        )),
       ),
     );
   }
+
+  // Cao ít nhất bằng màn hình (để Spacer giãn ra), dài hơn thì cuộn
+  Widget fillOrScroll(Widget child) => LayoutBuilder(
+    builder: (_, box) => SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: box.maxHeight),
+        child: IntrinsicHeight(child: child),
+      ),
+    ),
+  );
 }
