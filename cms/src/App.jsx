@@ -11,6 +11,7 @@ import C12DevicesPage from './pages/admin/C12DevicesPage.jsx'
 import WearableAlert from './pages/admin/WearableAlert.jsx'
 import C14StatsPage from './pages/admin/C14StatsPage.jsx'
 import C13AssignPage from './pages/admin/C13AssignPage.jsx'
+import C16PasswordRequestsPage from './pages/admin/C16PasswordRequestsPage.jsx'
 import C01LoginPage from './pages/auth/C01LoginPage.jsx'
 import C03AccountPage from './pages/auth/C03AccountPage.jsx'
 import C04MonitorPage from './pages/monitor/C04MonitorPage.jsx'
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="/admin/devices" element={<C12DevicesPage />} />
           <Route path="/admin/assign" element={<C13AssignPage />} />
           <Route path="/admin/stats" element={<C14StatsPage />} />
+          <Route path="/admin/password-requests" element={<C16PasswordRequestsPage />} />
           <Route path="/account" element={<C03AccountPage />} />
         </Route>
       </Routes>
@@ -73,6 +75,7 @@ const MENU = {
     { key: '/admin/devices', label: 'Thiết bị' },
     { key: '/admin/assign', label: 'Phân công' },
     { key: '/admin/stats', label: 'Báo cáo thống kê' },
+    { key: '/admin/password-requests', label: 'Cấp lại mật khẩu' }, // Phần 1 — C16
     { key: '/account', label: 'Tài khoản' },
   ],
 }
@@ -89,6 +92,7 @@ const COUNTED = {
     { key: '/admin/assign', path: '/admin/elders?assigned=false&size=1', field: 'total' },
     { key: '/admin/devices', path: '/admin/not-worn', field: 'badge' }, // tháo quá 12 giờ + lâu không hoạt động → số đỏ ở "Thiết bị"
     { key: '/admin/devices', path: '/admin/cameras?approval=PENDING&size=1', count: (d) => d.counts.PENDING }, // + camera chờ duyệt
+    { key: '/admin/password-requests', path: '/admin/password-requests?status=PENDING&size=1', field: 'total' }, // Phần 1 — C16: yêu cầu chờ
   ],
 }
 

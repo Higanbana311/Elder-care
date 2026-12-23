@@ -57,6 +57,8 @@ export const EXAM_LABELS = {
 }
 // Phân loại sức khỏe theo Bộ Y tế
 export const HEALTH_CLASS_LABELS = { I: 'Rất khỏe', II: 'Khỏe', III: 'Trung bình', IV: 'Yếu', V: 'Rất yếu' }
+// Phần 1 — C16: trạng thái yêu cầu cấp lại mật khẩu
+export const PASSWORD_REQUEST_LABELS = { PENDING: 'Chờ xử lý', DONE: 'Đã cấp mật khẩu tạm', REJECTED: 'Đã từ chối' }
 
 const two = (n) => String(n).padStart(2, '0')
 
