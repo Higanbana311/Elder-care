@@ -3,11 +3,25 @@ const mongoose = require('mongoose');
 const argon2 = require('argon2');
 const jwt = require('jsonwebtoken');
 
+// FCM giả lập: không gửi push thật
+jest.mock('../src/utils/push', () => ({ send: jest.fn(async () => []) }));
+// Socket.IO giả lập: ghi lại sự kiện được gửi tới phòng nào
+const mockEmitted = [];
+jest.mock('socket.io', () => ({
+  Server: class {
+    of() {
+      return { use() {}, on() {}, to: (room) => ({ emit: (event, data) => mockEmitted.push({ room, event, data }) }) };
+    }
+  },
+}));
+const push = require('../src/utils/push');
+const socket = require('../src/socket');
 const app = require('../src/app');
 const { connectDb } = require('../src/config/db');
 const User = require('../src/models/User.model');
 const Profile = require('../src/models/Profile.model');
 const SupportTicket = require('../src/models/SupportTicket.model');
+const Notification = require('../src/models/Notification.model');
 
 let server;
 let baseUrl;
@@ -41,6 +55,7 @@ let elderId; // người già của người thân 1
 beforeAll(async () => {
   await connectDb();
   await mongoose.connection.dropDatabase();
+  socket.init(null); // dùng Socket.IO giả lập ở trên
   server = app.listen(0);
   baseUrl = 'http://localhost:' + server.address().port;
   family1 = await createUser('0913600001', 'FAMILY', 'Nguyễn Thân Một');
@@ -58,7 +73,12 @@ afterAll(async () => {
   await mongoose.disconnect();
 });
 
-beforeEach(() => SupportTicket.deleteMany({}));
+beforeEach(async () => {
+  await SupportTicket.deleteMany({});
+  await Notification.deleteMany({});
+  push.send.mockClear();
+  mockEmitted.length = 0;
+});
 
 describe('#102 tạo yêu cầu', () => {
   test('tạo đúng → 201, đủ trường, nội dung là tin đầu tiên', async () => {
@@ -234,5 +254,57 @@ describe('#107 đóng yêu cầu', () => {
     await api('POST', `/support-tickets/${id}/accept`, monitor1);
     expect((await api('POST', `/support-tickets/${id}/close`, monitor2)).error.code).toBe('FORBIDDEN');
     expect((await api('POST', `/support-tickets/${id}/close`, family2)).error.code).toBe('FORBIDDEN');
+  });
+});
+
+describe('thông báo cho người thân', () => {
+  test('nhân viên trả lời → SUPPORT_REPLIED, đóng → SUPPORT_CLOSED, đều mở đúng yêu cầu', async () => {
+    await User.updateOne({ phone: '0913600001' }, { fcmTokens: ['token-nguoi-than'] });
+    const id = await newTicket();
+    await api('POST', `/support-tickets/${id}/accept`, monitor1);
+    expect(await Notification.countDocuments()).toBe(0); // nhận xử lý thì chưa báo gì
+
+    await api('POST', `/support-tickets/${id}/messages`, monitor1, { content: 'Chào bạn' });
+    await api('POST', `/support-tickets/${id}/close`, monitor1);
+    const { items } = (await api('GET', '/notifications', family1)).data; // mới nhất trước (F20)
+    expect(items).toMatchObject([
+      { type: 'SUPPORT_CLOSED', refId: id, content: 'Yêu cầu hỗ trợ đã được đóng.' },
+      { type: 'SUPPORT_REPLIED', refId: id, content: 'Trung tâm vừa trả lời yêu cầu của bạn.' },
+    ]);
+    expect(push.send).toHaveBeenCalledTimes(2);
+    expect(push.send.mock.calls[0][0]).toEqual(['token-nguoi-than']);
+    expect(push.send.mock.calls[0][1]).toMatchObject({ type: 'SUPPORT_REPLIED', body: 'Trung tâm vừa trả lời yêu cầu của bạn.' });
+  });
+
+  test('người thân tự nhắn, tự đóng → không có thông báo', async () => {
+    const id = await newTicket();
+    await api('POST', `/support-tickets/${id}/messages`, family1, { content: 'Nhắn thêm' });
+    await api('POST', `/support-tickets/${id}/close`, family1);
+    expect(await Notification.countDocuments()).toBe(0);
+    expect(push.send).not.toHaveBeenCalled();
+  });
+
+  test('thao tác bị lỗi → không báo gì', async () => {
+    const id = await newTicket();
+    mockEmitted.length = 0;
+    await api('POST', `/support-tickets/${id}/messages`, monitor1, { content: 'Chưa nhận' });
+    await api('POST', `/support-tickets/${id}/messages`, family2, { content: 'Người khác' });
+    expect(await Notification.countDocuments()).toBe(0);
+    expect(mockEmitted).toEqual([]);
+  });
+});
+
+describe('sự kiện ticket.updated cho CMS', () => {
+  test('chưa ai nhận → mọi NV theo dõi; đã nhận → chỉ người nhận', async () => {
+    const id = await newTicket();
+    await api('POST', `/support-tickets/${id}/messages`, family1, { content: 'Khi chưa ai nhận' });
+    await api('POST', `/support-tickets/${id}/accept`, monitor1); // vừa nhận → vẫn báo mọi NV theo dõi
+    await api('POST', `/support-tickets/${id}/messages`, family1, { content: 'Khi đã có người nhận' });
+    await api('POST', `/support-tickets/${id}/close`, family1);
+
+    const { handledBy } = await SupportTicket.findById(id);
+    const mine = 'user:' + handledBy;
+    expect(mockEmitted.map((e) => e.room)).toEqual(['monitors', 'monitors', 'monitors', mine, mine]);
+    for (const e of mockEmitted) expect(e).toMatchObject({ event: 'ticket.updated', data: { ticketId: id } });
   });
 });

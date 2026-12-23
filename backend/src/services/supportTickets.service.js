@@ -14,6 +14,8 @@ const { AppError } = require('../utils/errors');
 const { TICKET_CATEGORIES, TICKET_STATUS } = require('../utils/enums');
 const { canAccessElder } = require('../utils/access');
 const check = require('../utils/validators');
+const socket = require('../socket');
+const notifications = require('./notifications.service');
 
 // ---------- Hàm phụ ----------
 
@@ -88,6 +90,12 @@ async function findForReply(user, ticketId) {
   return ticket;
 }
 
+// Báo cho bên còn lại SAU khi đã lưu: nhân viên làm → thông báo cho người thân; người thân làm → CMS tải lại
+async function tellOtherSide(user, ticket, type) {
+  if (user.role === 'MONITOR') await notifications.notify([ticket.familyId], type, ticket._id);
+  else socket.emitTicketUpdated(ticket);
+}
+
 // ---------- API ----------
 
 // #102 POST /support-tickets { elderId?, category, title, content } — người thân tạo yêu cầu
@@ -109,6 +117,7 @@ async function create(user, { elderId, category, title, content } = {}) {
     messages: [{ senderId: user._id, senderRole: user.role, content: content.trim(), at: now }],
     lastMessageAt: now,
   });
+  socket.emitTicketUpdated(ticket);
   return toTicket(ticket);
 }
 
@@ -150,6 +159,7 @@ async function addMessage(user, ticketId, { content } = {}) {
     { new: true },
   );
   if (!updated) throw new AppError('TICKET_CLOSED');
+  await tellOtherSide(user, updated, 'SUPPORT_REPLIED');
   return toTicket(updated);
 }
 
@@ -164,7 +174,10 @@ async function accept(user, ticketId) {
     { $set: { status: 'IN_PROGRESS', handledBy: user._id } },
     { new: true },
   );
-  if (updated) return toTicket(updated);
+  if (updated) {
+    socket.emitTicketUpdated(updated, true);
+    return toTicket(updated);
+  }
 
   // Không đổi được → đọc lại để biết vì sao
   const current = await findTicket(ticketId);
@@ -182,6 +195,7 @@ async function close(user, ticketId) {
     { new: true },
   );
   if (!updated) throw new AppError('TICKET_CLOSED');
+  await tellOtherSide(user, updated, 'SUPPORT_CLOSED');
   return toTicket(updated);
 }
 

@@ -25,6 +25,8 @@ const BODIES = {
   WEARABLE_CHECK_DONE: 'Vòng tay đã được kiểm tra.',
   CAMERA_APPROVED: 'Camera đã được duyệt.',
   CAMERA_REJECTED: 'Camera chưa được duyệt.',
+  SUPPORT_REPLIED: 'Trung tâm vừa trả lời yêu cầu của bạn.',
+  SUPPORT_CLOSED: 'Yêu cầu hỗ trợ đã được đóng.',
 };
 
 // Kết quả kiểm tra vòng tay (WEARABLE_CHECK_DONE) — câu cho người thân

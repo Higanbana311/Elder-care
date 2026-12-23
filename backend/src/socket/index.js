@@ -78,4 +78,12 @@ function emitWearableUpdated(wearableId, monitorId) {
   cms.to(rooms).emit('wearable.updated', { wearableId: wearableId.toString() });
 }
 
-module.exports = { init, emitIncidentNew, emitIncidentUpdated, emitElderUpdated, emitNotWorn, emitWearableReport, emitWearableUpdated };
+// Yêu cầu hỗ trợ đổi (C20 tải lại) → NV đã nhận; chưa ai nhận thì mọi NV theo dõi.
+// justAccepted = true: vừa có người nhận → báo mọi NV theo dõi để yêu cầu biến mất khỏi danh sách của người khác
+function emitTicketUpdated(ticket, justAccepted = false) {
+  if (!cms) return;
+  const room = justAccepted ? 'monitors' : roomOf(ticket.handledBy);
+  cms.to(room).emit('ticket.updated', { ticketId: ticket.id });
+}
+
+module.exports = { init, emitIncidentNew, emitIncidentUpdated, emitElderUpdated, emitNotWorn, emitWearableReport, emitWearableUpdated, emitTicketUpdated };

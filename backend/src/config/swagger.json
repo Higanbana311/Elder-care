@@ -41,6 +41,73 @@
         }
       }
     },
+    "/live/imou/{cam}/index.m3u8": {
+      "get": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "cam",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "502": {
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/live/imou/{cam}/seg": {
+      "get": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "cam",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "u",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "502": {
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
     "/live/*splat": {
       "get": {
         "description": "",
@@ -877,6 +944,24 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/device/incident/ok": {
+      "post": {
+        "tags": [
+          "Device"
+        ],
+        "description": "",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ]
       }
     },
     "/api/v1/medical-records/{id}": {
@@ -1931,6 +2016,19 @@
         }
       }
     },
+    "/api/v1/wearable-checks/history": {
+      "get": {
+        "tags": [
+          "WearableChecks"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/wearable-checks/responders": {
       "get": {
         "tags": [
@@ -2437,6 +2535,145 @@
       "get": {
         "tags": [
           "Billing"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/": {
+      "post": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "elderId": "id-NCT",
+                "category": "TECHNICAL",
+                "title": "Vòng tay không kết nối",
+                "content": "Vòng tay của mẹ tôi mất kết nối từ sáng nay"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/{id}": {
+      "get": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/{id}/messages": {
+      "post": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "content": "Bạn thử tắt rồi bật lại vòng tay giúp tôi"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/{id}/accept": {
+      "post": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/{id}/close": {
+      "post": {
+        "tags": [
+          "SupportTickets"
         ],
         "description": "",
         "parameters": [
