@@ -18,6 +18,7 @@ import C05ElderPage from './pages/monitor/C05ElderPage.jsx'
 import C06AlertsPage from './pages/monitor/C06AlertsPage.jsx'
 import C07IncidentPage from './pages/monitor/C07IncidentPage.jsx'
 import C08HistoryPage from './pages/monitor/C08HistoryPage.jsx'
+import C21MedicationsPage from './pages/monitor/C21MedicationsPage.jsx'
 import IncidentAlert from './pages/monitor/IncidentAlert.jsx'
 import WearableChecksPage from './pages/monitor/WearableChecksPage.jsx'
 import WearableReportAlert from './pages/monitor/WearableReportAlert.jsx'
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="/monitor/elders/:id" element={<C05ElderPage />} />
           <Route path="/alerts" element={<C06AlertsPage />} />
           <Route path="/monitor/devices" element={<WearableChecksPage />} />
+          <Route path="/monitor/medications" element={<C21MedicationsPage />} />
           <Route path="/incidents/:id" element={<C07IncidentPage />} />
           <Route path="/history" element={<C08HistoryPage />} />
           <Route path="/admin/users" element={<C09UsersPage />} />
@@ -64,6 +66,7 @@ const MENU = {
     { key: '/alerts', label: 'Cảnh báo đang mở' },
     { key: '/monitor/devices', label: 'Thiết bị cần xử lý' },
     { key: '/history', label: 'Lịch sử sự cố' },
+    { key: '/monitor/medications', label: 'Uống thuốc' },
     { key: '/account', label: 'Tài khoản' },
   ],
   ADMIN: [
