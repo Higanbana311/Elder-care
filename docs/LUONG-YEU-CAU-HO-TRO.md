@@ -234,4 +234,17 @@ Test tự động: `backend/tests/supportTickets.test.js` (API, quyền, thông 
 | 5 | `0900000005` xem và cố nhận yêu cầu đã có người nhận | Không thấy trong danh sách; `TICKET_TAKEN` |
 | 6 | `0900000005` nhận yêu cầu đang mở trên màn của `0900000002` | Drawer đóng, báo "Yêu cầu đã có nhân viên khác nhận" |
 
-**Chưa thử:** app F30, F31, F32 trên máy ảo hoặc điện thoại · push Firebase thật · ô lọc và phân trang C20 trên trình duyệt.
+**App và CMS cùng chạy, 23/12/2026** — app trên máy ảo Pixel 7, backend thật, database `eldercare_p4`.
+
+| # | Trường hợp | Kết quả |
+|---|-----------|---------|
+| 1 | `0900000004` tạo yêu cầu ở F31 khi `0900000002` đang mở C20 | CMS không tải lại trang mà bảng có dòng mới, menu từ 1 lên 2 |
+| 2 | Để trống F31 rồi bấm "Gửi yêu cầu" | Báo lỗi dưới Loại, Tiêu đề, Nội dung |
+| 3 | `0900000002` nhận rồi trả lời | F20 có "Trung tâm vừa trả lời yêu cầu của bạn.", chạm vào mở đúng F32, có câu trả lời |
+| 4 | Đăng nhập CMS bằng `0900000005` | Chỉ thấy yêu cầu chưa ai nhận |
+| 5 | `0900000002` đóng yêu cầu | F20 có "Yêu cầu hỗ trợ đã được đóng."; F32 hết ô nhập và nút Đóng |
+| 6 | Lọc C20 theo "Mới", rồi "Đã đóng" | Mỗi lần chỉ hiện đúng yêu cầu có trạng thái đó |
+
+**Push không gửi được trong lần thử này:** máy thiếu `backend/secrets/firebase-service-account.json`. Thông báo vẫn lưu ở F20, nhưng màn đang mở không tự cập nhật, phải kéo xuống để tải lại hoặc mở lại.
+
+**Chưa thử:** push Firebase thật (kể cả chạm push để mở F32) · phân trang C20 khi có hơn một trang.
