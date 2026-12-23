@@ -3,11 +3,13 @@
 // Tài khoản đang dùng mật khẩu tạm (me.mustChangePassword — QT-13): không bắt buộc đổi; thẻ Bảo mật có lời nhắc và form đổi
 // mật khẩu mở sẵn (giống CMS C03).
 // Bố cục: đầu trang (chữ cái đầu tên, tên, số điện thoại, vai trò) → thẻ Thông tin cá nhân → thẻ Bảo mật (đổi mật khẩu,
-// chạm để mở form) → thẻ Đăng xuất → phiên bản. Dùng chung cho người thân và nhân viên hiện trường.
+// chạm để mở form) → thẻ Tiện ích (F22, F23) → thẻ Đăng xuất → phiên bản. Dùng chung cho người thân và nhân viên hiện trường.
 import 'package:flutter/material.dart';
 
 import '../elder_mode/e01_pair_screen.dart';
 import 'api_client.dart';
+import 'f22_notification_settings_screen.dart';
+import 'f23_login_history_screen.dart';
 import 'push.dart';
 import 'session.dart';
 import 'theme.dart';
@@ -236,6 +238,28 @@ class _AccountScreenState extends State<AccountScreen> {
         ]),
         const SizedBox(height: 20),
 
+        // --- Tiện ích (QUY-UOC-CHUNG mục 6): Cài đặt thông báo (F22), Lịch sử đăng nhập (F23) — Phần 1;
+        //     Lịch sử giao dịch (F27 — Phần 3), Yêu cầu hỗ trợ (F30 — Phần 4) thêm sau, chỉ khi me['role'] == 'FAMILY' ---
+        sectionTitle('Tiện ích'),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Column(children: [
+            ListTile(
+              leading: const Icon(Icons.notifications_outlined, color: primary),
+              title: const Text('Cài đặt thông báo'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openScreen(const NotificationSettingsScreen()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.history, color: primary),
+              title: const Text('Lịch sử đăng nhập'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openScreen(const LoginHistoryScreen()),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 20),
+
         // --- Đăng xuất (FR-02) ---
         Card(
           margin: EdgeInsets.zero,
@@ -294,6 +318,11 @@ class _AccountScreenState extends State<AccountScreen> {
         padding: const EdgeInsets.only(left: 4, bottom: 8),
         child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textMuted)),
       );
+
+  // Mở một màn ở mục "Tiện ích" (F22, F23…)
+  void openScreen(Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  }
 
   // Thẻ trắng bo góc chứa một nhóm
   Widget sectionCard(List<Widget> children) => Card(
