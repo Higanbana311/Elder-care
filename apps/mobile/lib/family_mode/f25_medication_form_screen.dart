@@ -56,6 +56,9 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> with Secure
     final picked = await showTimePicker(
       context: context,
       initialTime: const TimeOfDay(hour: 8, minute: 0),
+      helpText: 'Chọn giờ uống',
+      cancelText: 'Hủy',
+      confirmText: 'Chọn',
       builder: (context, child) =>
           MediaQuery(data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true), child: child!),
     );

@@ -50,12 +50,11 @@ export default function C21MedicationsPage() {
 
   const columns = [
     { title: 'Giờ uống', dataIndex: 'scheduledAt', render: formatTime, width: 150 },
-    { title: 'Người cao tuổi', dataIndex: 'elderName', render: (name, l) => <a onClick={() => navigate(`/monitor/elders/${l.elderId}`)}>{name}</a> },
+    { title: 'Người cao tuổi', dataIndex: 'elderName', render: (name, l) => <><a onClick={() => navigate(`/monitor/elders/${l.elderId}`)}>{name}</a><br />{phoneLink(l.elderPhone)}</> },
     { title: 'Thuốc', render: (_, l) => `${l.name} · ${l.dose}` },
     { title: 'Trạng thái', dataIndex: 'status', render: (s) => <Tag color={DOSE_COLORS[s]}>{DOSE_LABELS[s]}</Tag> },
     { title: 'Uống lúc', dataIndex: 'takenAt', render: formatTime, width: 150 },
-    { title: 'SĐT người cao tuổi', dataIndex: 'elderPhone', render: phoneLink },
-    { title: 'Người thân', render: (_, l) => <>{l.familyName ?? '—'} · {phoneLink(l.familyPhone)}</> },
+    { title: 'Người thân', render: (_, l) => <>{l.familyName ?? '—'}<br />{phoneLink(l.familyPhone)}</> },
   ]
 
   return (
@@ -72,7 +71,6 @@ export default function C21MedicationsPage() {
         loading={data === null}
         columns={columns}
         dataSource={data?.items ?? []}
-        scroll={{ x: 'max-content' }}
         pagination={{ current: page, pageSize: PAGE_SIZE, total: data?.total ?? 0, onChange: setPage, showSizeChanger: false }}
         locale={{ emptyText: 'Không có liều thuốc nào' }}
       />
