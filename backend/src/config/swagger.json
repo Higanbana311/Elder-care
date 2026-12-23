@@ -41,6 +41,73 @@
         }
       }
     },
+    "/live/imou/{cam}/index.m3u8": {
+      "get": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "cam",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "502": {
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/live/imou/{cam}/seg": {
+      "get": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "cam",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "u",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "502": {
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
     "/live/*splat": {
       "get": {
         "description": "",
@@ -739,6 +806,90 @@
         }
       }
     },
+    "/api/v1/elders/{id}/medications": {
+      "get": {
+        "tags": [
+          "Medications"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Medications"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Amlodipin 5 mg",
+                "dose": "1 viên",
+                "times": [
+                  "08:00"
+                ],
+                "startDate": "2026-12-24",
+                "endDate": null,
+                "note": "Uống sau ăn"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/elders/{id}/medication-logs": {
+      "get": {
+        "tags": [
+          "Medications"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/device/pair": {
       "post": {
         "tags": [
@@ -877,6 +1028,70 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/device/incident/ok": {
+      "post": {
+        "tags": [
+          "Device"
+        ],
+        "description": "",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/device/medications/today": {
+      "get": {
+        "tags": [
+          "Device"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/device/medication-logs/{id}/taken": {
+      "post": {
+        "tags": [
+          "Device"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ]
       }
     },
     "/api/v1/medical-records/{id}": {
@@ -1918,7 +2133,33 @@
         }
       }
     },
+    "/api/v1/monitor/medication-logs": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/wearable-checks/": {
+      "get": {
+        "tags": [
+          "WearableChecks"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/wearable-checks/history": {
       "get": {
         "tags": [
           "WearableChecks"
@@ -2437,6 +2678,70 @@
       "get": {
         "tags": [
           "Billing"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/medications/{id}": {
+      "put": {
+        "tags": [
+          "Medications"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Amlodipin 5 mg",
+                "dose": "1 viên",
+                "times": [
+                  "08:00",
+                  "20:00"
+                ],
+                "startDate": "2026-12-24",
+                "endDate": null,
+                "note": "Uống sau ăn"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/medications/{id}/stop": {
+      "post": {
+        "tags": [
+          "Medications"
         ],
         "description": "",
         "parameters": [
