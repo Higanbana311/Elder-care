@@ -17,6 +17,9 @@ const check = require('../utils/validators');
 const socket = require('../socket');
 const notifications = require('./notifications.service');
 
+// Thứ tự ưu tiên trên bảng C20: đang xử lý → mới → đã đóng
+const STATUS_PRIORITY = ['IN_PROGRESS', 'NEW', 'CLOSED'];
+
 // ---------- Hàm phụ ----------
 
 // Tiêu đề: 5–100 ký tự (sau khi bỏ khoảng trắng 2 đầu)
@@ -121,7 +124,8 @@ async function create(user, { elderId, category, title, content } = {}) {
   return toTicket(ticket);
 }
 
-// #103 GET /support-tickets?status= [P] — yêu cầu có tin mới nhất xếp trước
+// #103 GET /support-tickets?status= [P]
+// Người thân (F30): tin mới nhất xếp trước. NV theo dõi (C20): theo STATUS_PRIORITY, cùng trạng thái thì tin mới nhất trước.
 async function list(user, query = {}) {
   const { status } = query;
   const filter = {};
@@ -133,7 +137,16 @@ async function list(user, query = {}) {
   if (status) filter.status = status;
   const { page, size, skip } = check.readPage(query);
 
-  const tickets = await SupportTicket.find(filter).sort({ lastMessageAt: -1 }).skip(skip).limit(size);
+  // priority = vị trí của status trong STATUS_PRIORITY (0, 1, 2). Phải xếp ở đây, trước khi cắt trang:
+  // xếp trên trình duyệt thì yêu cầu ưu tiên đang nằm ở trang 2 không lên được trang 1.
+  const rows = await SupportTicket.aggregate([
+    { $match: filter },
+    { $addFields: { priority: { $indexOfArray: [STATUS_PRIORITY, '$status'] } } },
+    { $sort: user.role === 'MONITOR' ? { priority: 1, lastMessageAt: -1 } : { lastMessageAt: -1 } },
+    { $skip: skip },
+    { $limit: size },
+  ]);
+  const tickets = rows.map((row) => SupportTicket.hydrate(row)); // aggregate trả object thường → đổi lại thành document
   const total = await SupportTicket.countDocuments(filter);
   return { items: await toSummaries(tickets), page, size, total };
 }

@@ -164,6 +164,22 @@ describe('#103, #104 xem yêu cầu', () => {
     expect((await api('GET', '/support-tickets?status=ABC', family1)).error.code).toBe('VALIDATION_ERROR');
   });
 
+  test('NV theo dõi: đang xử lý → mới → đã đóng, kể cả khi sang trang; người thân vẫn theo tin mới nhất', async () => {
+    await SupportTicket.deleteMany({});
+    const working = await newTicket(); // cũ nhất nhưng ưu tiên cao nhất
+    const oldNew = await newTicket();
+    const newNew = await newTicket();
+    const closed = await newTicket(); // mới nhất nhưng ưu tiên thấp nhất
+    await api('POST', `/support-tickets/${working}/accept`, monitor1);
+    await api('POST', `/support-tickets/${closed}/close`, family1);
+
+    const ids = async (query, token) => (await api('GET', '/support-tickets' + query, token)).data.items.map((t) => t.id);
+    expect(await ids('', monitor1)).toEqual([working, newNew, oldNew, closed]);
+    expect(await ids('?page=1&size=2', monitor1)).toEqual([working, newNew]);
+    expect(await ids('?page=2&size=2', monitor1)).toEqual([oldNew, closed]);
+    expect(await ids('', family1)).toEqual([closed, newNew, oldNew, working]);
+  });
+
   test('Admin và NV hiện trường bị chặn; id sai → NOT_FOUND', async () => {
     const id = await newTicket();
     expect((await api('GET', '/support-tickets', admin)).error.code).toBe('FORBIDDEN');
