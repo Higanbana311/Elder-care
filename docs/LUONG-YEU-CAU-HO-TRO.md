@@ -50,7 +50,7 @@ Một yêu cầu là **một document** trong `support_tickets`. Tin nhắn nằ
 | Nhắn, đóng | Có | `FORBIDDEN` (phải nhận trước) | Có | `FORBIDDEN` |
 | Nhận xử lý | `FORBIDDEN` | Có | Bấm lại không lỗi | NV khác: `TICKET_TAKEN` |
 
-Quyền xem ở `supportTickets.service.js:79 findForView()`, quyền nhắn và đóng ở `supportTickets.service.js:87 findForReply()`.
+Quyền xem ở `supportTickets.service.js:82 findForView()`, quyền nhắn và đóng ở `supportTickets.service.js:90 findForReply()`.
 
 ## 3. App người thân
 
@@ -61,7 +61,7 @@ Quyền xem ở `supportTickets.service.js:79 findForView()`, quyền nhắn và
 | 1 | `f03_account_screen.dart:249` | Tài khoản → "Tiện ích" → "Yêu cầu hỗ trợ". Mục này chỉ hiện khi `me['role'] == 'FAMILY'` |
 | 2 | `f30_support_tickets_screen.dart:57 load()` | `callApi('GET', '/support-tickets?size=50')` |
 | 3 | `supportTickets.routes.js:16` → `supportTickets.controller.js:10 list()` | Kiểm token |
-| 4 | `supportTickets.service.js:125 list()` | Lọc `familyId` = mình, xếp `lastMessageAt` mới nhất trước |
+| 4 | `supportTickets.service.js:129 list()` | Lọc `familyId` = mình, xếp `lastMessageAt` mới nhất trước |
 | 5 | Đọc `support_tickets`, `profiles` (họ tên), `elders` (tên người cao tuổi) | Không ghi gì |
 | 6 | `f30_support_tickets_screen.dart:100 buildBody()` | Vẽ thẻ; trống thì hiện "Chưa có yêu cầu nào" |
 
@@ -76,7 +76,7 @@ Quyền xem ở `supportTickets.service.js:79 findForView()`, quyền nhắn và
 | 2 | `f31_support_form_screen.dart:51 load()` | `GET /elders` để có danh sách người cao tuổi của mình |
 | 3 | `f31_support_form_screen.dart:61 send()` | `callApi('POST', '/support-tickets', { elderId, category, title, content })`, khóa nút trong lúc gửi |
 | 4 | `supportTickets.routes.js:8` → `supportTickets.controller.js:5 create()` | Kiểm token, trả mã 201 |
-| 5 | `supportTickets.service.js:102 create()` | Phải là `FAMILY` → kiểm từng ô → `canAccessElder()` nếu có chọn người cao tuổi |
+| 5 | `supportTickets.service.js:105 create()` | Phải là `FAMILY` → kiểm từng ô → `canAccessElder()` nếu có chọn người cao tuổi |
 | 6 | **Ghi** `support_tickets` | Document mới: `familyId, elderId, category, title, status = NEW, messages` (1 tin), `lastMessageAt` |
 | 7 | `index.js:83 emitTicketUpdated()` | Gửi `ticket.updated` tới mọi NV theo dõi đang mở CMS |
 | 8 | F31 đóng, trả id → `f30_support_tickets_screen.dart:80 openTicket()` | Hiện "Đã gửi yêu cầu", mở F32 |
@@ -94,7 +94,7 @@ Quyền xem ở `supportTickets.service.js:79 findForView()`, quyền nhắn và
 |------|-------|--------|
 | 1 | Chạm thẻ ở F30, hoặc chạm thông báo (mục 5) | Mở F32 với `ticketId` |
 | 2 | `f32_support_ticket_screen.dart:53 load()` | `callApi('GET', '/support-tickets/:id')` |
-| 3 | `supportTickets.routes.js:19` → `supportTickets.controller.js:15 get()` → `supportTickets.service.js:142 get()` | Kiểm quyền bằng `findForView()` |
+| 3 | `supportTickets.routes.js:19` → `supportTickets.controller.js:15 get()` → `supportTickets.service.js:155 get()` | Kiểm quyền bằng `findForView()` |
 | 4 | Đọc `support_tickets`, `users` (số điện thoại), `profiles`, `elders` | Không ghi gì |
 | 5 | `f32_support_ticket_screen.dart:67 showTicket()` | Vẽ tin nhắn, cuộn xuống tin cuối. Đã đóng thì không có ô nhập |
 
@@ -107,9 +107,9 @@ Quyền xem ở `supportTickets.service.js:79 findForView()`, quyền nhắn và
 |------|-------|--------|
 | 1 | `f32_support_ticket_screen.dart:79 sendMessage()` | `callApi('POST', '/support-tickets/:id/messages', { content })` |
 | 2 | `supportTickets.routes.js:22` → `supportTickets.controller.js:20 addMessage()` | Kiểm token |
-| 3 | `supportTickets.service.js:147 addMessage()` | `findForReply()` kiểm quyền → kiểm nội dung 1–1000 ký tự |
+| 3 | `supportTickets.service.js:160 addMessage()` | `findForReply()` kiểm quyền → kiểm nội dung 1–1000 ký tự |
 | 4 | **Ghi** `support_tickets` | `$push` một tin vào `messages`, `$set lastMessageAt`. Chỉ ghi khi `status` khác `CLOSED` |
-| 5 | `supportTickets.service.js:94 tellOtherSide()` | Người thân nhắn → gửi `ticket.updated` cho CMS |
+| 5 | `supportTickets.service.js:97 tellOtherSide()` | Người thân nhắn → gửi `ticket.updated` cho CMS |
 | 6 | `showTicket()` | API trả luôn yêu cầu mới nhất → vẽ lại, xóa trắng ô nhập |
 
 **Đường lỗi:** nội dung trống → `VALIDATION_ERROR`, chữ đỏ dưới ô nhập · trung tâm vừa đóng → `TICKET_CLOSED`, hiện "Yêu cầu đã
@@ -121,7 +121,7 @@ Quyền xem ở `supportTickets.service.js:79 findForView()`, quyền nhắn và
 |------|-------|--------|
 | 1 | `f32_support_ticket_screen.dart:99 closeTicket()` | Hỏi lại. Chọn "Hủy" thì dừng, không gọi API |
 | 2 | `callApi('POST', '/support-tickets/:id/close')` → `supportTickets.routes.js:33` → `supportTickets.controller.js:30 close()` | Kiểm token |
-| 3 | `supportTickets.service.js:190 close()` | `findForReply()` kiểm quyền |
+| 3 | `supportTickets.service.js:203 close()` | `findForReply()` kiểm quyền |
 | 4 | **Ghi** `support_tickets` | `status = CLOSED`, `closedAt`, `closedBy`. Chỉ ghi khi chưa đóng |
 | 5 | `tellOtherSide()` | Người thân tự đóng → chỉ báo CMS, **không** tạo thông báo |
 | 6 | `f32_support_ticket_screen.dart:233 closedNote()` | Ô nhập được thay bằng "Yêu cầu đã đóng. Muốn hỏi tiếp, bạn tạo yêu cầu mới." |
@@ -135,25 +135,25 @@ Quyền xem ở `supportTickets.service.js:79 findForView()`, quyền nhắn và
 | Bước | Ở đâu | Làm gì |
 |------|-------|--------|
 | 1 | Menu "Yêu cầu hỗ trợ" → `App.jsx:42` | Mở `/support` |
-| 2 | `C20SupportPage.jsx:38 loadList()` | `GET /support-tickets?page=&size=20&status=`. Đổi bộ lọc hoặc trang thì chạy lại |
-| 3 | `supportTickets.service.js:125 list()` | Với `MONITOR`: `handledBy` trống **hoặc** là mình |
-| 4 | Bảng | Đọc `support_tickets`, `profiles`, `elders`. Không ghi gì |
+| 2 | `C20SupportPage.jsx:40 loadList()` | `GET /support-tickets?page=&size=20&status=`. Đổi bộ lọc hoặc trang thì chạy lại |
+| 3 | `supportTickets.service.js:129 list()` | Với `MONITOR`: `handledBy` trống **hoặc** là mình. Xếp đang xử lý → mới → đã đóng (`STATUS_PRIORITY`), cùng trạng thái thì tin mới nhất trước |
+| 4 | Bảng | Đọc `support_tickets`, `profiles`, `elders`. Không ghi gì. Nền dòng theo `ROW_COLORS`: đang xử lý xanh nhạt, mới đỏ nhạt, đã đóng không tô |
 
 Số đỏ trên menu: `App.jsx:90` gọi `/support-tickets?status=NEW&size=1` rồi lấy `total`.
 
 ### 4.2. Chạm một dòng (#104)
 
-`C20SupportPage.jsx:78 openTicket()` → `C20SupportPage.jsx:49 loadTicket()` → `supportTickets.service.js:142 get()` → Drawer hiện
-thông tin (`C20SupportPage.jsx:158 content()`) và nút theo trạng thái (`C20SupportPage.jsx:188 footer()`).
+`C20SupportPage.jsx:80 openTicket()` → `C20SupportPage.jsx:51 loadTicket()` → `supportTickets.service.js:155 get()` → Drawer hiện
+thông tin (`C20SupportPage.jsx:160 content()`) và nút theo trạng thái (`C20SupportPage.jsx:190 footer()`).
 **Lỗi:** người khác vừa nhận → `FORBIDDEN` → báo "Yêu cầu đã có nhân viên khác nhận", đóng Drawer.
 
 ### 4.3. Nút "Nhận xử lý" (#106)
 
 | Bước | Ở đâu | Làm gì |
 |------|-------|--------|
-| 1 | `C20SupportPage.jsx:85 act()` | `callApi('POST', '/support-tickets/:id/accept')`, khóa nút |
+| 1 | `C20SupportPage.jsx:87 act()` | `callApi('POST', '/support-tickets/:id/accept')`, khóa nút |
 | 2 | `supportTickets.routes.js:30` → `supportTickets.controller.js:25 accept()` | Kiểm token |
-| 3 | `supportTickets.service.js:167 accept()` | Phải là `MONITOR` |
+| 3 | `supportTickets.service.js:180 accept()` | Phải là `MONITOR` |
 | 4 | **Ghi** `support_tickets` | `status = IN_PROGRESS`, `handledBy = mình`. Chỉ ghi khi `status` còn là `NEW` |
 | 5 | `index.js:83 emitTicketUpdated()` với `justAccepted = true` | Gửi mọi NV theo dõi, để yêu cầu biến mất khỏi danh sách của người khác |
 | 6 | Drawer | Nút "Nhận xử lý" đổi thành ô trả lời và nút "Đóng yêu cầu" |
@@ -173,11 +173,11 @@ Cùng API và hàm `addMessage()` như mục 3.4. Khác hai chỗ:
 | Điều kiện | Chủ yêu cầu, chưa đóng | Đã nhận yêu cầu, chưa đóng. Chưa nhận → `FORBIDDEN` |
 | `tellOtherSide()` làm gì | Socket `ticket.updated` cho CMS | **Ghi** `notifications` loại `SUPPORT_REPLIED`, rồi push tới máy người thân |
 
-Màn hình: `C20SupportPage.jsx:85 act()` vẽ lại Drawer, xóa ô trả lời, hiện "Đã gửi trả lời". Ô trống thì nút bị khóa.
+Màn hình: `C20SupportPage.jsx:87 act()` vẽ lại Drawer, xóa ô trả lời, hiện "Đã gửi trả lời". Ô trống thì nút bị khóa.
 
 ### 4.5. Nút "Đóng yêu cầu" (#107)
 
-`C20SupportPage.jsx:100 confirmClose()` hỏi lại → `act('close')` → `supportTickets.service.js:190 close()`.
+`C20SupportPage.jsx:102 confirmClose()` hỏi lại → `act('close')` → `supportTickets.service.js:203 close()`.
 **Ghi** `support_tickets`: `status, closedAt, closedBy`; **ghi** `notifications` loại `SUPPORT_CLOSED` và push cho người thân.
 Drawer chỉ còn "Đã đóng lúc …". **Lỗi:** người thân đóng trước → `TICKET_CLOSED`, báo lỗi rồi tải lại Drawer.
 
@@ -198,7 +198,7 @@ Gửi push lỗi chỉ ghi log, không làm hỏng việc trả lời. App build
 | Bước | Ở đâu | Làm gì |
 |------|-------|--------|
 | 1 | `index.js:83 emitTicketUpdated()` | Gửi `ticket.updated { ticketId }`: đã có người nhận → chỉ người đó; chưa ai nhận → mọi NV theo dõi |
-| 2 | `C20SupportPage.jsx:74` | Tải lại bảng, và tải lại Drawer nếu đúng yêu cầu đang mở |
+| 2 | `C20SupportPage.jsx:76` | Tải lại bảng, và tải lại Drawer nếu đúng yêu cầu đang mở |
 | 3 | `App.jsx:147` | Đếm lại số đỏ trên menu |
 
 Socket chỉ mang `ticketId`, không mang nội dung. CMS gọi lại API để lấy dữ liệu, nên quyền xem vẫn được kiểm như bình thường.
@@ -244,6 +244,7 @@ Test tự động: `backend/tests/supportTickets.test.js` (API, quyền, thông 
 | 4 | Đăng nhập CMS bằng `0900000005` | Chỉ thấy yêu cầu chưa ai nhận |
 | 5 | `0900000002` đóng yêu cầu | F20 có "Yêu cầu hỗ trợ đã được đóng."; F32 hết ô nhập và nút Đóng |
 | 6 | Lọc C20 theo "Mới", rồi "Đã đóng" | Mỗi lần chỉ hiện đúng yêu cầu có trạng thái đó |
+| 7 | C20 có đủ ba trạng thái | Đang xử lý (nền xanh) → mới (nền đỏ) → đã đóng (nền trắng) |
 
 **Push không gửi được trong lần thử này:** máy thiếu `backend/secrets/firebase-service-account.json`. Thông báo vẫn lưu ở F20, nhưng màn đang mở không tự cập nhật, phải kéo xuống để tải lại hoặc mở lại.
 
