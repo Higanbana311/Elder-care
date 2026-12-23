@@ -18,6 +18,7 @@ import C05ElderPage from './pages/monitor/C05ElderPage.jsx'
 import C06AlertsPage from './pages/monitor/C06AlertsPage.jsx'
 import C07IncidentPage from './pages/monitor/C07IncidentPage.jsx'
 import C08HistoryPage from './pages/monitor/C08HistoryPage.jsx'
+import C20SupportPage from './pages/monitor/C20SupportPage.jsx'
 import IncidentAlert from './pages/monitor/IncidentAlert.jsx'
 import WearableChecksPage from './pages/monitor/WearableChecksPage.jsx'
 import WearableReportAlert from './pages/monitor/WearableReportAlert.jsx'
@@ -38,6 +39,7 @@ export default function App() {
           <Route path="/monitor/devices" element={<WearableChecksPage />} />
           <Route path="/incidents/:id" element={<C07IncidentPage />} />
           <Route path="/history" element={<C08HistoryPage />} />
+          <Route path="/support" element={<C20SupportPage />} />
           <Route path="/admin/users" element={<C09UsersPage />} />
           <Route path="/admin/staff" element={<C10StaffPage />} />
           <Route path="/admin/packages" element={<C11PackagesPage />} />
@@ -64,6 +66,7 @@ const MENU = {
     { key: '/alerts', label: 'Cảnh báo đang mở' },
     { key: '/monitor/devices', label: 'Thiết bị cần xử lý' },
     { key: '/history', label: 'Lịch sử sự cố' },
+    { key: '/support', label: 'Yêu cầu hỗ trợ' },
     { key: '/account', label: 'Tài khoản' },
   ],
   ADMIN: [
@@ -84,6 +87,7 @@ const COUNTED = {
   MONITOR: [
     { key: '/alerts', path: '/incidents?status=open&size=1', field: 'total' },
     { key: '/monitor/devices', path: '/wearable-checks', count: (list) => list.filter((w) => w.report && w.report.status !== 'DISPATCHED').length },
+    { key: '/support', path: '/support-tickets?status=NEW&size=1', field: 'total' },
   ],
   ADMIN: [
     { key: '/admin/assign', path: '/admin/elders?assigned=false&size=1', field: 'total' },
@@ -140,6 +144,7 @@ function useMenuCount(role, pathname) {
   // Vòng tay đổi / Admin vừa báo → đếm lại ngay (không chờ 30 giây)
   useSocketEvent('wearable.updated', load)
   useSocketEvent('wearable.report', load)
+  useSocketEvent('ticket.updated', load) // yêu cầu hỗ trợ vừa tạo / vừa có người nhận
   // Trang vừa đổi dữ liệu mà không đổi đường dẫn (VD giao NCT ở Phân công) → đếm lại ngay
   useEffect(() => {
     window.addEventListener('menu-count-refresh', load)

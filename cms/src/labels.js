@@ -6,6 +6,7 @@ export const FAMILY_LABELS = { NEED_HELP: 'Cần trung tâm hỗ trợ', SELF_HA
 export const UNIT_LABELS = { AMBULANCE_115: 'Cấp cứu 115', HOSPITAL: 'Bệnh viện', OTHER: 'Khác' }
 export const MISSION_LABELS = { ASSIGNED: 'Đã giao', HANDLING: 'Đang xử lý', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy' }
 export const TIER_LABELS = { BASIC: 'Basic', ADVANCED: 'Advanced' }
+export const TICKET_CATEGORY_LABELS = { TECHNICAL: 'Kỹ thuật', SERVICE: 'Dịch vụ', PAYMENT: 'Thanh toán', OTHER: 'Khác' }
 // Tiền sử bản thân theo bảng "Tiền sử bệnh" của Giấy khám sức khỏe Mẫu số 03 — trùng CONDITIONS ở backend
 export const CONDITION_LABELS = {
   INJURY_5Y: 'Bệnh hoặc bị thương trong 5 năm qua',
