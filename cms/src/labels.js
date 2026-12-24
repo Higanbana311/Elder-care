@@ -9,6 +9,8 @@ export const TIER_LABELS = { BASIC: 'Basic', ADVANCED: 'Advanced' }
 // Giao dịch (C17)
 export const PROVIDER_LABELS = { VNPAY: 'VNPay', MOMO: 'MoMo' }
 export const PAYMENT_STATUS_LABELS = { PENDING: 'Chờ thanh toán', PAID: 'Đã thanh toán', FAILED: 'Không thành công', EXPIRED: 'Hết hạn' }
+// Mã giảm giá (C18)
+export const VOUCHER_TYPE_LABELS = { PERCENT: 'Theo phần trăm', AMOUNT: 'Theo số tiền' }
 // Tiền sử bản thân theo bảng "Tiền sử bệnh" của Giấy khám sức khỏe Mẫu số 03 — trùng CONDITIONS ở backend
 export const CONDITION_LABELS = {
   INJURY_5Y: 'Bệnh hoặc bị thương trong 5 năm qua',
