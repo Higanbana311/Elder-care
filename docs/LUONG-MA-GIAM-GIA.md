@@ -20,7 +20,7 @@
 
 ## 2. Tiền giảm tính ở đâu?
 
-Chỉ một chỗ: `calcDiscount(voucher, price)` trong `vouchers.service.js`. F29 (#117) và lúc mua (#33) cùng gọi hàm này nên hai số luôn cùng cách tính.
+Chỉ một chỗ: `calcDiscount(voucher, price)` trong `vouchers.service.js`, trả về **số tiền được giảm**. Phải trả = giá gói − số đó. F29 (#117) và lúc mua (#33) cùng gọi hàm này nên hai số luôn cùng cách tính.
 
 | Kiểu | Cách tính | Ví dụ gói 99.000 đ |
 |---|---|---|
@@ -30,7 +30,7 @@ Chỉ một chỗ: `calcDiscount(voucher, price)` trong `vouchers.service.js`. F
 | Gói đã ≤ 10.000 đ | không dùng được mã | — |
 
 **Một mã dùng được khi đủ cả 6 điều kiện:** đang bật · đã tới ngày bắt đầu · chưa quá ngày kết thúc · còn lượt · giá gói ≥ giá tối thiểu
-(5 điều kiện này ở `isOpen()`) · người này **chưa có đơn đã trả tiền** nào dùng mã đó.
+(5 điều kiện này ở `isUsable()`, mỗi điều kiện một dòng `if`) · người này **chưa có đơn đã trả tiền** nào dùng mã đó (`usedVoucherIds()`).
 
 ## 3. C18 — Admin quản lý mã
 
@@ -77,7 +77,7 @@ Bấm nút **X** cạnh mã → `voucher = null` → về giá gốc. Tới đâ
 |---|---|---|
 | 1 | F16 `pay()` | `POST /elders/:id/subscriptions`, thêm `voucherCode`. **Không gửi số tiền** |
 | 2 | `billing.service.js` → `subscribe()` | Kiểm như cũ (đồng ý, gói còn bán, cùng loại gói) |
-| 3 | → `vouchers.findUsable()` | Kiểm **lại** đủ 6 điều kiện và tính **lại** tiền. Không đạt → `VOUCHER_INVALID`, chưa tạo đơn nào |
+| 3 | → `vouchers.findUsable()` | Kiểm **lại** đủ 6 điều kiện, rồi `calcDiscount()` tính **lại** tiền. Không đạt → `VOUCHER_INVALID`, chưa tạo đơn nào |
 | 4 | `Subscription.create()` | **Ghi `subscriptions`**: `amount` = số phải trả |
 | 5 | `Payment.create()` | **Ghi `payments`**: `originalAmount`, `discount`, `voucherId`, `voucherCode`, `amount` = số phải trả |
 | 6 | `gateway.vnpayPayUrl()` / `momoPayUrl()` | Link cổng mang `payment.amount` (số sau giảm) |

@@ -96,7 +96,7 @@ class _SubscribeScreenState extends State<SubscribeScreen> {
     final startText = formatDate(start.toIso8601String());
     final endText = formatDate(end.toIso8601String());
     final v = voucher;
-    final payAmount = v == null ? p['price'] : v['finalAmount'];
+    final payAmount = v == null ? p['price'] : v['finalAmount']; // không có mã → giá gốc; có mã → giá sau giảm
 
     return Scaffold(
       appBar: AppBar(title: const Text('Đăng ký gói')),

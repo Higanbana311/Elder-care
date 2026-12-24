@@ -60,7 +60,7 @@ export default function C18VouchersPage() {
       .then(setData)
       .catch((error) => {
         message.error(error.message)
-        setData((old) => old ?? { items: [], total: 0 })
+        setData((old) => old ?? { items: [], total: 0 }) // đang có bảng thì giữ lại, chưa có thì hiện bảng trống
       })
   }, [page, message])
 

@@ -13,9 +13,10 @@ import { PAYMENT_STATUS_LABELS, PROVIDER_LABELS, TIER_LABELS, formatMoney, forma
 
 const PAGE_SIZE = 20
 const STATUS_COLORS = { PENDING: 'orange', PAID: 'green', FAILED: 'red', EXPIRED: 'default' }
-const options = (labels) => Object.entries(labels).map(([value, label]) => ({ value, label }))
+// { PAID: 'Đã thanh toán' } → [{ value: 'PAID', label: 'Đã thanh toán' }] cho ô chọn
+const toOptions = (labels) => Object.entries(labels).map(([value, label]) => ({ value, label }))
 
-// Các cột của bảng
+// Các cột của bảng. dataIndex = tên trường backend trả về · render = cách vẽ ô đó (p = cả đơn)
 const COLUMNS = [
   { title: 'Mã đơn', dataIndex: 'orderId', render: (id) => <Typography.Text copyable>{id}</Typography.Text> },
   {
@@ -82,23 +83,28 @@ export default function C17PaymentsPage() {
       query.set('from', filters.range[0].startOf('day').toISOString())
       query.set('to', filters.range[1].endOf('day').toISOString())
     }
-    let old = false // true = đã đổi bộ lọc trong lúc chờ → bỏ kết quả này
+
+    // Đổi bộ lọc nhanh thì có thể 2 lần gọi cùng chờ. old = true: lần gọi này đã cũ → bỏ kết quả, khỏi đè lên kết quả mới.
+    let old = false
     callApi('GET', '/admin/payments?' + query)
-      .then((result) => !old && setData(result))
+      .then((result) => {
+        if (!old) setData(result)
+      })
       .catch((error) => {
         if (old) return
         message.error(error.message)
         setData({ items: [], total: 0, paidTotal: 0 })
       })
+    // React chạy hàm này ngay trước lần gọi kế tiếp
     return () => {
       old = true
     }
   }, [filters, page, message])
 
-  // Đổi một ô lọc → về trang 1. Dùng: onChange={change('status')}
-  const change = (key) => (value) => {
+  // Đổi một ô lọc → về trang 1. VD: changeFilter('status', 'PAID')
+  function changeFilter(name, value) {
     setData(null)
-    setFilters((f) => ({ ...f, [key]: value || null }))
+    setFilters({ ...filters, [name]: value || null }) // giữ các ô khác, chỉ thay ô này
     setPage(1)
   }
 
@@ -115,11 +121,23 @@ export default function C17PaymentsPage() {
           allowClear
           placeholder="Tìm mã đơn, SĐT hoặc tên người mua"
           style={{ width: 300 }}
-          onSearch={(v) => change('q')(v.trim())}
+          onSearch={(text) => changeFilter('q', text.trim())}
         />
-        <Select allowClear placeholder="Trạng thái" style={{ width: 170 }} options={options(PAYMENT_STATUS_LABELS)} onChange={change('status')} />
-        <Select allowClear placeholder="Cổng thanh toán" style={{ width: 160 }} options={options(PROVIDER_LABELS)} onChange={change('provider')} />
-        <DatePicker.RangePicker format="DD/MM/YYYY" placeholder={['Từ ngày', 'Đến ngày']} onChange={change('range')} />
+        <Select
+          allowClear
+          placeholder="Trạng thái"
+          style={{ width: 170 }}
+          options={toOptions(PAYMENT_STATUS_LABELS)}
+          onChange={(status) => changeFilter('status', status)}
+        />
+        <Select
+          allowClear
+          placeholder="Cổng thanh toán"
+          style={{ width: 160 }}
+          options={toOptions(PROVIDER_LABELS)}
+          onChange={(provider) => changeFilter('provider', provider)}
+        />
+        <DatePicker.RangePicker format="DD/MM/YYYY" placeholder={['Từ ngày', 'Đến ngày']} onChange={(range) => changeFilter('range', range)} />
       </Space>
 
       <Typography.Paragraph>

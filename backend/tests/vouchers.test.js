@@ -92,12 +92,12 @@ afterAll(async () => {
 // ---------- Tính tiền giảm ----------
 
 test('calcDiscount: giảm %, giảm tiền, làm tròn xuống, không thấp hơn 10.000 đ', () => {
-  expect(calcDiscount({ type: 'PERCENT', value: 10 }, 99000)).toEqual({ discount: 9900, finalAmount: 89100 });
-  expect(calcDiscount({ type: 'PERCENT', value: 15 }, 99990)).toEqual({ discount: 14998, finalAmount: 84992 }); // 14998,5 → 14998
-  expect(calcDiscount({ type: 'AMOUNT', value: 20000 }, 99000)).toEqual({ discount: 20000, finalAmount: 79000 });
-  expect(calcDiscount({ type: 'AMOUNT', value: 95000 }, 99000)).toEqual({ discount: 89000, finalAmount: 10000 }); // chạm mức thấp nhất
-  expect(calcDiscount({ type: 'PERCENT', value: 50 }, 10000)).toBeNull(); // gói đã ở mức thấp nhất
-  expect(calcDiscount({ type: 'AMOUNT', value: 1000 }, 5000)).toBeNull();
+  expect(calcDiscount({ type: 'PERCENT', value: 10 }, 99000)).toBe(9900);
+  expect(calcDiscount({ type: 'PERCENT', value: 15 }, 99990)).toBe(14998); // 14998,5 → 14998
+  expect(calcDiscount({ type: 'AMOUNT', value: 20000 }, 99000)).toBe(20000);
+  expect(calcDiscount({ type: 'AMOUNT', value: 95000 }, 99000)).toBe(89000); // chạm mức thấp nhất
+  expect(calcDiscount({ type: 'PERCENT', value: 50 }, 10000)).toBe(0); // gói đã ở mức thấp nhất
+  expect(calcDiscount({ type: 'AMOUNT', value: 1000 }, 5000)).toBe(0);
 });
 
 // ---------- C18: #118–#120 ----------

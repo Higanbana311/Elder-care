@@ -49,40 +49,42 @@ class _VouchersScreenState extends State<VouchersScreen> {
     }
   }
 
+  // Nút "Thử lại" ở khung lỗi
+  void retry() {
+    setState(() => error = null);
+    load();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final list = vouchers;
     return Scaffold(
       appBar: AppBar(title: const Text('Chọn mã giảm giá')),
-      body: list == null
-          ? Center(
-              child: error == null
-                  ? const CircularProgressIndicator()
-                  : ErrorView(
-                      error!,
-                      onRetry: () {
-                        setState(() => error = null);
-                        load();
-                      },
-                    ),
-            )
-          : RefreshIndicator(
-              onRefresh: load,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
-                children: [
-                  if (list.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 48),
-                      child: Text('Chưa có mã giảm giá nào dùng được cho gói này', textAlign: TextAlign.center),
-                    ),
-                  for (final v in list) voucherCard(v),
-                ],
-              ),
-            ),
+      body: buildBody(),
     );
   }
+
+  // Ba trường hợp: tải lỗi · đang tải · có dữ liệu
+  Widget buildBody() {
+    if (error != null) return Center(child: ErrorView(error!, onRetry: retry));
+    if (vouchers == null) return const Center(child: CircularProgressIndicator());
+    return RefreshIndicator(
+      onRefresh: load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(), // ít mã vẫn kéo xuống tải lại được
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (vouchers!.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 48),
+              child: Text('Chưa có mã giảm giá nào dùng được cho gói này', textAlign: TextAlign.center),
+            ),
+          for (final v in vouchers!) voucherCard(v),
+        ],
+      ),
+    );
+  }
+
+  // Một mã: chữ của mã, số giảm · mô tả · còn phải trả, hạn dùng
 
   Widget voucherCard(Map<String, dynamic> v) => Card(
     child: ListTile(

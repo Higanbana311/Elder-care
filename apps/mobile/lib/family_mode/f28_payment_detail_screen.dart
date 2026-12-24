@@ -60,25 +60,25 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> with RefreshO
     }
   }
 
+  // Nút "Thử lại" ở khung lỗi
+  void retry() {
+    setState(() => error = null);
+    load();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final p = payment;
     return Scaffold(
       appBar: AppBar(title: const Text('Chi tiết giao dịch')),
-      body: p == null
-          ? Center(
-              child: error == null
-                  ? const CircularProgressIndicator()
-                  : ErrorView(
-                      error!,
-                      onRetry: () {
-                        setState(() => error = null);
-                        load();
-                      },
-                    ),
-            )
-          : RefreshIndicator(onRefresh: load, child: buildDetail(p)),
+      body: buildBody(),
     );
+  }
+
+  // Ba trường hợp: tải lỗi · đang tải · có dữ liệu
+  Widget buildBody() {
+    if (error != null) return Center(child: ErrorView(error!, onRetry: retry));
+    if (payment == null) return const Center(child: CircularProgressIndicator());
+    return RefreshIndicator(onRefresh: load, child: buildDetail(payment!));
   }
 
   Widget buildDetail(Map<String, dynamic> p) {

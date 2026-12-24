@@ -78,15 +78,16 @@ class _PaymentsScreenState extends State<PaymentsScreen> with RefreshOnPush {
 
   // Tải trang tiếp theo và nối vào cuối danh sách
   Future<void> loadMore() async {
-    final current = items;
-    if (loadingMore || current == null || current.length >= total) return;
+    if (loadingMore || items == null) return; // đang tải rồi thì thôi
+    if (items!.length >= total) return; // đã hiện đủ mọi đơn
+    final before = items; // nhớ danh sách lúc bắt đầu gọi
     setState(() => loadingMore = true);
     try {
       final data = await fetchPage(page + 1);
-      // Danh sách đã được tải lại trong lúc chờ → bỏ trang này
-      if (mounted && identical(current, items)) {
+      // items còn đúng là danh sách lúc nãy thì mới nối. Khác = đã tải lại từ trang 1 trong lúc chờ → bỏ trang này.
+      if (mounted && items == before) {
         setState(() {
-          items = [...current, ...data['items']];
+          items = [...before!, ...data['items']]; // đơn cũ + đơn của trang mới
           total = data['total'];
           page = page + 1;
         });
@@ -97,6 +98,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> with RefreshOnPush {
     if (mounted) setState(() => loadingMore = false);
   }
 
+  // Bấm một trạng thái ở hàng trên cùng
   void changeStatus(String? value) {
     setState(() {
       status = value;
@@ -106,6 +108,13 @@ class _PaymentsScreenState extends State<PaymentsScreen> with RefreshOnPush {
     load();
   }
 
+  // Nút "Thử lại" ở khung lỗi
+  void retry() {
+    setState(() => error = null);
+    load();
+  }
+
+  // Chạm một đơn → F28; quay về thì tải lại
   Future<void> open(String id) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => PaymentDetailScreen(paymentId: id)));
     load();
@@ -139,21 +148,10 @@ class _PaymentsScreenState extends State<PaymentsScreen> with RefreshOnPush {
     child: ChoiceChip(label: Text(label), selected: status == value, onSelected: (_) => changeStatus(value)),
   );
 
+  // Ba trường hợp: tải lỗi · đang tải · có dữ liệu
   Widget buildList() {
-    final list = items;
-    if (list == null) {
-      return Center(
-        child: error == null
-            ? const CircularProgressIndicator()
-            : ErrorView(
-                error!,
-                onRetry: () {
-                  setState(() => error = null);
-                  load();
-                },
-              ),
-      );
-    }
+    if (error != null) return Center(child: ErrorView(error!, onRetry: retry));
+    if (items == null) return const Center(child: CircularProgressIndicator());
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(
@@ -161,7 +159,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> with RefreshOnPush {
         physics: const AlwaysScrollableScrollPhysics(), // ít đơn vẫn kéo xuống tải lại được
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
-          if (list.isEmpty)
+          if (items!.isEmpty)
             Padding(
               padding: const EdgeInsets.all(48),
               child: Text(
@@ -169,7 +167,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> with RefreshOnPush {
                 textAlign: TextAlign.center,
               ),
             ),
-          for (final p in list) paymentCard(p),
+          for (final p in items!) paymentCard(p),
           if (loadingMore)
             const Padding(
               padding: EdgeInsets.all(16),
