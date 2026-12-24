@@ -41,6 +41,73 @@
         }
       }
     },
+    "/live/imou/{cam}/index.m3u8": {
+      "get": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "cam",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "502": {
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/live/imou/{cam}/seg": {
+      "get": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "cam",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "u",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "502": {
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
     "/live/*splat": {
       "get": {
         "description": "",
@@ -879,6 +946,24 @@
         }
       }
     },
+    "/api/v1/device/incident/ok": {
+      "post": {
+        "tags": [
+          "Device"
+        ],
+        "description": "",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ]
+      }
+    },
     "/api/v1/medical-records/{id}": {
       "put": {
         "tags": [
@@ -1691,6 +1776,19 @@
         }
       }
     },
+    "/api/v1/admin/reviews": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/v1/incidents/": {
       "get": {
         "tags": [
@@ -1905,6 +2003,61 @@
         }
       }
     },
+    "/api/v1/incidents/{id}/review": {
+      "post": {
+        "tags": [
+          "Reviews"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "rating": 5,
+                "comment": "Đến nhanh, tận tình"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Reviews"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/monitor/elders": {
       "get": {
         "tags": [
@@ -1919,6 +2072,19 @@
       }
     },
     "/api/v1/wearable-checks/": {
+      "get": {
+        "tags": [
+          "WearableChecks"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/wearable-checks/history": {
       "get": {
         "tags": [
           "WearableChecks"
@@ -2226,6 +2392,19 @@
       "get": {
         "tags": [
           "Missions"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/responder/reviews": {
+      "get": {
+        "tags": [
+          "Reviews"
         ],
         "description": "",
         "responses": {

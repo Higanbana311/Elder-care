@@ -88,6 +88,7 @@ const NOTIFICATION_TYPES = [
   'WEARABLE_CHECK_DONE', // người thân: vòng tay đã được kiểm tra xong
   'CAMERA_APPROVED', // người thân: Admin đã duyệt camera
   'CAMERA_REJECTED', // người thân: Admin từ chối camera (kèm lý do)
+  'REVIEW_RECEIVED', // NV hiện trường: người thân vừa đánh giá
 ];
 // Nhiệm vụ cứu hộ (FR-51, FR-52, QT-08): Receive → Handle → Complete assignment
 const MISSION_STATUS = ['ASSIGNED', 'HANDLING', 'COMPLETED', 'CANCELLED'];
