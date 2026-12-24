@@ -177,6 +177,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('F24: thuốc qua ngày kết thúc → "Đã hết ngày uống"; còn hạn hoặc đã ngừng thì không', (tester) async {
+    Map<String, dynamic> med(String id, String? endDate, bool active) => {
+      'id': id, 'name': id, 'dose': '1 viên', 'note': null, 'times': ['08:00'], 'startDate': '2026-01-10', 'endDate': endDate, 'active': active,
+    };
+    final today = DateTime.now().toIso8601String().substring(0, 10); // uống tới hết hôm nay → còn hạn
+    dio.httpClientAdapter = FakeBackend(
+      (_, _, _) => (200, {'data': [med('Hết hạn', '2026-01-20', true), med('Hôm nay cuối', today, true), med('Đã bỏ', '2026-01-20', false)]}),
+    );
+    await pumpPhone(tester, const MedicationsScreen(elderId: 'e1'));
+    expect(find.text('Đã hết ngày uống', skipOffstage: false), findsOneWidget);
+    expect(find.text('Đã ngừng', skipOffstage: false), findsOneWidget);
+  });
+
   testWidgets('F25: sửa thì điền sẵn, gửi PUT; lỗi máy chủ hiện dưới đúng ô', (tester) async {
     dynamic sent;
     dio.httpClientAdapter = FakeBackend((_, _, body) {

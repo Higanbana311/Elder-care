@@ -58,7 +58,7 @@ class _ElderHomeState extends State<ElderHome>
   Timer? poll;
   StreamSubscription? sub;
   bool hasMedications = false; // hôm nay có thuốc → hiện nút "Thuốc hôm nay"
-  final reminded = <String>{}; // các liều đã tự mở E05 để nhắc, không mở lại
+  final reminded = <String>[]; // id các liều đã tự mở E05 để nhắc, không mở lại
 
   @override
   void initState() {
@@ -145,20 +145,28 @@ class _ElderHomeState extends State<ElderHome>
     }
   }
 
-  // Nhắc uống thuốc: hỏi #99, có liều đang chờ chưa nhắc → tự mở E05
+  // Nhắc uống thuốc: hỏi API #99. Có liều đến giờ mà chưa nhắc → tự mở E05.
   Future<void> checkMedications() async {
     try {
-      final items = await callApi('GET', '/device/medications/today') as List;
+      final doses = await callApi('GET', '/device/medications/today');
       if (!mounted) return;
-      setState(() => hasMedications = items.isNotEmpty);
-      final waiting = [for (final i in items) if (i['status'] == 'PENDING' && !reminded.contains(i['logId'])) i['logId'] as String];
-      // SOS luôn ưu tiên: đang có sự cố, đang giữ nút SOS, hoặc đang ở màn khác (E02, E04, E05) → để lượt sau
-      final busy = info?['openIncident'] != null || hold.isAnimating || ModalRoute.of(context)?.isCurrent != true;
-      if (waiting.isEmpty || busy) return;
-      reminded.addAll(waiting);
-      openMedications();
+      setState(() => hasMedications = doses.isNotEmpty);
+
+      // SOS luôn quan trọng hơn thuốc: đang có sự cố, đang giữ nút SOS, hoặc đang ở màn khác → lần sau mới nhắc
+      if (info?['openIncident'] != null) return;
+      if (hold.isAnimating) return;
+      if (ModalRoute.of(context)?.isCurrent != true) return; // màn E03 không nằm trên cùng
+
+      bool needRemind = false;
+      for (final dose in doses) {
+        if (dose['status'] != 'PENDING') continue; // chỉ nhắc liều đang chờ uống
+        if (reminded.contains(dose['logId'])) continue; // liều này nhắc rồi
+        reminded.add(dose['logId']);
+        needRemind = true;
+      }
+      if (needRemind) openMedications();
     } on ApiError {
-      // lỗi phần thuốc không được ảnh hưởng nút SOS: bỏ qua, lượt sau hỏi lại
+      // Phần thuốc bị lỗi thì bỏ qua, 60 giây sau hỏi lại. Không được ảnh hưởng nút SOS.
     }
   }
 
