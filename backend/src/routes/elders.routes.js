@@ -85,7 +85,7 @@ router.get('/:id/subscriptions', /* #swagger.tags = ['Billing'] */ billing.listS
 router.post(
   '/:id/subscriptions',
   // #swagger.tags = ['Billing']
-  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { packageId: 'id-gói', provider: 'VNPAY', acceptTerms: true, acceptCamera: true } } } } */
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { packageId: 'id-gói', provider: 'VNPAY', acceptTerms: true, acceptCamera: true, voucherCode: 'GIAM10' } } } } */
   billing.subscribe,
 );
 

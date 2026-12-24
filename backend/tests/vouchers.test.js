@@ -161,3 +161,115 @@ test('#117: thiếu gói → VALIDATION_ERROR; gói ngừng bán → PACKAGE_INA
   expect((await available(lan, old)).body.error.code).toBe('PACKAGE_INACTIVE');
   expect((await available(admin)).body.error.code).toBe('FORBIDDEN');
 });
+
+// ---------- Mua gói bằng mã (#33) và IPN ----------
+
+const buy = (token, elderId, voucherCode, provider = 'VNPAY') =>
+  api('POST', `/api/v1/elders/${elderId}/subscriptions`, {
+    token,
+    body: { packageId: basic30.id, provider, acceptTerms: true, acceptCamera: true, voucherCode },
+  });
+
+const usedCountOf = async (code) => (await Voucher.findOne({ code })).usedCount;
+
+// Giả VNPay báo kết quả cho đơn (chữ ký đúng); success = false: khách hủy
+async function vnpayIpn(orderId, amount, success = true) {
+  const query = vnpaySigned({
+    vnp_TxnRef: orderId,
+    vnp_Amount: amount * 100,
+    vnp_ResponseCode: success ? '00' : '24',
+    vnp_TransactionStatus: success ? '00' : '02',
+    vnp_TransactionNo: '123',
+  });
+  return (await api('GET', '/api/v1/payments/vnpay/ipn?' + query)).body;
+}
+
+// Mua bằng mã rồi trả tiền xong
+async function buyAndPay(token, elderId, code) {
+  const { paymentId } = (await buy(token, elderId, code)).body.data;
+  const payment = await Payment.findById(paymentId);
+  await vnpayIpn(payment.orderId, payment.amount);
+  return payment;
+}
+
+test('#33: mua có mã → đơn, gói và link cổng đều theo số tiền sau giảm; chưa trả thì chưa tính lượt', async () => {
+  await create();
+  const res = await buy(lan, elderOfLan, 'giam10');
+  expect(res.status).toBe(201);
+  const payment = await Payment.findById(res.body.data.paymentId);
+  expect(payment).toMatchObject({ originalAmount: 99000, discount: 9900, amount: 89100, voucherCode: 'GIAM10' });
+  expect((await Subscription.findById(payment.subscriptionId)).amount).toBe(89100);
+  expect(new URL(res.body.data.payUrl).searchParams.get('vnp_Amount')).toBe('8910000');
+  expect(await usedCountOf('GIAM10')).toBe(0);
+});
+
+test('#33: số tiền app tự gửi lên bị bỏ qua; không có mã thì trả nguyên giá', async () => {
+  const res = await api('POST', `/api/v1/elders/${elderOfLan}/subscriptions`, {
+    token: lan,
+    body: { packageId: basic30.id, provider: 'VNPAY', acceptTerms: true, acceptCamera: true, amount: 1, discount: 98999 },
+  });
+  const payment = await Payment.findById(res.body.data.paymentId);
+  expect(payment).toMatchObject({ originalAmount: 99000, discount: 0, amount: 99000, voucherCode: null, voucherId: null });
+});
+
+test('#33: mã giảm quá tay → vẫn phải trả 10.000 đ', async () => {
+  await create({ code: 'BOT95K', type: 'AMOUNT', value: 95000 });
+  const res = await buy(lan, elderOfLan, 'BOT95K');
+  expect(await Payment.findById(res.body.data.paymentId)).toMatchObject({ discount: 89000, amount: 10000 });
+});
+
+test('#33: mã sai, tắt, hết hạn, chưa tới ngày, gói chưa đủ giá, hết lượt → VOUCHER_INVALID, không tạo đơn', async () => {
+  await create({ code: 'DATAT', active: false });
+  await create({ code: 'HETHAN', startDate: inDays(-9), endDate: inDays(-1) });
+  await create({ code: 'CHUATOI', startDate: inDays(1), endDate: inDays(9) });
+  await create({ code: 'GOILON', minAmount: 200000 });
+  await create({ code: 'HETLUOT', usageLimit: 1 });
+  await Voucher.updateOne({ code: 'HETLUOT' }, { usedCount: 1 });
+  for (const code of ['KHONGCO', 'DATAT', 'HETHAN', 'CHUATOI', 'GOILON', 'HETLUOT', { $ne: null }]) {
+    const res = await buy(lan, elderOfLan, code);
+    expect([code, res.status, res.body.error?.code]).toEqual([code, 409, 'VOUCHER_INVALID']);
+  }
+  expect(await Payment.countDocuments()).toBe(0);
+  expect(await Subscription.countDocuments()).toBe(0);
+});
+
+test('IPN: đúng số tiền sau giảm → PAID, tính 1 lượt; IPN gửi lại (kể cả cùng lúc) không tính thêm', async () => {
+  await create();
+  const { paymentId } = (await buy(lan, elderOfLan, 'GIAM10')).body.data;
+  const { orderId } = await Payment.findById(paymentId);
+
+  expect((await vnpayIpn(orderId, 99000)).RspCode).toBe('04'); // giá gốc = sai số tiền
+  expect(await usedCountOf('GIAM10')).toBe(0);
+
+  await Promise.all([vnpayIpn(orderId, 89100), vnpayIpn(orderId, 89100)]);
+  await vnpayIpn(orderId, 89100);
+  expect((await Payment.findById(paymentId)).status).toBe('PAID');
+  expect(await usedCountOf('GIAM10')).toBe(1);
+});
+
+test('IPN thất bại → không tính lượt, người mua dùng lại mã được', async () => {
+  await create();
+  const { paymentId } = (await buy(lan, elderOfLan, 'GIAM10')).body.data;
+  await vnpayIpn((await Payment.findById(paymentId)).orderId, 89100, false);
+  expect((await Payment.findById(paymentId)).status).toBe('FAILED');
+  expect(await usedCountOf('GIAM10')).toBe(0);
+  expect((await buy(lan, elderOfLan, 'GIAM10')).status).toBe(201);
+});
+
+test('Mỗi người dùng một mã 1 lần: Lan đã trả tiền → không dùng lại được, Nam vẫn dùng được', async () => {
+  await create();
+  await buyAndPay(lan, elderOfLan, 'GIAM10');
+  expect((await buy(lan, elderOfLan, 'GIAM10')).body.error.code).toBe('VOUCHER_INVALID');
+  expect(codes(await available(lan))).toEqual([]);
+  expect(codes(await available(nam))).toEqual(['GIAM10']);
+  expect((await buy(nam, elderOfNam, 'GIAM10')).status).toBe(201);
+});
+
+test('Hết lượt sau khi có người trả tiền; Admin sửa mã không đổi số tiền của đơn đã tạo', async () => {
+  const { id } = (await create({ usageLimit: 1 })).body.data;
+  const payment = await buyAndPay(lan, elderOfLan, 'GIAM10');
+  expect((await buy(nam, elderOfNam, 'GIAM10')).body.error.code).toBe('VOUCHER_INVALID');
+  await api('PUT', '/api/v1/admin/vouchers/' + id, { token: admin, body: form({ value: 50 }) });
+  const detail = await api('GET', '/api/v1/payments/' + payment.id, { token: lan });
+  expect(detail.body.data).toMatchObject({ status: 'PAID', discount: 9900, amount: 89100, voucherCode: 'GIAM10' });
+});

@@ -18,6 +18,7 @@ const gateway = require('../utils/payGateway');
 const check = require('../utils/validators');
 const socket = require('../socket');
 const notifications = require('./notifications.service');
+const vouchers = require('./vouchers.service');
 
 const DAY = 24 * 3600 * 1000;
 
@@ -349,7 +350,7 @@ async function listSubscriptions(user, elderId) {
 }
 
 // #33 POST /elders/:id/subscriptions { packageId, provider, acceptTerms, acceptCamera } → link thanh toán
-async function subscribe(user, elderId, { packageId, provider, acceptTerms, acceptCamera } = {}, ip) {
+async function subscribe(user, elderId, { packageId, provider, acceptTerms, acceptCamera, voucherCode } = {}, ip) {
   requireFamily(user);
   const elder = await canAccessElder(user, elderId);
   check.throwIfInvalid({
@@ -364,6 +365,10 @@ async function subscribe(user, elderId, { packageId, provider, acceptTerms, acce
   const last = await latestActive(elder._id);
   if (last && last.tier !== pkg.tier) throw new AppError('SUBSCRIPTION_TIER_CONFLICT'); // QT-04
 
+  // Mã giảm giá (không bắt buộc): backend tự tính lại số tiền, app chỉ gửi chữ của mã. Không dùng được → VOUCHER_INVALID.
+  const used = voucherCode ? await vouchers.findUsable(user, voucherCode, pkg.price) : null;
+  const amount = used ? used.finalAmount : pkg.price; // số phải trả thật: gửi cho cổng và so với IPN
+
   const now = new Date();
   const sub = await Subscription.create({
     elderId: elder._id,
@@ -371,7 +376,7 @@ async function subscribe(user, elderId, { packageId, provider, acceptTerms, acce
     purchasedBy: user._id,
     tier: pkg.tier,
     durationDays: pkg.durationDays,
-    amount: pkg.price,
+    amount,
     consent: { termsAt: now, cameraAt: now },
   });
   const payment = await Payment.create({
@@ -381,7 +386,10 @@ async function subscribe(user, elderId, { packageId, provider, acceptTerms, acce
     provider,
     orderId: newOrderId(),
     originalAmount: pkg.price,
-    amount: pkg.price,
+    discount: used ? used.discount : 0,
+    voucherId: used ? used.voucher._id : null,
+    voucherCode: used ? used.voucher.code : null,
+    amount,
   });
 
   let payUrl;
@@ -464,6 +472,8 @@ async function applyIpn({ orderId, amount, success, txnId }) {
       { session },
     );
     if (r.modifiedCount === 0) return;
+    // Đơn có dùng mã giảm giá → tính 1 lượt. IPN gửi lại đã dừng ở dòng trên nên không tính 2 lần.
+    if (payment.voucherId) await vouchers.markUsed(payment.voucherId, session);
     const sub = await Subscription.findById(payment.subscriptionId).session(session);
     // Ghi vào hồ sơ NCT để 2 IPN của cùng NCT chạy song song đụng nhau → Mongo cho 1 cái chạy lại,
     // tránh 2 gói nối tiếp cùng lấy một ngày bắt đầu.
