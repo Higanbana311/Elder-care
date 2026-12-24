@@ -3,10 +3,11 @@
 // Tài khoản đang dùng mật khẩu tạm (me.mustChangePassword — QT-13): không bắt buộc đổi; thẻ Bảo mật có lời nhắc và form đổi
 // mật khẩu mở sẵn (giống CMS C03).
 // Bố cục: đầu trang (chữ cái đầu tên, tên, số điện thoại, vai trò) → thẻ Thông tin cá nhân → thẻ Bảo mật (đổi mật khẩu,
-// chạm để mở form) → thẻ Đăng xuất → phiên bản. Dùng chung cho người thân và nhân viên hiện trường.
+// chạm để mở form) → thẻ Tiện ích (F27, chỉ người thân) → thẻ Đăng xuất → phiên bản. Dùng chung cho người thân và nhân viên hiện trường.
 import 'package:flutter/material.dart';
 
 import '../elder_mode/e01_pair_screen.dart';
+import '../family_mode/f27_payments_screen.dart';
 import 'api_client.dart';
 import 'push.dart';
 import 'session.dart';
@@ -235,6 +236,23 @@ class _AccountScreenState extends State<AccountScreen> {
           if (showPasswordForm) ...[const SizedBox(height: 8), ...passwordForm()],
         ]),
         const SizedBox(height: 20),
+
+        // --- Tiện ích (QUY-UOC-CHUNG mục 6): Lịch sử giao dịch (F27 — Phần 3), chỉ người thân ---
+        if (me!['role'] == 'FAMILY') ...[
+          sectionTitle('Tiện ích'),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Column(children: [
+              ListTile(
+                leading: const Icon(Icons.receipt_long_outlined, color: primary),
+                title: const Text('Lịch sử giao dịch'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentsScreen())),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 20),
+        ],
 
         // --- Đăng xuất (FR-02) ---
         Card(
