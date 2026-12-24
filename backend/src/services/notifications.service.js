@@ -27,6 +27,8 @@ const BODIES = {
   CAMERA_REJECTED: 'Camera chưa được duyệt.',
   MEDICATION_DUE: 'Đến giờ uống thuốc.', // chỉ gửi máy NCT: mở E05
   MEDICATION_MISSED: 'Có liều thuốc chưa được uống.',
+  SUPPORT_REPLIED: 'Trung tâm vừa trả lời yêu cầu của bạn.',
+  SUPPORT_CLOSED: 'Yêu cầu hỗ trợ đã được đóng.',
 };
 
 // Kết quả kiểm tra vòng tay (WEARABLE_CHECK_DONE) — câu cho người thân

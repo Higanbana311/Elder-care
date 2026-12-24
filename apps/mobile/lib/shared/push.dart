@@ -16,6 +16,7 @@ import '../family_mode/f06_elder_screen.dart';
 import '../family_mode/f10_cameras_screen.dart';
 import '../family_mode/f19_incident_screen.dart';
 import '../family_mode/f26_medication_logs_screen.dart';
+import '../family_mode/f32_support_ticket_screen.dart';
 import '../responder_mode/r02_mission_screen.dart';
 import '../responder_mode/r04_wearable_check_screen.dart';
 import 'api_client.dart';
@@ -167,6 +168,8 @@ void openFromPush(Map<String, dynamic> data) {
       openPackages(nav, id); // id = elderId → F15
     case 'INCIDENT_NEW' || 'INCIDENT_DISPATCHED' || 'INCIDENT_CLOSED':
       nav.push(MaterialPageRoute(builder: (_) => IncidentScreen(incidentId: id)));
+    case 'SUPPORT_REPLIED' || 'SUPPORT_CLOSED':
+      nav.push(MaterialPageRoute(builder: (_) => SupportTicketScreen(ticketId: id))); // id = ticketId → F32
     case 'MISSION_CANCELLED' || 'WEARABLE_CHECK_CANCELLED':
       nav.popUntil((route) => route.isFirst); // về R01 (màn chính của NV hiện trường), R01 tự tải lại
   }

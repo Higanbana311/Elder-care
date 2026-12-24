@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 
 import '../elder_mode/e01_pair_screen.dart';
+import '../family_mode/f30_support_tickets_screen.dart';
 import 'api_client.dart';
 import 'push.dart';
 import 'session.dart';
@@ -235,6 +236,21 @@ class _AccountScreenState extends State<AccountScreen> {
           if (showPasswordForm) ...[const SizedBox(height: 8), ...passwordForm()],
         ]),
         const SizedBox(height: 20),
+
+        // --- Tiện ích: hiện chỉ có dòng của người thân ---
+        if (me!['role'] == 'FAMILY') ...[
+          sectionTitle('Tiện ích'),
+          sectionCard([
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.support_agent, color: primary),
+              title: const Text('Yêu cầu hỗ trợ'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportTicketsScreen())), // F30
+            ),
+          ]),
+          const SizedBox(height: 20),
+        ],
 
         // --- Đăng xuất (FR-02) ---
         Card(

@@ -28,6 +28,8 @@ const ERRORS = {
   CAMERA_NOT_APPROVED: { status: 409, message: 'Camera chưa được Admin duyệt' },
   MEDICATION_STOPPED: { status: 409, message: 'Thuốc này đã ngừng' },
   MEDICATION_LOG_CLOSED: { status: 409, message: 'Đã quá giờ xác nhận liều này' },
+  TICKET_CLOSED: { status: 409, message: 'Yêu cầu đã đóng' },
+  TICKET_TAKEN: { status: 409, message: 'Yêu cầu đã có nhân viên khác nhận' },
   RATE_LIMITED: { status: 429, message: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.' },
   PAYMENT_GATEWAY_ERROR: { status: 502, message: 'Cổng thanh toán đang lỗi. Vui lòng thử lại.' },
   MEDIA_UPLOAD_FAILED: { status: 502, message: 'Chưa tải được ảnh lên. Vui lòng thử lại.' },

@@ -60,6 +60,7 @@ app.get('/api/v1/responders/available', /* #swagger.tags = ['Missions'] */ requi
 app.use('/api/v1/packages', require('./routes/packages.routes'));
 app.use('/api/v1/payments', require('./routes/payments.routes'));
 app.use('/api/v1/medications', require('./routes/medications.routes'));
+app.use('/api/v1/support-tickets', require('./routes/supportTickets.routes'));
 
 // Không route nào khớp → 404
 // Xem camera Imou trực tiếp (FR-41): backend chuyển tiếp HLS của cloud Imou, không cần MediaMTX (imouLive.service).

@@ -2760,6 +2760,145 @@
           }
         }
       }
+    },
+    "/api/v1/support-tickets/": {
+      "post": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "elderId": "id-NCT",
+                "category": "TECHNICAL",
+                "title": "Vòng tay không kết nối",
+                "content": "Vòng tay của mẹ tôi mất kết nối từ sáng nay"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/{id}": {
+      "get": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/{id}/messages": {
+      "post": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "content": "Bạn thử tắt rồi bật lại vòng tay giúp tôi"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/{id}/accept": {
+      "post": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/{id}/close": {
+      "post": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
