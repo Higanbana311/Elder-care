@@ -52,6 +52,7 @@ module.exports = {
   updatePackage: handle((u, req) => billingService.adminUpdatePackage(u, req.params.id, req.body)),
   packageHistory: handle((u, req) => billingService.adminPackageHistory(u, req.params.id)),
   packageSubscribers: handle((u, req) => billingService.adminPackageSubscribers(u, req.params.id)),
+  listPayments: handle((u, req) => billingService.adminListPayments(u, req.query)),
   listWearables: handle((u, req) => wearablesService.adminList(u, req.query)),
   createWearable: handle((u, req) => wearablesService.adminCreate(u, req.body), 201),
   importWearables: handle((u, req) => wearablesService.adminImport(u, req.body)),

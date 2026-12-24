@@ -41,6 +41,73 @@
         }
       }
     },
+    "/live/imou/{cam}/index.m3u8": {
+      "get": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "cam",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "502": {
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/live/imou/{cam}/seg": {
+      "get": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "cam",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "u",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "502": {
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
     "/live/*splat": {
       "get": {
         "description": "",
@@ -879,6 +946,24 @@
         }
       }
     },
+    "/api/v1/device/incident/ok": {
+      "post": {
+        "tags": [
+          "Device"
+        ],
+        "description": "",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ]
+      }
+    },
     "/api/v1/medical-records/{id}": {
       "put": {
         "tags": [
@@ -1388,6 +1473,19 @@
             }
           }
         ],
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/payments": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
         "responses": {
           "default": {
             "description": ""
@@ -1931,6 +2029,19 @@
         }
       }
     },
+    "/api/v1/wearable-checks/history": {
+      "get": {
+        "tags": [
+          "WearableChecks"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/wearable-checks/responders": {
       "get": {
         "tags": [
@@ -2379,6 +2490,19 @@
       }
     },
     "/api/v1/packages/": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payments/": {
       "get": {
         "tags": [
           "Billing"
