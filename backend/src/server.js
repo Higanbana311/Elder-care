@@ -4,6 +4,7 @@ const { connectDb } = require('./config/db');
 const app = require('./app');
 const socket = require('./socket');
 const deviceMonitor = require('./jobs/deviceMonitor');
+const medicationReminder = require('./jobs/medicationReminder');
 const camerasService = require('./services/cameras.service');
 require('dns').setServers(['8.8.8.8', '1.1.1.1']);
 async function start() {
@@ -19,6 +20,7 @@ async function start() {
   });
   socket.init(server); // Socket.IO /cms dùng chung cổng với API
   deviceMonitor.start(); // FR-33: báo mất kết nối vòng tay / máy NCT
+  medicationReminder.start(); // nhắc uống thuốc, đánh dấu bỏ liều
   camerasService.syncLivePaths(); // FR-41: khai lại đường xem trực tiếp trên MediaMTX
 }
 

@@ -62,4 +62,8 @@ module.exports = {
 
   // CFG-09: đơn thanh toán chờ IPN quá chừng này phút thì hiện là hết hạn (FR-21)
   PAYMENT_PENDING_MINUTES: 15,
+
+  // Nhắc uống thuốc: quá giờ uống bao nhiêu phút chưa bấm "Đã uống" thì tính là bỏ liều; mỗi thuốc tối đa mấy giờ uống / ngày
+  MEDICATION_MISSED_MINUTES: 30,
+  MEDICATION_MAX_TIMES: 6,
 };

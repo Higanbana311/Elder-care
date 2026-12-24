@@ -11,9 +11,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../elder_mode/e04_help_screen.dart';
+import '../elder_mode/e05_medications_today_screen.dart';
 import '../family_mode/f06_elder_screen.dart';
 import '../family_mode/f10_cameras_screen.dart';
 import '../family_mode/f19_incident_screen.dart';
+import '../family_mode/f26_medication_logs_screen.dart';
 import '../responder_mode/r02_mission_screen.dart';
 import '../responder_mode/r04_wearable_check_screen.dart';
 import 'api_client.dart';
@@ -146,6 +148,8 @@ void openFromPush(Map<String, dynamic> data) {
   if (session.deviceKey != null) {
     // Máy NCT: điều người → E04; sự cố đóng → E04 tự về E03 khi hỏi lại server
     if (type == 'INCIDENT_DISPATCHED' && !HelpScreen.isOpen) nav.push(MaterialPageRoute(builder: (_) => const HelpScreen()));
+    // Đến giờ uống thuốc → E05
+    if (type == 'MEDICATION_DUE' && !MedicationsTodayScreen.isOpen) nav.push(MaterialPageRoute(builder: (_) => const MedicationsTodayScreen()));
     return;
   }
   switch (type) {
@@ -157,6 +161,8 @@ void openFromPush(Map<String, dynamic> data) {
       nav.push(MaterialPageRoute(builder: (_) => ElderScreen(elderId: id)));
     case 'CAMERA_APPROVED' || 'CAMERA_REJECTED':
       nav.push(MaterialPageRoute(builder: (_) => CamerasScreen(elderId: id))); // id = elderId → F10 (thấy lý do từ chối)
+    case 'MEDICATION_MISSED':
+      nav.push(MaterialPageRoute(builder: (_) => MedicationLogsScreen(elderId: id))); // id = elderId → F26
     case 'SUBSCRIPTION_ACTIVE':
       openPackages(nav, id); // id = elderId → F15
     case 'INCIDENT_NEW' || 'INCIDENT_DISPATCHED' || 'INCIDENT_CLOSED':

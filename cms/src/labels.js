@@ -5,6 +5,7 @@ export const RESULT_LABELS = { NO_ACTION: 'Không cần xử lý', RESCUED: 'Đ�
 export const FAMILY_LABELS = { NEED_HELP: 'Cần trung tâm hỗ trợ', SELF_HANDLE: 'Tự xử lý được' }
 export const UNIT_LABELS = { AMBULANCE_115: 'Cấp cứu 115', HOSPITAL: 'Bệnh viện', OTHER: 'Khác' }
 export const MISSION_LABELS = { ASSIGNED: 'Đã giao', HANDLING: 'Đang xử lý', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy' }
+export const DOSE_LABELS = { PENDING: 'Chờ uống', TAKEN: 'Đã uống', MISSED: 'Bỏ liều' } // liều thuốc (C21)
 export const TIER_LABELS = { BASIC: 'Basic', ADVANCED: 'Advanced' }
 // Tiền sử bản thân theo bảng "Tiền sử bệnh" của Giấy khám sức khỏe Mẫu số 03 — trùng CONDITIONS ở backend
 export const CONDITION_LABELS = {

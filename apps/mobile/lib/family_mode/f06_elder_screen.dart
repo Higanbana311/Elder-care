@@ -32,6 +32,7 @@ import 'f14_heart_rate_screen.dart';
 import 'f15_packages_screen.dart';
 import 'f18_incident_history_screen.dart';
 import 'f19_incident_screen.dart';
+import 'f24_medications_screen.dart';
 
 // Màu trạng thái dùng trong màn này
 const _ok = Color(0xFF2E9E5B); // xanh lá: bình thường
@@ -616,6 +617,13 @@ class _ElderScreenState extends State<ElderScreen> with RefreshOnPush {
             'Hồ sơ y tế',
             'Tiền sử bệnh, các lần khám sức khỏe',
             () => openScreen(MedicalRecordsScreen(elderId: widget.elderId)),
+          ),
+          const Divider(height: 1, indent: 56),
+          row(
+            Icons.medication_outlined,
+            'Thuốc',
+            'Lịch nhắc uống thuốc, lịch sử uống',
+            () => openScreen(MedicationsScreen(elderId: widget.elderId)),
           ),
           const Divider(height: 1, indent: 56),
           row(

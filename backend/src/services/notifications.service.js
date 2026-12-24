@@ -25,6 +25,8 @@ const BODIES = {
   WEARABLE_CHECK_DONE: 'Vòng tay đã được kiểm tra.',
   CAMERA_APPROVED: 'Camera đã được duyệt.',
   CAMERA_REJECTED: 'Camera chưa được duyệt.',
+  MEDICATION_DUE: 'Đến giờ uống thuốc.', // chỉ gửi máy NCT: mở E05
+  MEDICATION_MISSED: 'Có liều thuốc chưa được uống.',
 };
 
 // Kết quả kiểm tra vòng tay (WEARABLE_CHECK_DONE) — câu cho người thân
@@ -35,7 +37,7 @@ const CHECK_RESULT_TEXT = {
 };
 
 // Câu lưu trong danh sách thông báo (F20 — phải đăng nhập mới xem): ghi rõ NCT nào, thiết bị nào.
-// d = { name: tên NCT, device: 'Vòng tay' | 'Điện thoại' | 'Camera "…"', battery }
+// d = { name: tên NCT, device: 'Vòng tay' | 'Điện thoại' | 'Camera "…"', battery, medicine: tên thuốc }
 const CONTENTS = {
   INCIDENT_NEW: (d) => `Có sự cố với ${d.name}. Mở để xem và xác nhận.`,
   INCIDENT_DISPATCHED: (d) => `Nhân viên hỗ trợ đang đến chỗ ${d.name}.`,
@@ -51,6 +53,7 @@ const CONTENTS = {
   WEARABLE_CHECK_DONE: (d) => `Vòng tay của ${d.name} ${CHECK_RESULT_TEXT[d.result] || 'đã được kiểm tra'}.`,
   CAMERA_APPROVED: (d) => `Camera "${d.device}" của ${d.name} đã được duyệt, bắt đầu giám sát.`,
   CAMERA_REJECTED: (d) => `Camera "${d.device}" của ${d.name} bị từ chối: ${d.reason}`,
+  MEDICATION_MISSED: (d) => `${d.name} chưa uống: ${d.medicine}.`,
 };
 
 const toNotification = (n) => ({

@@ -4,6 +4,7 @@ const controller = require('../controllers/elders.controller');
 const medicalRecords = require('../controllers/medicalRecords.controller');
 const billing = require('../controllers/billing.controller');
 const cameras = require('../controllers/cameras.controller');
+const medications = require('../controllers/medications.controller');
 const { uploadOne } = require('../utils/media');
 
 const router = express.Router();
@@ -88,5 +89,15 @@ router.post(
   /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { packageId: 'id-gói', provider: 'VNPAY', acceptTerms: true, acceptCamera: true } } } } */
   billing.subscribe,
 );
+
+// #94 Thuốc của NCT · #95 thêm thuốc · #98 lịch sử uống một ngày (?date=YYYY-MM-DD)
+router.get('/:id/medications', /* #swagger.tags = ['Medications'] */ medications.list);
+router.post(
+  '/:id/medications',
+  // #swagger.tags = ['Medications']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { name: 'Amlodipin 5 mg', dose: '1 viên', times: ['08:00'], startDate: '2026-12-24', endDate: null, note: 'Uống sau ăn' } } } } */
+  medications.create,
+);
+router.get('/:id/medication-logs', /* #swagger.tags = ['Medications'] */ medications.logs);
 
 module.exports = router;
