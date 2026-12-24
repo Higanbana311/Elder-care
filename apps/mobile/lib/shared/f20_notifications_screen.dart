@@ -196,6 +196,7 @@ const _typeStyle = {
   'WEARABLE_CHECK_DONE': (Icons.watch_outlined, Color(0xFF2E9E5B)),
   'CAMERA_APPROVED': (Icons.videocam_outlined, Color(0xFF2E9E5B)),
   'CAMERA_REJECTED': (Icons.videocam_off_outlined, danger),
+  'REVIEW_RECEIVED': (Icons.star_outline, Color(0xFFB26A00)),
 };
 
 // Nút chuông có số chưa đọc — góc trên R01 (người thân dùng tab Thông báo ở F04)
