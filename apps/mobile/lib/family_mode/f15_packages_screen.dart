@@ -10,7 +10,7 @@ import 'f16_subscribe_screen.dart';
 const tierLabels = {'BASIC': 'Basic', 'ADVANCED': 'Advanced'};
 const providerLabels = {'VNPAY': 'VNPay', 'MOMO': 'MoMo'};
 const paymentStatusLabels = {
-  'PENDING': 'Đang chờ',
+  'PENDING': 'Chờ thanh toán',
   'PAID': 'Đã thanh toán',
   'FAILED': 'Không thành công',
   'EXPIRED': 'Hết hạn',

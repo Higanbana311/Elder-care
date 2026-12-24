@@ -1,4 +1,5 @@
 // Nghiệp vụ gói & thanh toán: FR-20 xem gói, FR-21 đăng ký + thanh toán, FR-22 kích hoạt qua IPN.
+// Lịch sử giao dịch: #115 (người thân, F27), #34 (chi tiết, F28), #116 (Admin, C17).
 // api-spec #31–#37, LLD §4.5. Gói CHỈ kích hoạt khi IPN đúng chữ ký + đúng số tiền; trang trả về không đổi gì.
 const crypto = require('node:crypto');
 const mongoose = require('mongoose');
@@ -11,7 +12,7 @@ const PackageHistory = require('../models/PackageHistory.model');
 const Profile = require('../models/Profile.model');
 const User = require('../models/User.model');
 const { AppError } = require('../utils/errors');
-const { PROVIDERS, TIERS } = require('../utils/enums');
+const { PROVIDERS, TIERS, PAYMENT_STATUS } = require('../utils/enums');
 const { canAccessElder } = require('../utils/access');
 const gateway = require('../utils/payGateway');
 const check = require('../utils/validators');
@@ -42,6 +43,15 @@ function paymentStatus(p) {
   return expired ? 'EXPIRED' : p.status;
 }
 
+// Điều kiện tìm đơn theo trạng thái người dùng chọn. Phải khớp paymentStatus() ở trên:
+// trong database chỉ có PENDING, nên "chờ thanh toán" và "hết hạn" phân biệt bằng giờ tạo đơn.
+function statusFilter(status) {
+  const deadline = new Date(Date.now() - C.PAYMENT_PENDING_MINUTES * 60000);
+  if (status === 'PENDING') return { status: 'PENDING', createdAt: { $gte: deadline } };
+  if (status === 'EXPIRED') return { status: 'PENDING', createdAt: { $lt: deadline } };
+  return { status }; // PAID, FAILED
+}
+
 // Bản ACTIVE chưa hết hạn có endDate muộn nhất (đang chạy hoặc đã mua nối tiếp) — QT-04
 function latestActive(elderId, session) {
   return Subscription.findOne({ elderId, status: 'ACTIVE', endDate: { $gt: new Date() } })
@@ -68,6 +78,37 @@ const toPayment = (p) => ({
   status: paymentStatus(p),
   paidAt: p.paidAt || null,
 });
+
+// Danh sách đơn → PaymentItem[] (F27, F28, C17). Đơn chỉ lưu mã, nên tra thêm tên gói và tên NCT.
+async function toPaymentItems(payments) {
+  const [subs, elders] = await Promise.all([
+    Subscription.find({ _id: { $in: payments.map((p) => p.subscriptionId) } }).populate('packageId', 'name'),
+    Elder.find({ _id: { $in: payments.map((p) => p.elderId) } }, { fullName: 1 }), // chỉ lấy tên, không có dữ liệu sức khỏe
+  ]);
+  const subOf = new Map(subs.map((s) => [s.id, s]));
+  const elderOf = new Map(elders.map((e) => [e.id, e]));
+  return payments.map((p) => {
+    const sub = subOf.get(p.subscriptionId.toString());
+    const elder = elderOf.get(p.elderId.toString());
+    return {
+      id: p.id,
+      orderId: p.orderId,
+      elderId: p.elderId.toString(),
+      elderName: elder ? elder.fullName : null,
+      packageName: sub && sub.packageId ? sub.packageId.name : null,
+      tier: sub ? sub.tier : null,
+      durationDays: sub ? sub.durationDays : null,
+      provider: p.provider,
+      status: paymentStatus(p),
+      originalAmount: p.originalAmount ?? p.amount, // đơn cũ chưa có originalAmount
+      discount: p.discount || 0,
+      amount: p.amount,
+      voucherCode: p.voucherCode || null,
+      createdAt: p.createdAt,
+      paidAt: p.paidAt || null,
+    };
+  });
+}
 
 // ---------- Dùng chung ----------
 
@@ -212,6 +253,58 @@ async function adminPackageHistory(user, packageId) {
   }));
 }
 
+// #116 GET /admin/payments [P] — q (mã đơn / SĐT / tên người mua), status, provider, from, to (theo giờ tạo đơn); mới trước (C17)
+// paidTotal: tổng tiền các đơn PAID theo cùng bộ lọc, tính cả các trang khác.
+async function adminListPayments(user, query = {}) {
+  requireAdmin(user);
+  const { q, status, provider, from, to } = query;
+  check.throwIfInvalid({
+    status: check.oneOf(status || null, [...PAYMENT_STATUS, 'EXPIRED']),
+    provider: check.oneOf(provider || null, PROVIDERS),
+    from: from && isNaN(new Date(from)) ? 'Thời điểm không hợp lệ' : null,
+    to: to && isNaN(new Date(to)) ? 'Thời điểm không hợp lệ' : null,
+  });
+  const { page, size, skip } = check.readPage(query);
+
+  const conds = [];
+  if (q && q.trim()) {
+    const re = new RegExp(check.escapeRegex(q.trim()), 'i');
+    const [byPhone, byName] = await Promise.all([User.find({ phone: re }).distinct('_id'), Profile.find({ fullName: re }).distinct('userId')]);
+    conds.push({ $or: [{ orderId: re }, { userId: { $in: [...byPhone, ...byName] } }] });
+  }
+  if (status) conds.push(statusFilter(status));
+  if (provider) conds.push({ provider });
+  if (from) conds.push({ createdAt: { $gte: new Date(from) } });
+  if (to) conds.push({ createdAt: { $lte: new Date(to) } });
+
+  const filter = conds.length ? { $and: conds } : {};
+  const [payments, total, paid] = await Promise.all([
+    Payment.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(size),
+    Payment.countDocuments(filter),
+    Payment.aggregate([{ $match: { $and: [...conds, { status: 'PAID' }] } }, { $group: { _id: null, sum: { $sum: '$amount' } } }]),
+  ]);
+
+  // Thêm tên và SĐT người mua vào từng dòng
+  const buyerIds = payments.map((p) => p.userId);
+  const [items, buyers, profiles] = await Promise.all([
+    toPaymentItems(payments),
+    User.find({ _id: { $in: buyerIds } }),
+    Profile.find({ userId: { $in: buyerIds } }),
+  ]);
+  const phoneOf = new Map(buyers.map((u) => [u.id, u.phone]));
+  const nameOf = new Map(profiles.map((p) => [p.userId.toString(), p.fullName]));
+  return {
+    items: items.map((item, i) => {
+      const buyerId = payments[i].userId.toString();
+      return { ...item, buyerName: nameOf.get(buyerId) ?? null, buyerPhone: phoneOf.get(buyerId) ?? null };
+    }),
+    page,
+    size,
+    total,
+    paidTotal: paid.length ? paid[0].sum : 0,
+  };
+}
+
 // ---------- API người thân ----------
 
 // #31 GET /packages — gói đang bán, theo loại rồi giá
@@ -287,6 +380,7 @@ async function subscribe(user, elderId, { packageId, provider, acceptTerms, acce
     userId: user._id,
     provider,
     orderId: newOrderId(),
+    originalAmount: pkg.price,
     amount: pkg.price,
   });
 
@@ -302,15 +396,39 @@ async function subscribe(user, elderId, { packageId, provider, acceptTerms, acce
   return { subscriptionId: sub.id, paymentId: payment.id, payUrl, startDate: last ? last.endDate : now };
 }
 
-// #34 GET /payments/:id — F17 hỏi mỗi 2 giây
+// #115 GET /payments [P] — elderId, status; đơn do chính người thân này tạo, mới nhất trước (F27)
+async function listPayments(user, query = {}) {
+  requireFamily(user);
+  const { elderId, status } = query;
+  check.throwIfInvalid({
+    elderId: !elderId || mongoose.isValidObjectId(elderId) ? null : 'Người cao tuổi không hợp lệ',
+    status: check.oneOf(status || null, [...PAYMENT_STATUS, 'EXPIRED']),
+  });
+  const { page, size, skip } = check.readPage(query);
+
+  const conds = [{ userId: user._id }];
+  if (elderId) conds.push({ elderId });
+  if (status) conds.push(statusFilter(status));
+
+  const filter = { $and: conds };
+  const [payments, total] = await Promise.all([
+    Payment.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(size),
+    Payment.countDocuments(filter),
+  ]);
+  return { items: await toPaymentItems(payments), page, size, total };
+}
+
+// #34 GET /payments/:id — F17 hỏi mỗi 2 giây, F28 xem chi tiết. Chỉ người tạo đơn xem được.
+// Kiểm theo người tạo đơn (không theo hồ sơ NCT) để vẫn xem được đơn cũ khi hồ sơ NCT đã xóa.
 async function getPayment(user, paymentId) {
   requireFamily(user);
   if (!mongoose.isValidObjectId(paymentId)) throw new AppError('NOT_FOUND');
   const payment = await Payment.findById(paymentId);
   if (!payment) throw new AppError('NOT_FOUND');
-  await canAccessElder(user, payment.elderId);
+  if (payment.userId.toString() !== user.id) throw new AppError('FORBIDDEN');
+  const [item] = await toPaymentItems([payment]);
   const sub = payment.status === 'PAID' ? await Subscription.findById(payment.subscriptionId) : null;
-  return { ...toPayment(payment), planEndDate: sub ? sub.endDate : null }; // F17: "… hiệu lực đến dd/MM/yyyy"
+  return { ...toPayment(payment), ...item, planEndDate: sub ? sub.endDate : null }; // F17: "… hiệu lực đến dd/MM/yyyy"
 }
 
 // ---------- IPN (cổng gọi, không đăng nhập) ----------
@@ -409,6 +527,7 @@ module.exports = {
   listPackages,
   listSubscriptions,
   subscribe,
+  listPayments,
   getPayment,
   handleVnpayIpn,
   handleMomoIpn,
@@ -418,4 +537,5 @@ module.exports = {
   adminUpdatePackage,
   adminPackageHistory,
   adminPackageSubscribers,
+  adminListPayments,
 };

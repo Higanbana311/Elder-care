@@ -1,4 +1,4 @@
-// /api/v1/admin — api-spec #59–#76 (CMS Admin). Chỉ tài khoản ADMIN.
+// /api/v1/admin — api-spec #59–#76, #116 (CMS Admin). Chỉ tài khoản ADMIN.
 const express = require('express');
 const controller = require('../controllers/admin.controller');
 
@@ -69,6 +69,9 @@ router.put(
 router.get('/packages/:id/history', /* #swagger.tags = ['Admin'] */ controller.packageHistory);
 // #66b NCT đang dùng gói (bấm "N NCT" ở C11), sắp hết hạn trước
 router.get('/packages/:id/subscribers', /* #swagger.tags = ['Admin'] */ controller.packageSubscribers);
+
+// #116 Giao dịch (?q=mã đơn / SĐT / tên người mua&status=&provider=&from=&to=&page=&size=), kèm paidTotal
+router.get('/payments', /* #swagger.tags = ['Admin'] */ controller.listPayments);
 
 // #69 Kho vòng tay (?status=IN_STOCK|ASSIGNED|PENDING_CHECK|BROKEN|LOST&q=) · #70 nhập vòng
 // #71 báo hỏng / báo mất / thu hồi / sửa xong / tìm thấy (vòng "Chờ kiểm tra" không đổi ở đây — nhân viên cập nhật)

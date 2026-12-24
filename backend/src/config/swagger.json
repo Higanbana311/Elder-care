@@ -1682,6 +1682,19 @@
         }
       }
     },
+    "/api/v1/admin/payments": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/v1/admin/wearables": {
       "get": {
         "tags": [
@@ -2761,6 +2774,19 @@
       }
     },
     "/api/v1/packages/": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/payments/": {
       "get": {
         "tags": [
           "Billing"

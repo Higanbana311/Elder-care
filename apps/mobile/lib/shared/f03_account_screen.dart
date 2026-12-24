@@ -3,10 +3,11 @@
 // Tài khoản đang dùng mật khẩu tạm (me.mustChangePassword — QT-13): không bắt buộc đổi; thẻ Bảo mật có lời nhắc và form đổi
 // mật khẩu mở sẵn (giống CMS C03).
 // Bố cục: đầu trang (chữ cái đầu tên, tên, số điện thoại, vai trò) → thẻ Thông tin cá nhân → thẻ Bảo mật (đổi mật khẩu,
-// chạm để mở form) → thẻ Tiện ích (F22, F23; người thân thêm F30) → thẻ Đăng xuất → phiên bản. Dùng chung cho người thân và nhân viên hiện trường.
+// chạm để mở form) → thẻ Tiện ích (F22, F23; người thân thêm F27, F30) → thẻ Đăng xuất → phiên bản. Dùng chung cho người thân và nhân viên hiện trường.
 import 'package:flutter/material.dart';
 
 import '../elder_mode/e01_pair_screen.dart';
+import '../family_mode/f27_payments_screen.dart';
 import '../family_mode/f30_support_tickets_screen.dart';
 import 'api_client.dart';
 import 'f22_notification_settings_screen.dart';
@@ -240,7 +241,7 @@ class _AccountScreenState extends State<AccountScreen> {
         const SizedBox(height: 20),
 
         // --- Tiện ích (QUY-UOC-CHUNG mục 6): Cài đặt thông báo (F22), Lịch sử đăng nhập (F23);
-        //     chỉ người thân có thêm: Yêu cầu hỗ trợ (F30) ---
+        //     chỉ người thân có thêm: Lịch sử giao dịch (F27), Yêu cầu hỗ trợ (F30) ---
         sectionTitle('Tiện ích'),
         Card(
           margin: EdgeInsets.zero,
@@ -258,6 +259,12 @@ class _AccountScreenState extends State<AccountScreen> {
               onTap: () => openScreen(const LoginHistoryScreen()),
             ),
             if (me!['role'] == 'FAMILY') ...[
+              ListTile(
+                leading: const Icon(Icons.receipt_long_outlined, color: primary),
+                title: const Text('Lịch sử giao dịch'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openScreen(const PaymentsScreen()),
+              ),
               ListTile(
                 leading: const Icon(Icons.support_agent, color: primary),
                 title: const Text('Yêu cầu hỗ trợ'),
