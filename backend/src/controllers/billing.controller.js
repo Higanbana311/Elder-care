@@ -17,6 +17,11 @@ async function subscribe(req, res) {
   res.status(201).json({ data: await billingService.subscribe(user, req.params.id, req.body, req.ip) });
 }
 
+async function listPayments(req, res) {
+  const { user } = await authService.checkLogin(req);
+  res.json({ data: await billingService.listPayments(user, req.query) });
+}
+
 async function getPayment(req, res) {
   const { user } = await authService.checkLogin(req);
   res.json({ data: await billingService.getPayment(user, req.params.id) });
@@ -43,4 +48,4 @@ async function returnPage(req, res) {
 </body></html>`);
 }
 
-module.exports = { listPackages, listSubscriptions, subscribe, getPayment, vnpayIpn, momoIpn, returnPage };
+module.exports = { listPackages, listSubscriptions, subscribe, listPayments, getPayment, vnpayIpn, momoIpn, returnPage };

@@ -2,9 +2,11 @@
 const authService = require('../services/auth.service');
 const adminService = require('../services/admin.service');
 const billingService = require('../services/billing.service');
+const vouchersService = require('../services/vouchers.service');
 const wearablesService = require('../services/wearables.service');
 const camerasService = require('../services/cameras.service');
 const notWornService = require('../services/notWorn.service');
+const passwordRequestsService = require('../services/passwordRequests.service');
 const reviewsService = require('../services/reviews.service');
 
 // Mọi API Admin cùng một khuôn: kiểm đăng nhập → gọi fn(user, req) → { data }
@@ -53,6 +55,10 @@ module.exports = {
   updatePackage: handle((u, req) => billingService.adminUpdatePackage(u, req.params.id, req.body)),
   packageHistory: handle((u, req) => billingService.adminPackageHistory(u, req.params.id)),
   packageSubscribers: handle((u, req) => billingService.adminPackageSubscribers(u, req.params.id)),
+  listPayments: handle((u, req) => billingService.adminListPayments(u, req.query)),
+  listVouchers: handle((u, req) => vouchersService.adminList(u, req.query)),
+  createVoucher: handle((u, req) => vouchersService.adminCreate(u, req.body), 201),
+  updateVoucher: handle((u, req) => vouchersService.adminUpdate(u, req.params.id, req.body)),
   listWearables: handle((u, req) => wearablesService.adminList(u, req.query)),
   createWearable: handle((u, req) => wearablesService.adminCreate(u, req.body), 201),
   importWearables: handle((u, req) => wearablesService.adminImport(u, req.body)),
@@ -68,4 +74,8 @@ module.exports = {
   listReviews: handle((u, req) => reviewsService.adminList(u, req.query)),
   stats: handle((u, req) => adminService.stats(u, req.query)),
   exportStats,
+  // Phần 1: cấp lại mật khẩu (#109–#111)
+  listPasswordRequests: handle((u, req) => passwordRequestsService.list(u, req.query)),
+  approvePasswordRequest: handle((u, req) => passwordRequestsService.approve(u, req.params.id)),
+  rejectPasswordRequest: handle((u, req) => passwordRequestsService.reject(u, req.params.id, req.body)),
 };

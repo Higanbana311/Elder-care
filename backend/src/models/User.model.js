@@ -23,6 +23,10 @@ const userSchema = new mongoose.Schema(
 
     fcmTokens: { type: [String], default: [] },
 
+    // Phần 1 (F22, #112, #113): các nhóm thông báo người dùng đã tắt (khóa của NOTIFICATION_GROUPS, vd 'DEVICE').
+    // Tắt chỉ ngừng push, thông báo vẫn lưu và thấy ở F20.
+    mutedNotifications: { type: [String], default: [] },
+
     // Chỉ FAMILY (FR-01)
     termsAcceptedAt: { type: Date },
     termsVersion: { type: String },

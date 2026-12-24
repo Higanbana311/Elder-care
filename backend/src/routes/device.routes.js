@@ -1,6 +1,7 @@
 // /api/v1/device — api-spec #42–#46 (máy NCT). Trừ /pair, mọi API cần header X-Device-Key.
 const express = require('express');
 const controller = require('../controllers/device.controller');
+const medications = require('../controllers/medications.controller');
 
 const router = express.Router();
 
@@ -54,6 +55,20 @@ router.post(
   // #swagger.tags = ['Device']
   // #swagger.security = [{ deviceKey: [] }]
   controller.ok,
+);
+
+// #99 Thuốc hôm nay (E05) · #100 NCT bấm "Đã uống"
+router.get(
+  '/medications/today',
+  // #swagger.tags = ['Device']
+  // #swagger.security = [{ deviceKey: [] }]
+  medications.today,
+);
+router.post(
+  '/medication-logs/:id/taken',
+  // #swagger.tags = ['Device']
+  // #swagger.security = [{ deviceKey: [] }]
+  medications.markTaken,
 );
 
 module.exports = router;

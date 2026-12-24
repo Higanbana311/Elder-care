@@ -36,6 +36,7 @@ function limiter(windowMs, limit) {
 }
 app.use('/api/v1', limiter(60 * 1000, 300));
 app.use('/api/v1/auth/register', limiter(60 * 60 * 1000, 5));
+app.use('/api/v1/auth/forgot-password', limiter(60 * 60 * 1000, 5)); // #108 quên mật khẩu: 5 lần / IP / giờ
 app.use('/api/v1/device/pair', limiter(60 * 1000, 10));
 // NFR-15: đăng nhập 10 / phút / IP (CFG-10 đã khóa theo tài khoản; cái này chặn dò nhiều SĐT từ một máy)
 app.use('/api/v1/auth/login', limiter(60 * 1000, 10));
@@ -59,6 +60,9 @@ app.use('/api/v1/notifications', require('./routes/notifications.routes'));
 app.get('/api/v1/responders/available', /* #swagger.tags = ['Missions'] */ require('./controllers/missions.controller').listAvailable);
 app.use('/api/v1/packages', require('./routes/packages.routes'));
 app.use('/api/v1/payments', require('./routes/payments.routes'));
+app.use('/api/v1/medications', require('./routes/medications.routes'));
+app.use('/api/v1/support-tickets', require('./routes/supportTickets.routes'));
+app.use('/api/v1/vouchers', require('./routes/vouchers.routes'));
 
 // Không route nào khớp → 404
 // Xem camera Imou trực tiếp (FR-41): backend chuyển tiếp HLS của cloud Imou, không cần MediaMTX (imouLive.service).

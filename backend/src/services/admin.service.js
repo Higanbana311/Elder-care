@@ -474,4 +474,5 @@ async function exportCsv(user, query = {}) {
   return { filename: `eldercare-${type}-${vnDay(start)}-${vnDay(end)}.csv`, csv };
 }
 
-module.exports = { listUsers, getUser, createUser, updateUser, lock, unlock, resetPassword, listElders, assign, stats, exportCsv };
+// setTempPassword: passwordRequests.service dùng lại khi Admin duyệt yêu cầu quên mật khẩu (#110)
+module.exports = { listUsers, getUser, createUser, updateUser, lock, unlock, resetPassword, listElders, assign, stats, exportCsv, setTempPassword };

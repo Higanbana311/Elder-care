@@ -1,5 +1,5 @@
 // SCR-F16 — Đăng ký gói (FR-21). API #33 POST /elders/:id/subscriptions
-// Tóm tắt → tick 2 ô đồng ý → chọn VNPay / MoMo → "Thanh toán" → mở trang cổng (Custom Tabs) → F17.
+// Tóm tắt → chọn mã giảm giá ở F29 (không bắt buộc) → tick 2 ô đồng ý → chọn VNPay / MoMo → "Thanh toán" → mở trang cổng (Custom Tabs) → F17.
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,6 +8,7 @@ import '../shared/terms.dart';
 import '../shared/theme.dart';
 import 'f15_packages_screen.dart';
 import 'f17_payment_result_screen.dart';
+import 'f29_vouchers_screen.dart';
 
 class SubscribeScreen extends StatefulWidget {
   const SubscribeScreen({
@@ -32,6 +33,7 @@ class _SubscribeScreenState extends State<SubscribeScreen> {
   bool acceptCamera = false;
   String provider = 'VNPAY';
   bool loading = false;
+  Map<String, dynamic>? voucher; // mã đã chọn ở F29; null = không dùng mã
 
   // Lỗi PACKAGE_INACTIVE / SUBSCRIPTION_TIER_CONFLICT → dialog → về F15
   Future<void> showBlockingError(String message) async {
@@ -43,6 +45,15 @@ class _SubscribeScreenState extends State<SubscribeScreen> {
       ),
     );
     if (mounted) Navigator.pop(context);
+  }
+
+  // Mở F29 → người dùng chạm một mã thì nhận lại mã đó; bấm quay lại thì nhận null, giữ lựa chọn cũ
+  Future<void> chooseVoucher() async {
+    final chosen = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(builder: (_) => VouchersScreen(packageId: widget.package['id'])),
+    );
+    if (chosen != null && mounted) setState(() => voucher = chosen);
   }
 
   // LUỒNG THANH TOÁN (F16):
@@ -57,6 +68,7 @@ class _SubscribeScreenState extends State<SubscribeScreen> {
         'provider': provider,
         'acceptTerms': acceptTerms,
         'acceptCamera': acceptCamera,
+        if (voucher != null) 'voucherCode': voucher!['code'], // chỉ gửi chữ của mã, backend tự tính tiền
       });
       await launchUrl(Uri.parse(data['payUrl']), mode: LaunchMode.inAppBrowserView);
       if (!mounted) return;
@@ -69,6 +81,7 @@ class _SubscribeScreenState extends State<SubscribeScreen> {
       if (e.code == 'PACKAGE_INACTIVE' || e.code == 'SUBSCRIPTION_TIER_CONFLICT') {
         await showBlockingError(e.message);
       } else {
+        if (e.code == 'VOUCHER_INVALID') voucher = null; // mã vừa hết hạn / hết lượt → bỏ mã, về giá gốc
         showToast(context, e.message); // PAYMENT_GATEWAY_ERROR → bấm thanh toán lại
       }
     }
@@ -82,6 +95,8 @@ class _SubscribeScreenState extends State<SubscribeScreen> {
     final end = start.add(Duration(days: p['durationDays']));
     final startText = formatDate(start.toIso8601String());
     final endText = formatDate(end.toIso8601String());
+    final v = voucher;
+    final payAmount = v == null ? p['price'] : v['finalAmount']; // không có mã → giá gốc; có mã → giá sau giảm
 
     return Scaffold(
       appBar: AppBar(title: const Text('Đăng ký gói')),
@@ -99,9 +114,28 @@ class _SubscribeScreenState extends State<SubscribeScreen> {
                   Text('Thời hạn: ${p['durationDays']} ngày'),
                   Text('Hiệu lực dự kiến: $startText → $endText'),
                   const SizedBox(height: 8),
-                  Text('Số tiền: ${formatMoney(p['price'])}', style: Theme.of(context).textTheme.titleMedium),
+                  if (v != null) ...[
+                    Text('Giá gốc: ${formatMoney(p['price'])}'),
+                    Text('Giảm: -${formatMoney(v['discount'])}'),
+                  ],
+                  Text('Phải trả: ${formatMoney(payAmount)}', style: Theme.of(context).textTheme.titleMedium),
                 ],
               ),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.local_offer_outlined),
+              title: Text(v == null ? 'Chọn mã giảm giá' : 'Mã giảm giá: ${v['code']}'),
+              subtitle: v == null ? null : Text(v['description']),
+              onTap: loading ? null : chooseVoucher,
+              trailing: v == null
+                  ? const Icon(Icons.chevron_right)
+                  : IconButton(
+                      tooltip: 'Bỏ mã',
+                      icon: const Icon(Icons.close),
+                      onPressed: loading ? null : () => setState(() => voucher = null),
+                    ),
             ),
           ),
           const SizedBox(height: 8),
@@ -139,7 +173,7 @@ class _SubscribeScreenState extends State<SubscribeScreen> {
             onPressed: loading || !acceptTerms || !acceptCamera ? null : pay,
             child: loading
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : Text('Thanh toán ${formatMoney(p['price'])}'),
+                : Text('Thanh toán ${formatMoney(payAmount)}'),
           ),
         ],
       ),

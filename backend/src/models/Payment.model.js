@@ -9,7 +9,11 @@ const paymentSchema = new mongoose.Schema(
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     provider: { type: String, enum: PROVIDERS, required: true },
     orderId: { type: String, required: true, unique: true }, // mã đơn gửi cổng, 20 ký tự [A-Z0-9]
-    amount: { type: Number, required: true }, // VND, = subscriptions.amount
+    amount: { type: Number, required: true }, // VND, = subscriptions.amount: số phải trả thật (đã trừ giảm giá), đúng số gửi cổng
+    originalAmount: { type: Number }, // giá gói trước khi giảm; đơn cũ không có → API trả bằng amount
+    discount: { type: Number, default: 0 }, // số tiền được giảm
+    voucherId: { type: mongoose.Schema.Types.ObjectId, ref: 'Voucher' }, // mã giảm giá đã dùng (trống = không dùng)
+    voucherCode: { type: String }, // chép chữ của mã lúc mua
     status: { type: String, enum: PAYMENT_STATUS, default: 'PENDING' },
     gatewayTxnId: { type: String }, // vnp_TransactionNo / transId của MoMo
     paidAt: { type: Date },

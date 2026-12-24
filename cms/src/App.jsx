@@ -11,6 +11,9 @@ import C12DevicesPage from './pages/admin/C12DevicesPage.jsx'
 import WearableAlert from './pages/admin/WearableAlert.jsx'
 import C14StatsPage from './pages/admin/C14StatsPage.jsx'
 import C13AssignPage from './pages/admin/C13AssignPage.jsx'
+import C16PasswordRequestsPage from './pages/admin/C16PasswordRequestsPage.jsx'
+import C17PaymentsPage from './pages/admin/C17PaymentsPage.jsx'
+import C18VouchersPage from './pages/admin/C18VouchersPage.jsx'
 import C19ReviewsPage from './pages/admin/C19ReviewsPage.jsx'
 import C01LoginPage from './pages/auth/C01LoginPage.jsx'
 import C03AccountPage from './pages/auth/C03AccountPage.jsx'
@@ -19,6 +22,8 @@ import C05ElderPage from './pages/monitor/C05ElderPage.jsx'
 import C06AlertsPage from './pages/monitor/C06AlertsPage.jsx'
 import C07IncidentPage from './pages/monitor/C07IncidentPage.jsx'
 import C08HistoryPage from './pages/monitor/C08HistoryPage.jsx'
+import C21MedicationsPage from './pages/monitor/C21MedicationsPage.jsx'
+import C20SupportPage from './pages/monitor/C20SupportPage.jsx'
 import IncidentAlert from './pages/monitor/IncidentAlert.jsx'
 import WearableChecksPage from './pages/monitor/WearableChecksPage.jsx'
 import WearableReportAlert from './pages/monitor/WearableReportAlert.jsx'
@@ -37,14 +42,19 @@ export default function App() {
           <Route path="/monitor/elders/:id" element={<C05ElderPage />} />
           <Route path="/alerts" element={<C06AlertsPage />} />
           <Route path="/monitor/devices" element={<WearableChecksPage />} />
+          <Route path="/monitor/medications" element={<C21MedicationsPage />} />
           <Route path="/incidents/:id" element={<C07IncidentPage />} />
           <Route path="/history" element={<C08HistoryPage />} />
+          <Route path="/support" element={<C20SupportPage />} />
           <Route path="/admin/users" element={<C09UsersPage />} />
           <Route path="/admin/staff" element={<C10StaffPage />} />
           <Route path="/admin/packages" element={<C11PackagesPage />} />
           <Route path="/admin/devices" element={<C12DevicesPage />} />
           <Route path="/admin/assign" element={<C13AssignPage />} />
           <Route path="/admin/stats" element={<C14StatsPage />} />
+          <Route path="/admin/password-requests" element={<C16PasswordRequestsPage />} />
+          <Route path="/admin/payments" element={<C17PaymentsPage />} />
+          <Route path="/admin/vouchers" element={<C18VouchersPage />} />
           <Route path="/admin/reviews" element={<C19ReviewsPage />} />
           <Route path="/account" element={<C03AccountPage />} />
         </Route>
@@ -66,6 +76,8 @@ const MENU = {
     { key: '/alerts', label: 'Cảnh báo đang mở' },
     { key: '/monitor/devices', label: 'Thiết bị cần xử lý' },
     { key: '/history', label: 'Lịch sử sự cố' },
+    { key: '/monitor/medications', label: 'Uống thuốc' },
+    { key: '/support', label: 'Yêu cầu hỗ trợ' },
     { key: '/account', label: 'Tài khoản' },
   ],
   ADMIN: [
@@ -75,6 +87,9 @@ const MENU = {
     { key: '/admin/devices', label: 'Thiết bị' },
     { key: '/admin/assign', label: 'Phân công' },
     { key: '/admin/stats', label: 'Báo cáo thống kê' },
+    { key: '/admin/password-requests', label: 'Cấp lại mật khẩu' }, // Phần 1 — C16
+    { key: '/admin/payments', label: 'Giao dịch' },
+    { key: '/admin/vouchers', label: 'Mã giảm giá' },
     { key: '/admin/reviews', label: 'Đánh giá' },
     { key: '/account', label: 'Tài khoản' },
   ],
@@ -87,11 +102,13 @@ const COUNTED = {
   MONITOR: [
     { key: '/alerts', path: '/incidents?status=open&size=1', field: 'total' },
     { key: '/monitor/devices', path: '/wearable-checks', count: (list) => list.filter((w) => w.report && w.report.status !== 'DISPATCHED').length },
+    { key: '/support', path: '/support-tickets?status=NEW&size=1', field: 'total' },
   ],
   ADMIN: [
     { key: '/admin/assign', path: '/admin/elders?assigned=false&size=1', field: 'total' },
     { key: '/admin/devices', path: '/admin/not-worn', field: 'badge' }, // tháo quá 12 giờ + lâu không hoạt động → số đỏ ở "Thiết bị"
     { key: '/admin/devices', path: '/admin/cameras?approval=PENDING&size=1', count: (d) => d.counts.PENDING }, // + camera chờ duyệt
+    { key: '/admin/password-requests', path: '/admin/password-requests?status=PENDING&size=1', field: 'total' }, // Phần 1 — C16: yêu cầu chờ
   ],
 }
 
@@ -143,6 +160,7 @@ function useMenuCount(role, pathname) {
   // Vòng tay đổi / Admin vừa báo → đếm lại ngay (không chờ 30 giây)
   useSocketEvent('wearable.updated', load)
   useSocketEvent('wearable.report', load)
+  useSocketEvent('ticket.updated', load) // yêu cầu hỗ trợ vừa tạo / vừa có người nhận
   // Trang vừa đổi dữ liệu mà không đổi đường dẫn (VD giao NCT ở Phân công) → đếm lại ngay
   useEffect(() => {
     window.addEventListener('menu-count-refresh', load)

@@ -196,6 +196,9 @@ const _typeStyle = {
   'WEARABLE_CHECK_DONE': (Icons.watch_outlined, Color(0xFF2E9E5B)),
   'CAMERA_APPROVED': (Icons.videocam_outlined, Color(0xFF2E9E5B)),
   'CAMERA_REJECTED': (Icons.videocam_off_outlined, danger),
+  'MEDICATION_MISSED': (Icons.medication_outlined, danger),
+  'SUPPORT_REPLIED': (Icons.support_agent, Color(0xFF1F5AE0)),
+  'SUPPORT_CLOSED': (Icons.support_agent, textMuted),
   'REVIEW_RECEIVED': (Icons.star_outline, Color(0xFFB26A00)),
 };
 

@@ -5,7 +5,14 @@ export const RESULT_LABELS = { NO_ACTION: 'Không cần xử lý', RESCUED: 'Đ�
 export const FAMILY_LABELS = { NEED_HELP: 'Cần trung tâm hỗ trợ', SELF_HANDLE: 'Tự xử lý được' }
 export const UNIT_LABELS = { AMBULANCE_115: 'Cấp cứu 115', HOSPITAL: 'Bệnh viện', OTHER: 'Khác' }
 export const MISSION_LABELS = { ASSIGNED: 'Đã giao', HANDLING: 'Đang xử lý', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy' }
+export const DOSE_LABELS = { PENDING: 'Chờ uống', TAKEN: 'Đã uống', MISSED: 'Bỏ liều' } // liều thuốc (C21)
 export const TIER_LABELS = { BASIC: 'Basic', ADVANCED: 'Advanced' }
+export const TICKET_CATEGORY_LABELS = { TECHNICAL: 'Kỹ thuật', SERVICE: 'Dịch vụ', PAYMENT: 'Thanh toán', OTHER: 'Khác' }
+// Giao dịch (C17)
+export const PROVIDER_LABELS = { VNPAY: 'VNPay', MOMO: 'MoMo' }
+export const PAYMENT_STATUS_LABELS = { PENDING: 'Chờ thanh toán', PAID: 'Đã thanh toán', FAILED: 'Không thành công', EXPIRED: 'Hết hạn' }
+// Mã giảm giá (C18)
+export const VOUCHER_TYPE_LABELS = { PERCENT: 'Theo phần trăm', AMOUNT: 'Theo số tiền' }
 // Tiền sử bản thân theo bảng "Tiền sử bệnh" của Giấy khám sức khỏe Mẫu số 03 — trùng CONDITIONS ở backend
 export const CONDITION_LABELS = {
   INJURY_5Y: 'Bệnh hoặc bị thương trong 5 năm qua',
@@ -57,6 +64,11 @@ export const EXAM_LABELS = {
 }
 // Phân loại sức khỏe theo Bộ Y tế
 export const HEALTH_CLASS_LABELS = { I: 'Rất khỏe', II: 'Khỏe', III: 'Trung bình', IV: 'Yếu', V: 'Rất yếu' }
+// Phần 1 — C16: trạng thái yêu cầu cấp lại mật khẩu
+export const PASSWORD_REQUEST_LABELS = { PENDING: 'Chờ xử lý', DONE: 'Đã cấp mật khẩu tạm', REJECTED: 'Đã từ chối' }
+
+// 99000 → "99.000 đ"
+export const formatMoney = (value) => value.toLocaleString('vi-VN') + ' đ'
 
 const two = (n) => String(n).padStart(2, '0')
 

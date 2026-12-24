@@ -5,8 +5,26 @@ const Notification = require('../models/Notification.model');
 const User = require('../models/User.model');
 const Elder = require('../models/Elder.model');
 const { AppError } = require('../utils/errors');
+const { NOTIFICATION_GROUPS } = require('../utils/enums');
 const check = require('../utils/validators');
 const push = require('../utils/push');
+
+// Vai trò có màn cài đặt thông báo F22 (Phần 1, #112, #113)
+const SETTINGS_ROLES = ['FAMILY', 'RESPONDER'];
+
+// Nhóm (khóa của NOTIFICATION_GROUPS) chứa loại thông báo này; không thuộc nhóm nào → null (luôn gửi push)
+function groupOf(type) {
+  const found = Object.entries(NOTIFICATION_GROUPS).find(([, g]) => g.types.includes(type));
+  return found ? found[0] : null;
+}
+
+// Các nhóm của một vai trò, kèm đang bật hay tắt với người này → { groups: [{ key, label, enabled }] }
+function settingsOf(user) {
+  const groups = Object.entries(NOTIFICATION_GROUPS)
+    .filter(([, g]) => g.role === user.role)
+    .map(([key, g]) => ({ key, label: g.label, enabled: !user.mutedNotifications.includes(key) }));
+  return { groups };
+}
 
 // Câu push theo loại (api-spec §5) — hiện trên màn khóa, đi qua máy chủ Google: không tên, không chỉ số sức khỏe
 const BODIES = {
@@ -25,6 +43,10 @@ const BODIES = {
   WEARABLE_CHECK_DONE: 'Vòng tay đã được kiểm tra.',
   CAMERA_APPROVED: 'Camera đã được duyệt.',
   CAMERA_REJECTED: 'Camera chưa được duyệt.',
+  MEDICATION_DUE: 'Đến giờ uống thuốc.', // chỉ gửi máy NCT: mở E05
+  MEDICATION_MISSED: 'Có liều thuốc chưa được uống.',
+  SUPPORT_REPLIED: 'Trung tâm vừa trả lời yêu cầu của bạn.',
+  SUPPORT_CLOSED: 'Yêu cầu hỗ trợ đã được đóng.',
   REVIEW_RECEIVED: 'Bạn vừa nhận được một đánh giá mới.',
 };
 
@@ -36,7 +58,7 @@ const CHECK_RESULT_TEXT = {
 };
 
 // Câu lưu trong danh sách thông báo (F20 — phải đăng nhập mới xem): ghi rõ NCT nào, thiết bị nào.
-// d = { name: tên NCT, device: 'Vòng tay' | 'Điện thoại' | 'Camera "…"', battery }
+// d = { name: tên NCT, device: 'Vòng tay' | 'Điện thoại' | 'Camera "…"', battery, medicine: tên thuốc }
 const CONTENTS = {
   INCIDENT_NEW: (d) => `Có sự cố với ${d.name}. Mở để xem và xác nhận.`,
   INCIDENT_DISPATCHED: (d) => `Nhân viên hỗ trợ đang đến chỗ ${d.name}.`,
@@ -52,6 +74,7 @@ const CONTENTS = {
   WEARABLE_CHECK_DONE: (d) => `Vòng tay của ${d.name} ${CHECK_RESULT_TEXT[d.result] || 'đã được kiểm tra'}.`,
   CAMERA_APPROVED: (d) => `Camera "${d.device}" của ${d.name} đã được duyệt, bắt đầu giám sát.`,
   CAMERA_REJECTED: (d) => `Camera "${d.device}" của ${d.name} bị từ chối: ${d.reason}`,
+  MEDICATION_MISSED: (d) => `${d.name} chưa uống: ${d.medicine}.`,
 };
 
 const toNotification = (n) => ({
@@ -74,7 +97,12 @@ async function notify(userIds, type, refId, about = null) {
     const elder = about && (await Elder.findById(about.elderId));
     const content = elder ? CONTENTS[type]({ ...about, name: elder.fullName }) : body;
     await Notification.insertMany(userIds.map((userId) => ({ userId, type, refId, title: 'ElderCare', content })));
-    const users = await User.find({ _id: { $in: userIds }, status: 'ACTIVE' });
+    // Phần 1 (F22): bỏ push với người đã tắt nhóm của loại này. Bản ghi ở trên vẫn lưu → vẫn thấy ở F20.
+    // Loại không thuộc nhóm nào (sự cố, SOS, nhiệm vụ…) → group = null → luôn gửi.
+    const group = groupOf(type);
+    const filter = { _id: { $in: userIds }, status: 'ACTIVE' };
+    if (group) filter.mutedNotifications = { $ne: group };
+    const users = await User.find(filter);
     const bad = await push.send(users.flatMap((u) => u.fcmTokens), { type, id: refId, body });
     if (bad.length) await User.updateMany({ _id: { $in: userIds } }, { $pull: { fcmTokens: { $in: bad } } });
   } catch (err) {
@@ -126,4 +154,23 @@ async function markRead(user, id) {
   await Notification.updateMany(filter, { readAt: new Date() });
 }
 
-module.exports = { notify, notifyDevice, familyOf, list, markRead };
+// ---------- Phần 1: cài đặt thông báo (F22) ----------
+
+// #112 GET /me/notification-settings → { groups: [{ key, label, enabled }] }, chỉ nhóm của vai trò mình
+async function getSettings(user) {
+  if (!SETTINGS_ROLES.includes(user.role)) throw new AppError('FORBIDDEN');
+  return settingsOf(user);
+}
+
+// #113 PUT /me/notification-settings { muted: ['DEVICE'] } → như #112. muted = danh sách nhóm TẮT (gửi [] = bật hết).
+// Chỉ nhận nhóm của vai trò mình. Sự cố, SOS, nhiệm vụ không thuộc nhóm nào nên không tắt được.
+async function updateSettings(user, { muted } = {}) {
+  if (!SETTINGS_ROLES.includes(user.role)) throw new AppError('FORBIDDEN');
+  const allowed = Object.keys(NOTIFICATION_GROUPS).filter((key) => NOTIFICATION_GROUPS[key].role === user.role);
+  check.throwIfInvalid({ muted: Array.isArray(muted) ? check.listOf(muted, allowed) : 'Danh sách nhóm tắt không hợp lệ' });
+  user.mutedNotifications = muted;
+  await user.save();
+  return settingsOf(user);
+}
+
+module.exports = { notify, notifyDevice, familyOf, list, markRead, getSettings, updateSettings };

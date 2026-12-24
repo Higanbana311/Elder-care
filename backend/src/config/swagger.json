@@ -195,6 +195,29 @@
         }
       }
     },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "description": "",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "phone": "0900000004"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/": {
       "get": {
         "tags": [
@@ -273,6 +296,55 @@
             "application/json": {
               "example": {
                 "fcmToken": "token-fcm-cua-may"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/login-history": {
+      "get": {
+        "tags": [
+          "Me"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/me/notification-settings": {
+      "get": {
+        "tags": [
+          "Me"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Me"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "muted": [
+                  "DEVICE"
+                ]
               }
             }
           }
@@ -799,9 +871,94 @@
                 "packageId": "id-gói",
                 "provider": "VNPAY",
                 "acceptTerms": true,
-                "acceptCamera": true
+                "acceptCamera": true,
+                "voucherCode": "GIAM10"
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/elders/{id}/medications": {
+      "get": {
+        "tags": [
+          "Medications"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Medications"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Amlodipin 5 mg",
+                "dose": "1 viên",
+                "times": [
+                  "08:00"
+                ],
+                "startDate": "2026-12-24",
+                "endDate": null,
+                "note": "Uống sau ăn"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/elders/{id}/medication-logs": {
+      "get": {
+        "tags": [
+          "Medications"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -955,6 +1112,52 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/device/medications/today": {
+      "get": {
+        "tags": [
+          "Device"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "deviceKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/device/medication-logs/{id}/taken": {
+      "post": {
+        "tags": [
+          "Device"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         },
         "security": [
@@ -1480,6 +1683,101 @@
         }
       }
     },
+    "/api/v1/admin/payments": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/vouchers": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "code": "GIAM10",
+                "description": "Giảm 10% dịp Tết",
+                "type": "PERCENT",
+                "value": 10,
+                "minAmount": 0,
+                "startDate": "2026-12-01T00:00:00.000Z",
+                "endDate": "2027-01-31T00:00:00.000Z",
+                "usageLimit": 100,
+                "active": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/vouchers/{id}": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "description": "Giảm 10% dịp Tết",
+                "type": "PERCENT",
+                "value": 10,
+                "minAmount": 0,
+                "startDate": "2026-12-01T00:00:00.000Z",
+                "endDate": "2027-01-31T00:00:00.000Z",
+                "usageLimit": 100,
+                "active": true
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/wearables": {
       "get": {
         "tags": [
@@ -1776,6 +2074,75 @@
         }
       }
     },
+    "/api/v1/admin/password-requests": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/password-requests/{id}/approve": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/password-requests/{id}/reject": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "reason": "Gọi lại không đúng chủ tài khoản"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/reviews": {
       "get": {
         "tags": [
@@ -2059,6 +2426,19 @@
       }
     },
     "/api/v1/monitor/elders": {
+      "get": {
+        "tags": [
+          "Monitor"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/medication-logs": {
       "get": {
         "tags": [
           "Monitor"
@@ -2570,6 +2950,19 @@
         }
       }
     },
+    "/api/v1/payments/": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/payments/vnpay/ipn": {
       "get": {
         "tags": [
@@ -2628,6 +3021,222 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/medications/{id}": {
+      "put": {
+        "tags": [
+          "Medications"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "Amlodipin 5 mg",
+                "dose": "1 viên",
+                "times": [
+                  "08:00",
+                  "20:00"
+                ],
+                "startDate": "2026-12-24",
+                "endDate": null,
+                "note": "Uống sau ăn"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/medications/{id}/stop": {
+      "post": {
+        "tags": [
+          "Medications"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/": {
+      "post": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "elderId": "id-NCT",
+                "category": "TECHNICAL",
+                "title": "Vòng tay không kết nối",
+                "content": "Vòng tay của mẹ tôi mất kết nối từ sáng nay"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/{id}": {
+      "get": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/{id}/messages": {
+      "post": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "content": "Bạn thử tắt rồi bật lại vòng tay giúp tôi"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/{id}/accept": {
+      "post": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/support-tickets/{id}/close": {
+      "post": {
+        "tags": [
+          "SupportTickets"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/vouchers/available": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "description": "",
         "responses": {
           "200": {
             "description": "OK"

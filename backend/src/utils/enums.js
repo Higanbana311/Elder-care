@@ -41,6 +41,7 @@ const TIERS = ['BASIC', 'ADVANCED'];
 const SUBSCRIPTION_STATUS = ['PENDING', 'ACTIVE', 'FAILED'];
 const PROVIDERS = ['VNPAY', 'MOMO'];
 const PAYMENT_STATUS = ['PENDING', 'PAID', 'FAILED']; // API trả thêm EXPIRED (tính khi đọc)
+const VOUCHER_TYPES = ['PERCENT', 'AMOUNT']; // mã giảm giá: theo % hoặc theo số tiền
 // Camera (FR-13, FR-33): dịch vụ AI báo; API trả thêm DISABLED khi tắt giám sát
 const CAMERA_STATUS = ['ONLINE', 'OFFLINE'];
 // Duyệt camera người thân thêm: chờ Admin duyệt → mới được giám sát / xem trực tiếp. Camera cũ (không có trường) coi như đã duyệt.
@@ -88,10 +89,19 @@ const NOTIFICATION_TYPES = [
   'WEARABLE_CHECK_DONE', // người thân: vòng tay đã được kiểm tra xong
   'CAMERA_APPROVED', // người thân: Admin đã duyệt camera
   'CAMERA_REJECTED', // người thân: Admin từ chối camera (kèm lý do)
+  'MEDICATION_MISSED', // người thân: NCT bỏ liều thuốc
+  'SUPPORT_REPLIED', // người thân: trung tâm vừa trả lời yêu cầu hỗ trợ
+  'SUPPORT_CLOSED', // người thân: trung tâm đã đóng yêu cầu hỗ trợ
   'REVIEW_RECEIVED', // NV hiện trường: người thân vừa đánh giá
 ];
 // Nhiệm vụ cứu hộ (FR-51, FR-52, QT-08): Receive → Handle → Complete assignment
 const MISSION_STATUS = ['ASSIGNED', 'HANDLING', 'COMPLETED', 'CANCELLED'];
+
+// Liều thuốc (medication_logs): chờ uống → đã uống | bỏ liều
+const MEDICATION_LOG_STATUS = ['PENDING', 'TAKEN', 'MISSED'];
+// Yêu cầu hỗ trợ (F30–F32, C20): NEW → IN_PROGRESS (NV theo dõi đã nhận) → CLOSED
+const TICKET_CATEGORIES = ['TECHNICAL', 'SERVICE', 'PAYMENT', 'OTHER'];
+const TICKET_STATUS = ['NEW', 'IN_PROGRESS', 'CLOSED'];
 
 // Vai trò được đăng nhập ở mỗi kênh (FR-02)
 const CHANNEL_ROLES = {
@@ -99,4 +109,17 @@ const CHANNEL_ROLES = {
   CMS: ['MONITOR', 'ADMIN'],
 };
 
-module.exports = { ROLES, USER_STATUS, AVAILABILITY, GENDERS, ELDER_STATUS, BLOOD_TYPES, CONDITIONS, LEGACY_CONDITIONS, HEALTH_CLASSES, CAMERA_STATUS, CAMERA_APPROVAL, WEARABLE_STATUS, WEARABLE_ATTACHED, WEARABLE_CHECK_RESULTS, WEARABLE_EVENTS, WEARABLE_REPORT_STATUS, WEARABLE_REPORT_ACTIVE, INCIDENT_SOURCES, INCIDENT_STATUS, INCIDENT_RESULTS, FAMILY_RESPONSES, EXTERNAL_UNITS, MEDIA_TYPES, MEDIA_STATUS, MEDIA_SOURCES, MISSION_STATUS, NOTIFICATION_TYPES, TIERS, SUBSCRIPTION_STATUS, PROVIDERS, PAYMENT_STATUS, CHANNEL_ROLES };
+// ---------- 21 màn mới (docs/prompts/QUY-UOC-CHUNG.md mục 6) ----------
+// Phần 1
+// Yêu cầu cấp lại mật khẩu (F21 → C16): PENDING chờ Admin gọi xác minh → DONE (đã cấp mật khẩu tạm) | REJECTED (từ chối)
+const PASSWORD_REQUEST_STATUS = ['PENDING', 'DONE', 'REJECTED'];
+// Nhóm thông báo tắt được ở F22. Loại không nằm trong nhóm nào thì luôn gửi push.
+const NOTIFICATION_GROUPS = {
+  DEVICE: { label: 'Thiết bị', role: 'FAMILY', types: ['DEVICE_OFFLINE', 'WEARABLE_LOW_BATTERY', 'WEARABLE_CHECK_DONE', 'CAMERA_APPROVED', 'CAMERA_REJECTED'] },
+  MEDICATION: { label: 'Nhắc uống thuốc', role: 'FAMILY', types: ['MEDICATION_MISSED'] },
+  PACKAGE: { label: 'Gói dịch vụ', role: 'FAMILY', types: ['SUBSCRIPTION_ACTIVE'] },
+  SUPPORT: { label: 'Yêu cầu hỗ trợ', role: 'FAMILY', types: ['SUPPORT_REPLIED', 'SUPPORT_CLOSED'] },
+  REVIEW: { label: 'Đánh giá', role: 'RESPONDER', types: ['REVIEW_RECEIVED'] },
+};
+
+module.exports = { ROLES, USER_STATUS, AVAILABILITY, GENDERS, ELDER_STATUS, BLOOD_TYPES, CONDITIONS, LEGACY_CONDITIONS, HEALTH_CLASSES, CAMERA_STATUS, CAMERA_APPROVAL, WEARABLE_STATUS, WEARABLE_ATTACHED, WEARABLE_CHECK_RESULTS, WEARABLE_EVENTS, WEARABLE_REPORT_STATUS, WEARABLE_REPORT_ACTIVE, INCIDENT_SOURCES, INCIDENT_STATUS, INCIDENT_RESULTS, FAMILY_RESPONSES, EXTERNAL_UNITS, MEDIA_TYPES, MEDIA_STATUS, MEDIA_SOURCES, MISSION_STATUS, NOTIFICATION_TYPES, TIERS, SUBSCRIPTION_STATUS, PROVIDERS, PAYMENT_STATUS, MEDICATION_LOG_STATUS, CHANNEL_ROLES, TICKET_CATEGORIES, TICKET_STATUS, PASSWORD_REQUEST_STATUS, NOTIFICATION_GROUPS, VOUCHER_TYPES };
