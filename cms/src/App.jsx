@@ -11,6 +11,7 @@ import C12DevicesPage from './pages/admin/C12DevicesPage.jsx'
 import WearableAlert from './pages/admin/WearableAlert.jsx'
 import C14StatsPage from './pages/admin/C14StatsPage.jsx'
 import C13AssignPage from './pages/admin/C13AssignPage.jsx'
+import C19ReviewsPage from './pages/admin/C19ReviewsPage.jsx'
 import C01LoginPage from './pages/auth/C01LoginPage.jsx'
 import C03AccountPage from './pages/auth/C03AccountPage.jsx'
 import C04MonitorPage from './pages/monitor/C04MonitorPage.jsx'
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="/admin/devices" element={<C12DevicesPage />} />
           <Route path="/admin/assign" element={<C13AssignPage />} />
           <Route path="/admin/stats" element={<C14StatsPage />} />
+          <Route path="/admin/reviews" element={<C19ReviewsPage />} />
           <Route path="/account" element={<C03AccountPage />} />
         </Route>
       </Routes>
@@ -73,6 +75,7 @@ const MENU = {
     { key: '/admin/devices', label: 'Thiết bị' },
     { key: '/admin/assign', label: 'Phân công' },
     { key: '/admin/stats', label: 'Báo cáo thống kê' },
+    { key: '/admin/reviews', label: 'Đánh giá' },
     { key: '/account', label: 'Tài khoản' },
   ],
 }
