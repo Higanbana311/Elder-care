@@ -31,4 +31,17 @@ router.put(
   controller.setPushToken,
 );
 
+// ---------- Phần 1 ----------
+// #114 Lịch sử đăng nhập của mình (?page=&size=), mới nhất trước — mọi vai trò
+router.get('/login-history', /* #swagger.tags = ['Me'] */ controller.loginHistory);
+
+// #112 Cài đặt thông báo (người thân, NV hiện trường) · #113 lưu: muted = các nhóm TẮT push
+router.get('/notification-settings', /* #swagger.tags = ['Me'] */ controller.getNotificationSettings);
+router.put(
+  '/notification-settings',
+  // #swagger.tags = ['Me']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { muted: ['DEVICE'] } } } } */
+  controller.updateNotificationSettings,
+);
+
 module.exports = router;

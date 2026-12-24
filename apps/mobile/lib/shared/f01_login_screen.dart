@@ -1,10 +1,10 @@
-// SCR-F01 — Đăng nhập (FR-02, FR-04). API #2 POST /auth/login
+// SCR-F01 — Đăng nhập (FR-02, FR-04). API #2 POST /auth/login. "Quên mật khẩu" → F21.
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'api_client.dart';
 import 'open_home.dart';
 import 'f02_register_screen.dart';
+import 'f21_forgot_password_screen.dart';
 import 'session.dart';
 import 'theme.dart';
 
@@ -74,22 +74,9 @@ class _LoginScreenState extends State<LoginScreen> {
     if (mounted) setState(() => loading = false);
   }
 
-  // FR-04: không có tự khôi phục mật khẩu, phải gọi trung tâm
-  void showForgotPassword() {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Quên mật khẩu'),
-        content: const Text('Vui lòng liên hệ trung tâm ElderCare để đặt lại mật khẩu.\n\nSố hỗ trợ: $supportPhone'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Đóng')),
-          TextButton(
-            onPressed: () => launchUrl(Uri.parse('tel:${supportPhone.replaceAll(' ', '')}')),
-            child: const Text('Gọi'),
-          ),
-        ],
-      ),
-    );
+  // Phần 1: "Quên mật khẩu" mở F21 (gửi yêu cầu, trung tâm gọi lại cấp mật khẩu tạm) thay cho hộp thoại cũ
+  void openForgotPassword() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()));
   }
 
   @override
@@ -130,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Text(errorText!, style: const TextStyle(color: danger)),
             ),
           const SizedBox(height: 16),
-          TextButton(onPressed: showForgotPassword, child: const Text('Quên mật khẩu')),
+          TextButton(onPressed: openForgotPassword, child: const Text('Quên mật khẩu')),
           TextButton(
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen())),
             child: const Text('Chưa có tài khoản? Đăng ký'),

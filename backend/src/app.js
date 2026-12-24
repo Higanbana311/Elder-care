@@ -36,6 +36,7 @@ function limiter(windowMs, limit) {
 }
 app.use('/api/v1', limiter(60 * 1000, 300));
 app.use('/api/v1/auth/register', limiter(60 * 60 * 1000, 5));
+app.use('/api/v1/auth/forgot-password', limiter(60 * 60 * 1000, 5)); // #108 quên mật khẩu: 5 lần / IP / giờ
 app.use('/api/v1/device/pair', limiter(60 * 1000, 10));
 // NFR-15: đăng nhập 10 / phút / IP (CFG-10 đã khóa theo tài khoản; cái này chặn dò nhiều SĐT từ một máy)
 app.use('/api/v1/auth/login', limiter(60 * 1000, 10));

@@ -66,4 +66,7 @@ module.exports = {
   // Nhắc uống thuốc: quá giờ uống bao nhiêu phút chưa bấm "Đã uống" thì tính là bỏ liều; mỗi thuốc tối đa mấy giờ uống / ngày
   MEDICATION_MISSED_MINUTES: 30,
   MEDICATION_MAX_TIMES: 6,
+  // ---------- 21 màn mới (docs/prompts/QUY-UOC-CHUNG.md mục 6) ----------
+  // Phần 1: lịch sử đăng nhập (login_histories) tự xóa sau chừng này ngày (TTL)
+  LOGIN_HISTORY_DAYS: 90,
 };

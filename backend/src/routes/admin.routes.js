@@ -127,4 +127,16 @@ router.post(
 router.get('/stats', /* #swagger.tags = ['Admin'] */ controller.stats);
 router.get('/stats/export', /* #swagger.tags = ['Admin'] */ controller.exportStats);
 
+// ---------- Phần 1: cấp lại mật khẩu (C16) ----------
+// #109 Yêu cầu quên mật khẩu (?status=PENDING|DONE|REJECTED&page=&size=), mới nhất trước
+router.get('/password-requests', /* #swagger.tags = ['Admin'] */ controller.listPasswordRequests);
+// #110 Cấp mật khẩu tạm (hiện 1 lần) · #111 từ chối kèm lý do
+router.post('/password-requests/:id/approve', /* #swagger.tags = ['Admin'] */ controller.approvePasswordRequest);
+router.post(
+  '/password-requests/:id/reject',
+  // #swagger.tags = ['Admin']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { reason: 'Gọi lại không đúng chủ tài khoản' } } } } */
+  controller.rejectPasswordRequest,
+);
+
 module.exports = router;
