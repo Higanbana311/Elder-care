@@ -2,6 +2,7 @@
 const authService = require('../services/auth.service');
 const adminService = require('../services/admin.service');
 const billingService = require('../services/billing.service');
+const vouchersService = require('../services/vouchers.service');
 const wearablesService = require('../services/wearables.service');
 const camerasService = require('../services/cameras.service');
 const notWornService = require('../services/notWorn.service');
@@ -53,6 +54,9 @@ module.exports = {
   packageHistory: handle((u, req) => billingService.adminPackageHistory(u, req.params.id)),
   packageSubscribers: handle((u, req) => billingService.adminPackageSubscribers(u, req.params.id)),
   listPayments: handle((u, req) => billingService.adminListPayments(u, req.query)),
+  listVouchers: handle((u, req) => vouchersService.adminList(u, req.query)),
+  createVoucher: handle((u, req) => vouchersService.adminCreate(u, req.body), 201),
+  updateVoucher: handle((u, req) => vouchersService.adminUpdate(u, req.params.id, req.body)),
   listWearables: handle((u, req) => wearablesService.adminList(u, req.query)),
   createWearable: handle((u, req) => wearablesService.adminCreate(u, req.body), 201),
   importWearables: handle((u, req) => wearablesService.adminImport(u, req.body)),

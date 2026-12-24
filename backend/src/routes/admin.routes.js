@@ -1,4 +1,4 @@
-// /api/v1/admin — api-spec #59–#76, #116 (CMS Admin). Chỉ tài khoản ADMIN.
+// /api/v1/admin — api-spec #59–#76, #116, #118–#120 (CMS Admin). Chỉ tài khoản ADMIN.
 const express = require('express');
 const controller = require('../controllers/admin.controller');
 
@@ -72,6 +72,21 @@ router.get('/packages/:id/subscribers', /* #swagger.tags = ['Admin'] */ controll
 
 // #116 Giao dịch (?q=mã đơn / SĐT / tên người mua&status=&provider=&from=&to=&page=&size=), kèm paidTotal
 router.get('/payments', /* #swagger.tags = ['Admin'] */ controller.listPayments);
+
+// #118 Mã giảm giá · #119 tạo · #120 sửa (không đổi chữ của mã)
+router.get('/vouchers', /* #swagger.tags = ['Admin'] */ controller.listVouchers);
+router.post(
+  '/vouchers',
+  // #swagger.tags = ['Admin']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { code: 'GIAM10', description: 'Giảm 10% dịp Tết', type: 'PERCENT', value: 10, minAmount: 0, startDate: '2026-12-01T00:00:00.000Z', endDate: '2027-01-31T00:00:00.000Z', usageLimit: 100, active: true } } } } */
+  controller.createVoucher,
+);
+router.put(
+  '/vouchers/:id',
+  // #swagger.tags = ['Admin']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { description: 'Giảm 10% dịp Tết', type: 'PERCENT', value: 10, minAmount: 0, startDate: '2026-12-01T00:00:00.000Z', endDate: '2027-01-31T00:00:00.000Z', usageLimit: 100, active: true } } } } */
+  controller.updateVoucher,
+);
 
 // #69 Kho vòng tay (?status=IN_STOCK|ASSIGNED|PENDING_CHECK|BROKEN|LOST&q=) · #70 nhập vòng
 // #71 báo hỏng / báo mất / thu hồi / sửa xong / tìm thấy (vòng "Chờ kiểm tra" không đổi ở đây — nhân viên cập nhật)

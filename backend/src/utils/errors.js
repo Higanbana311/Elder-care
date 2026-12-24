@@ -18,6 +18,8 @@ const ERRORS = {
   PLAN_REQUIRED: { status: 403, message: 'Tính năng cần gói Advanced còn hiệu lực' },
   PACKAGE_INACTIVE: { status: 409, message: 'Gói này đã ngừng bán' },
   SUBSCRIPTION_TIER_CONFLICT: { status: 409, message: 'Gói hiện tại còn hạn. Chỉ gia hạn được cùng loại gói.' },
+  VOUCHER_INVALID: { status: 409, message: 'Mã giảm giá không dùng được cho đơn này' },
+  VOUCHER_CODE_EXISTS: { status: 409, message: 'Mã giảm giá đã tồn tại' },
   ELDER_HAS_ACTIVE_SUBSCRIPTION: { status: 409, message: 'Không thể xóa khi còn gói hiệu lực hoặc sự cố đang mở' },
   RESPONDER_NOT_AVAILABLE: { status: 409, message: 'Nhân viên hiện trường không còn rảnh. Vui lòng chọn người khác.' },
   INCIDENT_CLOSED: { status: 409, message: 'Sự cố đã đóng' },

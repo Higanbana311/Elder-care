@@ -62,4 +62,6 @@ module.exports = {
 
   // CFG-09: đơn thanh toán chờ IPN quá chừng này phút thì hiện là hết hạn (FR-21)
   PAYMENT_PENDING_MINUTES: 15,
+  // Số tiền phải trả thấp nhất sau khi dùng mã giảm giá (VND)
+  MIN_PAY_AMOUNT: 10000,
 };
