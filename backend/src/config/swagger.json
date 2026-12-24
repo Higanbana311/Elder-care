@@ -871,7 +871,8 @@
                 "packageId": "id-gói",
                 "provider": "VNPAY",
                 "acceptTerms": true,
-                "acceptCamera": true
+                "acceptCamera": true,
+                "voucherCode": "GIAM10"
               }
             }
           }
@@ -1691,6 +1692,88 @@
         "responses": {
           "default": {
             "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/vouchers": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "code": "GIAM10",
+                "description": "Giảm 10% dịp Tết",
+                "type": "PERCENT",
+                "value": 10,
+                "minAmount": 0,
+                "startDate": "2026-12-01T00:00:00.000Z",
+                "endDate": "2027-01-31T00:00:00.000Z",
+                "usageLimit": 100,
+                "active": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/vouchers/{id}": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "description": "",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "description": "Giảm 10% dịp Tết",
+                "type": "PERCENT",
+                "value": 10,
+                "minAmount": 0,
+                "startDate": "2026-12-01T00:00:00.000Z",
+                "endDate": "2027-01-31T00:00:00.000Z",
+                "usageLimit": 100,
+                "active": true
+              }
+            }
           }
         }
       }
@@ -3060,6 +3143,19 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/vouchers/available": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "description": "",
         "responses": {
           "200": {
             "description": "OK"

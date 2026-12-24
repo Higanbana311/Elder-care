@@ -41,7 +41,7 @@ Trong database chỉ có `PENDING`, `PAID`, `FAILED`. **Không có** `EXPIRED`.
 | `paymentStatus(p)` | Lúc **hiện**: đơn `PENDING` tạo quá 15 phút (`PAYMENT_PENDING_MINUTES`) → trả ra `EXPIRED` |
 | `statusFilter(status)` | Lúc **lọc**: `EXPIRED` → tìm `PENDING` + tạo quá 15 phút · `PENDING` → tìm `PENDING` + tạo trong 15 phút |
 
-Hai hàm phải dùng cùng mốc 15 phút. Nếu không, bấm lọc "Chờ thanh toán" sẽ thấy lẫn đơn ghi "Hết hạn".
+Hai hàm lấy cùng một mốc từ `pendingDeadline()`. Nếu dùng hai mốc khác nhau, bấm lọc "Chờ thanh toán" sẽ thấy lẫn đơn ghi "Hết hạn".
 
 Không lưu `EXPIRED` vào database vì IPN tới muộn vẫn được kích hoạt gói (FR-22).
 
@@ -55,7 +55,7 @@ Không lưu `EXPIRED` vào database vì IPN tới muộn vẫn được kích ho
 | 2 | `f27…dart` → `load()` → `fetchPage(1)` | `callApi('GET', '/payments?page=1&size=20')` |
 | 3 | `payments.routes.js` → `controller.listPayments` | `checkLogin()` lấy người đang đăng nhập |
 | 4 | `billing.service.js` → `listPayments()` | Kiểm vai trò `FAMILY` → kiểm bộ lọc → tìm `payments` có `userId` = **mình**, mới nhất trước |
-| 5 | `toPaymentItems()` | Tra thêm tên gói, tên người cao tuổi; tính trạng thái |
+| 5 | `populate(PAYMENT_DETAILS)` → `toPaymentItem()` | `populate`: đơn chỉ lưu id, nhờ MongoDB lấy luôn tên gói và tên người cao tuổi. `toPaymentItem`: chọn các trường trả về, tính trạng thái |
 | 6 | F27 | Hiện mỗi đơn: tên gói, người cao tuổi, giờ tạo, số phải trả, trạng thái |
 
 ### Bấm một trạng thái ở hàng trên cùng
@@ -101,9 +101,9 @@ F27 nhưng bấm vào F28 lại lỗi.
 | 1 | `C17PaymentsPage.jsx` → `useEffect` | Ghép bộ lọc thành đường dẫn → `callApi('GET', '/admin/payments?…')`. Chạy lại mỗi khi đổi bộ lọc hoặc đổi trang |
 | 2 | `admin.routes.js` → `admin.controller.js` → `handle()` | `checkLogin()` rồi gọi service |
 | 3 | `billing.service.js` → `adminListPayments()` | `requireAdmin()` → kiểm bộ lọc |
-| 4 | — ô tìm kiếm `q` | Tìm trong mã đơn, **hoặc** SĐT (`users`), **hoặc** tên (`profiles`) của người mua |
-| 5 | — các ô lọc khác | Mỗi ô thêm một điều kiện vào `conds`; `$and` bắt đơn phải thỏa **tất cả** |
-| 6 | — `paidTotal` | `Payment.aggregate`: cùng bộ lọc + `status: 'PAID'` → cộng `amount` |
+| 4 | `adminPaymentFilter()` — ô tìm kiếm `q` | Tìm trong mã đơn, **hoặc** SĐT (`users`), **hoặc** tên (`profiles`) của người mua |
+| 5 | — các ô lọc khác | Mỗi ô thêm một điều kiện vào `conditions`; `$and` bắt đơn phải thỏa **tất cả** |
+| 6 | `sumPaid()` | `Payment.aggregate`: cùng bộ lọc + `status: 'PAID'` → cộng `amount` |
 | 7 | C17 | Hiện bảng và "Đã thu" |
 
 - **"Đã thu"** tính trên **mọi trang** của kết quả lọc, không phải chỉ 20 dòng đang thấy.

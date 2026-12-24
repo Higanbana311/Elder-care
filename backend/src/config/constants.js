@@ -69,4 +69,6 @@ module.exports = {
   // ---------- 21 màn mới (docs/prompts/QUY-UOC-CHUNG.md mục 6) ----------
   // Phần 1: lịch sử đăng nhập (login_histories) tự xóa sau chừng này ngày (TTL)
   LOGIN_HISTORY_DAYS: 90,
+  // Số tiền phải trả thấp nhất sau khi dùng mã giảm giá (VND)
+  MIN_PAY_AMOUNT: 10000,
 };
