@@ -8,7 +8,7 @@
 import { App, Button, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { callApi } from '../../api.js'
+import { PAGE_SIZE, callApi } from '../../api.js'
 import { formatDate } from '../../labels.js'
 import PlanTag from '../../PlanTag.jsx'
 
@@ -36,7 +36,7 @@ export default function C13AssignPage() {
     const id = ++latest.current
     setLoading(true)
     try {
-      let path = `/admin/elders?assigned=${tab}&page=${page}`
+      let path = `/admin/elders?assigned=${tab}&page=${page}&size=${PAGE_SIZE}`
       if (tab === 'true' && monitorId) path += `&monitorId=${monitorId}`
       const [list, todo] = await Promise.all([callApi('GET', path), callApi('GET', '/admin/elders?assigned=false&size=1')])
       if (id !== latest.current) return
@@ -179,7 +179,7 @@ export default function C13AssignPage() {
         columns={columns}
         dataSource={result.items}
         rowSelection={{ selectedRowKeys: selected, onChange: select, preserveSelectedRowKeys: true }}
-        pagination={{ current: page, pageSize: 20, total: result.total, onChange: setPage, showSizeChanger: false }}
+        pagination={{ current: page, pageSize: PAGE_SIZE, total: result.total, onChange: setPage, showSizeChanger: false }}
         locale={{ emptyText: tab === 'false' ? 'Không có người cao tuổi cần phân công' : 'Không có dữ liệu' }}
       />
     </>

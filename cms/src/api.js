@@ -67,3 +67,6 @@ export async function callApi(method, path, body, token = localStorage.getItem('
   }
   throw new ApiError(err.code, err.message, err.details)
 }
+
+// Số dòng mỗi trang của các bảng phân trang server (backend nhận 1–100)
+export const PAGE_SIZE = 20

@@ -4,11 +4,10 @@
 import { App, DatePicker, Select, Space, Table, Tag, Timeline, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { callApi } from '../../api.js'
+import { PAGE_SIZE, callApi } from '../../api.js'
 import { formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
 
-const PAGE_SIZE = 20
 
 // Kết quả → [nhãn, màu]. REMOVED = vòng bị gỡ khỏi NCT trước khi kiểm tra xong (resolution trống)
 export const CHECK_RESULT = {

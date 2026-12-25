@@ -14,11 +14,10 @@
 //   Đổi bộ lọc trạng thái để xem các yêu cầu đã cấp / đã từ chối (ai xử lý, lúc nào, lý do).
 import { App, Button, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
-import { callApi } from '../../api.js'
+import { PAGE_SIZE, callApi } from '../../api.js'
 import { PASSWORD_REQUEST_LABELS, formatTime } from '../../labels.js'
 import { showTempPassword, statusTag } from './UserActions.jsx'
 
-const PAGE_SIZE = 20
 const ROLE_LABELS = { FAMILY: 'Người thân', RESPONDER: 'Nhân viên hiện trường' }
 const STATUS_COLORS = { PENDING: 'orange', DONE: 'green', REJECTED: 'red' }
 const STATUS_OPTIONS = Object.entries(PASSWORD_REQUEST_LABELS).map(([value, label]) => ({ value, label }))

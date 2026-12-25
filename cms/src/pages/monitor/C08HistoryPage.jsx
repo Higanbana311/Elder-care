@@ -4,10 +4,9 @@
 import { App, DatePicker, Select, Space, Table, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { callApi } from '../../api.js'
+import { PAGE_SIZE, callApi } from '../../api.js'
 import { RESULT_LABELS, SOURCE_LABELS, formatTime } from '../../labels.js'
 
-const PAGE_SIZE = 20
 const options = (labels) => Object.entries(labels).map(([value, label]) => ({ value, label }))
 
 // "35 phút" / "2 giờ 5 phút" từ lúc phát hiện tới lúc đóng

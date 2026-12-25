@@ -4,7 +4,7 @@
 // gói dịch vụ, thiết bị (máy NCT, vòng tay, camera) — FamilyElderCard. Không có dữ liệu sức khỏe.
 import { App, Descriptions, Drawer, Input, Select, Space, Table, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
-import { callApi } from '../../api.js'
+import { PAGE_SIZE, callApi } from '../../api.js'
 import { formatTime } from '../../labels.js'
 import FamilyElderCard from './FamilyElderCard.jsx'
 import UserActions, { statusTag } from './UserActions.jsx'
@@ -18,7 +18,7 @@ export default function C09UsersPage() {
   const { message } = App.useApp()
 
   const load = useCallback(() => {
-    const query = new URLSearchParams({ role: 'FAMILY', page })
+    const query = new URLSearchParams({ role: 'FAMILY', page, size: PAGE_SIZE })
     if (q) query.set('q', q)
     if (status) query.set('status', status)
     callApi('GET', '/admin/users?' + query)
@@ -99,7 +99,7 @@ export default function C09UsersPage() {
         loading={data === null}
         columns={columns}
         dataSource={data?.items ?? []}
-        pagination={{ current: page, pageSize: 20, total: data?.total ?? 0, onChange: setPage, showSizeChanger: false }}
+        pagination={{ current: page, pageSize: PAGE_SIZE, total: data?.total ?? 0, onChange: setPage, showSizeChanger: false }}
         onRow={(u) => ({ onClick: () => openDetail(u.id), style: { cursor: 'pointer' } })}
         locale={{ emptyText: 'Chưa có người dùng' }}
       />
