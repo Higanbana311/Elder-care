@@ -134,21 +134,26 @@ async function listForMonitor(user) {
   if (user.role !== 'MONITOR') throw new AppError('FORBIDDEN');
   const elders = await Elder.find({ status: 'ACTIVE', $or: [{ assignedTo: user._id }, { assignedTo: null }] }).sort({ fullName: 1 });
   const open = await incidentsService.openOf(elders.map((e) => e._id));
-  const items = [];
-  for (const e of elders) {
-    const plan = await billingService.activePlan(e._id);
-    if (!e.assignedTo && !plan) continue; // NCT chưa phân công chỉ hiện khi có gói còn hiệu lực
-    const band = await wearablesService.assignedOf(e._id);
-    items.push({
-      ...toSummary(e, plan, open.get(e.id) || null),
-      latestHeartRate: band ? await heartRateService.latestOf(e._id) : null,
-      deviceState: e.device ? deviceState(e.device.lastSeenAt) : null,
-      wearableState: band ? wearablesService.toWearable(band).state : null,
-      wearableStatus: band ? band.status : null, // ASSIGNED | PENDING_CHECK ("Chờ kiểm tra" — C04 hiện nhãn)
-      cameraStates: await camerasService.briefOfElder(e._id),
-    });
-  }
-  return openFirst(items);
+  // Promise.all: hỏi database cho mọi NCT cùng lúc, không chờ xong người này mới sang người kia (thứ tự theo tên vẫn giữ nguyên)
+  const items = await Promise.all(
+    elders.map(async (e) => {
+      const [plan, band, cameraStates] = await Promise.all([
+        billingService.activePlan(e._id),
+        wearablesService.assignedOf(e._id),
+        camerasService.briefOfElder(e._id),
+      ]);
+      if (!e.assignedTo && !plan) return null; // NCT chưa phân công chỉ hiện khi có gói còn hiệu lực
+      return {
+        ...toSummary(e, plan, open.get(e.id) || null),
+        latestHeartRate: band ? await heartRateService.latestOf(e._id) : null,
+        deviceState: e.device ? deviceState(e.device.lastSeenAt) : null,
+        wearableState: band ? wearablesService.toWearable(band).state : null,
+        wearableStatus: band ? band.status : null, // ASSIGNED | PENDING_CHECK ("Chờ kiểm tra" — C04 hiện nhãn)
+        cameraStates,
+      };
+    }),
+  );
+  return openFirst(items.filter(Boolean)); // bỏ các NCT trả null ở trên
 }
 
 // #11 POST /elders
