@@ -14,6 +14,7 @@ function encrypt(text) {
 }
 
 function decrypt(blob) {
+  if (!blob.startsWith('v1:')) return blob; // dữ liệu cũ lưu trước khi có mã hóa → trả nguyên văn, không báo lỗi
   const [, iv, tag, encrypted] = blob.split(':');
   const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'));
   decipher.setAuthTag(Buffer.from(tag, 'base64'));

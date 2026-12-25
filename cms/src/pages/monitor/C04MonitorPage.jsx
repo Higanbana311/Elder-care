@@ -2,7 +2,7 @@
 // API: #51 GET /monitor/elders. Tải lại khi có incident.* / elder.updated và mỗi 3 giây (cả danh sách nên không theo CFG-04 = 1 giây).
 // Chạm dòng → C05 (chi tiết NCT, nút "Tạo sự cố"); nút "Xử lý" ở dòng có sự cố → C07.
 import { App, Button, Input, Table, Tag, Typography } from 'antd'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { callApi } from '../../api.js'
 import { errorWithRetry } from '../../ErrorBlock.jsx'
@@ -17,11 +17,15 @@ export default function C04MonitorPage() {
   const [q, setQ] = useState('')
   const { message } = App.useApp()
   const navigate = useNavigate()
+  const loading = useRef(false) // đang có lượt tải chưa xong
 
   const load = useCallback(() => {
+    if (loading.current) return // không gọi chồng; lượt 3 giây kế tiếp sẽ lấy dữ liệu mới
+    loading.current = true
     callApi('GET', '/monitor/elders')
       .then(setElders)
       .catch((e) => errorWithRetry(message, e, load))
+      .finally(() => (loading.current = false))
   }, [message])
 
   useEffect(() => {
