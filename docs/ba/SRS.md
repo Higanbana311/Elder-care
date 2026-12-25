@@ -1,10 +1,13 @@
 # SRS — ElderCare: Theo dõi sức khỏe, cảnh báo & xử lý sự cố cho người cao tuổi
 
-| Phiên bản | v2.4 | Ngày | 2026-12-17 | Người viết | BA | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
+| Phiên bản | v2.4.1 | Ngày | 2026-12-25 | Người viết | BA | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
 |-----------|------|------|------------|------------|----|-----------|------------------------|
 
 Tài liệu gốc: [BRD v2.0](BRD.md). SRS đặc tả **cái gì** hệ thống phải làm, đủ để dev code và tester viết test case.
 Công nghệ do SA chốt ở `techstack.md` / `HLD.md`.
+
+> **v2.4.1 (2026-12-25 — D-67):** **NFR-13** chỉ còn yêu cầu mã hóa địa chỉ RTSP camera; CCCD, tiền sử bệnh, kết quả khám, lịch thuốc lưu chữ thường.
+> Sửa theo: §2 dữ liệu nhạy cảm, FR-10, FR-11, bảng dữ liệu.
 
 > **v2.4 (2026-12-17 — rà code nhánh `dev`, sửa tài liệu theo code):** (1) **Bỏ FR-03 TOTP** — code bỏ 2026-12-09, Admin
 > đăng nhập chỉ bằng SĐT + mật khẩu; bỏ V-TOTP, `AUTH_TOTP_INVALID`, màn C02. (2) **QT-13:** mật khẩu tạm **không còn chặn API**
@@ -129,7 +132,7 @@ flowchart LR
 - Chỉ Android (minSdk ở techstack). Camera IP hỗ trợ RTSP (cùng mạng máy chủ) hoặc camera Wi-Fi **Imou** qua cloud của hãng (mạng nào cũng được). Vòng tay BLE qua máy NCT.
 - **Không OTP, không SMS, server không gọi thoại** (D-05, D-46). Push qua **FCM**, code tối giản (D-50).
 - Thanh toán VNPay / MoMo **sandbox**; chỉ kích hoạt từ IPN hợp lệ.
-- Dữ liệu nhạy cảm (hồ sơ y tế, nhịp tim, hình ảnh): đồng ý của người thân, mã hóa, phân quyền theo phân công.
+- Dữ liệu nhạy cảm (hồ sơ y tế, nhịp tim, hình ảnh): đồng ý của người thân, phân quyền theo phân công (không mã hóa từng trường — D-67).
 
 ### 2.4 Giả định & phụ thuộc
 - PC dự án chạy backend, CSDL, dịch vụ AI, máy chủ xem trực tiếp; ra Internet qua tunnel HTTPS (techstack).
@@ -390,13 +393,13 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
 - **Danh sách (F04):** thẻ mỗi NCT: tên, tuổi, **gói hiện tại + hạn** (hoặc "Chưa có gói"), máy NCT đã gắn chưa, sự cố đang mở.
 - **Thêm / sửa (F05)** — các ô theo **Giấy khám sức khỏe Mẫu số 03** (phần hành chính + "Tiền sử bệnh"), 6 thẻ:
   1. **Thông tin cá nhân:** họ tên (V-NAME, bắt buộc), giới tính, ngày sinh (V-DOB, bắt buộc), **số CCCD / hộ chiếu** (V-IDNUMBER,
-     không bắt buộc, mã hóa), **nhóm máu** (A / B / AB / O, không bắt buộc — chưa có Rh).
+     không bắt buộc), **nhóm máu** (A / B / AB / O, không bắt buộc — chưa có Rh).
   2. **Nơi ở và liên lạc:** **địa chỉ** (bắt buộc, ≤ 300 ký tự — dùng cho cứu hộ), SĐT NCT (V-PHONE, không bắt buộc).
   3. **Tiền sử bản thân:** tick nhiều trong **đủ 21 bệnh, tật** của Mẫu số 03 (đúng thứ tự trên giấy, hiển thị theo 7 nhóm) +
      ô "Bệnh khác (ghi rõ)" (mục 22, V-TEXT).
   4. **Tiền sử gia đình** (câu hỏi Có / Không + ô chữ, V-TEXT). 5. **Đang điều trị** — bệnh, thuốc, liều (Có / Không + ô chữ).
   6. **Ghi chú cho trung tâm** (V-TEXT). Lưu → F06 (thêm) / màn trước (sửa).
-  Tiền sử bệnh (5 trường cuối) mã hóa khi lưu; hiện ở F06 (tóm tắt), F08, C05, C07 và R02 (nhân viên hiện trường — nhóm máu,
+  Tiền sử bệnh hiện ở F06 (tóm tắt), F08, C05, C07 và R02 (nhân viên hiện trường — nhóm máu,
   bệnh, thuốc đang dùng). Dữ liệu cũ dùng mã gộp (`NEURO_MENTAL`, `SENSORY`) tự đổi sang mã mới khi đọc.
 - **Xóa:** theo QT-12; vi phạm → `ELDER_HAS_ACTIVE_SUBSCRIPTION`. Hỏi xác nhận "Xóa hồ sơ {tên}? Máy NCT sẽ bị gỡ, camera và
   hồ sơ y tế bị xóa."
@@ -413,8 +416,8 @@ tiêu chí chấp nhận (**AC**, Given–When–Then). Cột dữ liệu: colle
   nội tiết, cơ - xương - khớp, thần kinh, tâm thần, ngoại khoa, da liễu, mắt, tai - mũi - họng, răng - hàm - mặt; **III. Cận lâm
   sàng** — huyết học, đường máu, urê, creatinin, GOT, GPT, nước tiểu, X-quang tim phổi, khác; **IV. Kết luận** + **phân loại sức
   khỏe** I–V (Bộ Y tế). Mọi ô kết quả không bắt buộc (V-TEXT với ô chữ) nhưng phải có **ít nhất một kết quả hoặc ảnh giấy khám**
-  ("Nhập ít nhất một kết quả khám hoặc đính kèm ảnh giấy khám"). **Tệp** (V-FILE, tùy chọn, Cloudinary — QT-16). Toàn bộ kết
-  quả mã hóa khi lưu. Bản ghi cũ (một đoạn chữ) hiện ở ô Kết luận.
+  ("Nhập ít nhất một kết quả khám hoặc đính kèm ảnh giấy khám"). **Tệp** (V-FILE, tùy chọn, Cloudinary — QT-16). Bản ghi
+  cũ (một đoạn chữ) đã chuyển sang ô Kết luận.
 - **F08:** thẻ **Tiền sử bệnh** (từ hồ sơ NCT — FR-10, nút Sửa → F05) rồi danh sách lần khám, mới nhất trước (ngày, nơi khám,
   nhãn phân loại, huyết áp — đỏ khi ≥ 140/90, mạch, BMI, đường máu, kết luận, 📎). F09 thêm/sửa theo 4 mục; xóa có xác nhận
   (xóa luôn tệp trên Cloudinary).
@@ -783,7 +786,7 @@ Quy mô tham chiếu (demo — D-07): 20 NCT, 20 người thân, 3 nhân viên t
 | NFR-10 | Sẵn sàng | Backend, AI, máy chủ xem trực tiếp tự khởi động lại khi lỗi; dịch vụ nền máy NCT tự chạy lại sau khởi động máy | BR-11, BR-12 |
 | NFR-11 | Bảo mật truyền tải | HTTPS (TLS ≥ 1.2) và WSS cho mọi kết nối ngoài; API không xác thực chỉ có: đăng ký, đăng nhập, gắn máy bằng mã QR, IPN (xác thực bằng chữ ký) | Ràng buộc |
 | NFR-12 | Xác thực | Mật khẩu băm argon2id; JWT có hạn CFG-13, thu hồi bằng `tokenVersion`; máy NCT bằng khóa thiết bị (lưu băm); khóa tạm CFG-10 cho mọi vai trò (TOTP Admin bỏ 2026-12-09) | BR-02 |
-| NFR-13 | Bảo mật lưu trữ | Mã hóa khi lưu: địa chỉ RTSP camera, kết quả khám (hồ sơ y tế), CCCD + tiền sử bệnh của NCT; Safety Code camera Imou không lưu; media Cloudinary chế độ authenticated + URL có chữ ký (QT-16) | Ràng buộc |
+| NFR-13 | Bảo mật lưu trữ | Mã hóa khi lưu: **địa chỉ RTSP camera** (AES-256-GCM). Kết quả khám, CCCD, tiền sử bệnh, lịch thuốc lưu chữ thường, bảo vệ bằng phân quyền theo từng NCT và ổ đĩa mã hóa sẵn của MongoDB Atlas (D-67); mật khẩu, mã QR, khóa máy lưu dạng băm; Safety Code camera Imou không lưu; media Cloudinary chế độ authenticated + URL có chữ ký (QT-16) | Ràng buộc |
 | NFR-14 | Phân quyền | Mọi API kiểm tra vai trò **và** quan hệ dữ liệu ở server (QT-02); sai → `FORBIDDEN` | BR-15, BR-22 |
 | NFR-15 | Lập trình an toàn | Checklist `ST.TIM.ITC.16`; không bí mật trong mã nguồn / APK; không log PII / dữ liệu sức khỏe; giới hạn tần suất đăng nhập, đăng ký, gắn máy | Ràng buộc |
 | NFR-16 | Quyền riêng tư | Nhịp tim tự xóa sau CFG-08; nhân viên chỉ xem NCT được giao; Admin không xem dữ liệu sức khỏe, **trừ** biểu đồ nhịp tim 24 giờ của NCT đang dùng vòng ở Thiết bị → Vòng tay → Đang dùng (chủ dự án chốt 2026-12-13, bỏ cột lần đo cuối 2026-12-14); dữ liệu không dùng huấn luyện mô hình | BR-15 |
@@ -800,8 +803,8 @@ Quy mô tham chiếu (demo — D-07): 20 NCT, 20 người thân, 3 nhân viên t
 |--------------|-----------|-----------|---------|
 | User | `users` | PII | SĐT, mật khẩu băm, vai trò, trạng thái, Rảnh/Bận (hiện trường) |
 | Profile | `profiles` | PII | Họ tên, ngày sinh (1–1 với User) |
-| Elderly | `elders` | PII + **Nhạy cảm** | Họ tên, ngày sinh, địa chỉ, SĐT, CCCD (mã hóa), tiền sử bệnh (mã hóa); `familyId` (Manages), `assignedTo` (Assign_to), máy NCT |
-| Medical_record | `medical_records` | **Nhạy cảm** | Một lần khám (Mẫu số 03), kết quả mã hóa; tệp trên Cloudinary |
+| Elderly | `elders` | PII + **Nhạy cảm** | Họ tên, ngày sinh, địa chỉ, SĐT, CCCD, tiền sử bệnh; `familyId` (Manages), `assignedTo` (Assign_to), máy NCT |
+| Medical_record | `medical_records` | **Nhạy cảm** | Một lần khám (Mẫu số 03); tệp trên Cloudinary |
 | Camera | `cameras` | Nhạy cảm (RTSP có mật khẩu) | Thuộc NCT (Installed_for); loại RTSP / Imou, serial, trạng thái duyệt |
 | Wearable | `wearables` | — | Mã vòng, model, 5 trạng thái, pin, mốc tháo vòng |
 | *(ngoài ERD)* | `wearable_events` | — | Nhật ký đổi trạng thái vòng (FR-63) |

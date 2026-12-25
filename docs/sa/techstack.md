@@ -1,7 +1,9 @@
 # Techstack — ElderCare
 
-| Phiên bản | v2.4 | Ngày | 2026-12-17 | Người viết | SA | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
+| Phiên bản | v2.4.1 | Ngày | 2026-12-25 | Người viết | SA | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
 |-----------|------|------|------------|------------|----|-----------|------------------|
+
+> **v2.4.1 (2026-12-25 — D-67):** mã hóa từng trường chỉ còn dùng cho `rtspUrl`.
 
 > **v2.4 (2026-12-17 — đối chiếu `package.json`, `pubspec.yaml`, `requirements.txt` và cách chạy thật):** **bỏ** `otplib` /
 > `qrcode` (TOTP bỏ 2026-12-09), `pino` (log bằng `console`), `flutter_riverpod`, `go_router`, `fl_chart` (biểu đồ vẽ tay bằng
@@ -65,7 +67,7 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 | Realtime CMS ⏳ | **Socket.IO** (`socket/index.js`) | **4.8.x** | Cảnh báo sự cố phải hiện **ngay** trên CMS; phòng `user:<id>` và `monitors`; sự kiện chỉ để CMS làm mới REST. 1 instance → không cần Redis adapter | Polling 5 s (dùng làm dự phòng 30 s ở C06) | FR-43, NFR-01 | ✅ |
 | Lưu media ⏳ | **Cloudinary** SDK `cloudinary` | **2.x** | Actor trong RDS; miễn phí 25 credit/tháng đủ demo; `upload_stream` từ buffer, `type: 'authenticated'` + `cloudinary.url(publicId, {sign_url, type:'authenticated', expires_at})` → URL có chữ ký 1 giờ (QT-16). Code gói trong `utils/media.js` (3 hàm: upload, signedUrl, destroy) | Ổ đĩa PC + AES (v1.x — phải tự phục vụ file và phân quyền tải); MinIO | FR-11, FR-30, NFR-13 | ⏳ |
 | Nhận tệp ⏳ | `multer` (memoryStorage, giới hạn 5 MB ảnh/PDF; 20 MB clip từ AI) | **2.x** | Chuẩn của Express cho multipart; không ghi đĩa tạm | busboy thuần | FR-11, FR-30 | ⏳ |
-| Mã hóa trường | `node:crypto` AES-256-GCM, khóa trong `.env` | — | 2 hàm `encrypt/decrypt` trong `utils/crypto.js` cho `rtspUrl`, kết quả khám (`exam`), CCCD + tiền sử bệnh NCT | Mongo CSFLE (cần Enterprise / Atlas) | NFR-13 | ✅ |
+| Mã hóa trường | `node:crypto` AES-256-GCM, khóa trong `.env` | — | 2 hàm `encrypt/decrypt` trong `utils/crypto.js`, chỉ dùng cho `rtspUrl` (D-67) | Mongo CSFLE (cần Enterprise / Atlas) | NFR-13 | ✅ |
 | Thanh toán | **VNPay** API 2.1.0 (sandbox) + **MoMo** API v2 `captureWallet` (test); ký bằng `node:crypto` | — | Không SDK; 2 endpoint IPN; kích hoạt **chỉ khi IPN hợp lệ** | PayOS, Stripe | FR-21, FR-22, NFR-07 | ✅ |
 | Kiểm thiết bị offline ⏳ | **Một `setInterval` 60 giây** trong `jobs/deviceMonitor.js` | — | Chỉ việc duy nhất cần định kỳ: phát hiện vòng tay / máy NCT chuyển sang mất kết nối để gửi `DEVICE_OFFLINE` (QT-10). Hạn gói, hạn đơn, hạn QR **tính khi đọc** — không cần job | Collection `jobs` + `node-cron` (v1.x — bỏ) | FR-33 | ⏳ |
 | Validate input | Tự viết `utils/validators.js` (không thư viện) | — | Gọi ở đầu hàm service, sai → `throw AppError('VALIDATION_ERROR')`; service chỉ lấy trường cần dùng nên trường lạ bị bỏ | `express-validator` 7 (bỏ 2026-12-07 cho dễ đọc), Joi, Zod | NFR-15 | ✅ |
@@ -153,7 +155,7 @@ Thành phần không cần cho demo ghi **Không áp dụng** kèm lý do.
 |---|--------|-----------|------------|
 | RT-01 | YOLO26 giấy phép AGPL-3.0 | Thương mại phải mở mã | Đồ án phi thương mại → chấp nhận |
 | RT-02 | Giấy phép `flutter_blue_plus` cho tổ chức thương mại | — | Dự phòng `flutter_reactive_ble` |
-| RT-03 | Mã hóa khi lưu | NFR-13 | Atlas mã hóa ổ đĩa sẵn; thêm AES-GCM tầng ứng dụng cho trường nhạy cảm (CR-04) |
+| RT-03 | Mã hóa khi lưu | NFR-13 | Atlas mã hóa ổ đĩa sẵn; AES-GCM tầng ứng dụng chỉ cho địa chỉ RTSP camera (D-67) |
 | RT-04 | MongoDB thiếu khóa ngoại | Dữ liệu mồ côi, điều trùng người | Kiểm tra trong service; unique index; cập nhật có điều kiện; transaction cho IPN |
 | RT-05 | Một PC chạy tất cả; IPN tới lúc PC tắt | Mất IPN | Cổng gửi lại IPN; IPN hợp lệ tới muộn vẫn kích hoạt |
 | RT-06 | Tailscale Funnel giới hạn băng thông | Xem trực tiếp chậm | Phiên xem ≤ 5 phút |

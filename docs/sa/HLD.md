@@ -1,7 +1,9 @@
 # HLD — ElderCare
 
-| Phiên bản | v2.4 | Ngày | 2026-12-17 | Người viết | SA | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
+| Phiên bản | v2.4.1 | Ngày | 2026-12-25 | Người viết | SA | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
 |-----------|------|------|------------|------------|----|-----------|------------------|
+
+> **v2.4.1 (2026-12-25 — D-67):** chỉ còn địa chỉ RTSP camera được mã hóa từng trường.
 
 > **v2.4 (2026-12-17 — rà code `dev`, sửa theo cách hệ thống đang chạy):** **bỏ TOTP** (ADR-25 sửa — code bỏ 2026-12-09);
 > **camera Imou qua cloud** + backend chuyển tiếp HLS (ADR-30); **Admin duyệt camera**; **kiểm tra vòng "Chờ kiểm tra"** tách
@@ -284,7 +286,7 @@ tới Admin + NV theo dõi.
 - CMS và app dùng cùng `POST /auth/login`, phân biệt bằng `channel` (CMS chỉ nhận `ADMIN`/`MONITOR`; app chỉ `FAMILY`/`RESPONDER`).
 
 ### 7.2 Bảo vệ dữ liệu
-- AES-256-GCM (`utils/crypto.js`) cho `cameras.rtspUrl`, `medical_records.exam`, `elders.idNumberEnc` / `conditions` / `otherCondition` / `familyHistory` / `treatment`. Safety Code camera Imou không lưu.
+- AES-256-GCM (`utils/crypto.js`) chỉ cho `cameras.rtspUrl`. Hồ sơ y tế, CCCD, tiền sử bệnh, lịch thuốc lưu chữ thường, bảo vệ bằng phân quyền (D-67). Safety Code camera Imou không lưu.
 - Media Cloudinary `authenticated`, API chỉ trả URL có chữ ký 1 giờ (QT-16).
 - Push không PII (QT-15); nội dung có tên NCT chỉ nằm ở bản ghi `notifications` (xem sau đăng nhập). Log bằng `console` — code
   không log mật khẩu / RTSP / hồ sơ y tế (không có thư viện log riêng).

@@ -115,7 +115,7 @@ const DATA = {
       {id:"mtx", name:"MediaMTX", status:"change", techs:["RTSP → HLS","sourceOnDemand","auth hook"], serves:"FR-41", desc:"Chỉ cho camera RTSP (container Docker riêng). Backend khai path cam_<id> cho camera bật + đã duyệt; người thân và NV theo dõi được giao xem 5 phút / phiên; mỗi yêu cầu được backend xác thực. Camera Imou không qua MediaMTX."}
     ]},
     { id:"L4", name:"Dữ liệu", note:"trên PC + Cloudinary", blocks:[
-      {id:"mongo", name:"MongoDB Atlas M0 (MongoDB 8.0)", status:"change", techs:["Atlas M0 (cloud)","Replica set","Time-series","TTL index"], desc:"CR-04: CSDL trên Atlas, ngoài PC; chỉ IP trong Network Access kết nối được. 17 collection (14 theo ERD RDS + package_histories, wearable_events, wearable_reports); transaction cho IPN, điều người, hoàn tất nhiệm vụ; trường nhạy cảm mã hóa AES-256-GCM."},
+      {id:"mongo", name:"MongoDB Atlas M0 (MongoDB 8.0)", status:"change", techs:["Atlas M0 (cloud)","Replica set","Time-series","TTL index"], desc:"CR-04: CSDL trên Atlas, ngoài PC; chỉ IP trong Network Access kết nối được. 17 collection (14 theo ERD RDS + package_histories, wearable_events, wearable_reports); transaction cho IPN, điều người, hoàn tất nhiệm vụ; địa chỉ RTSP camera mã hóa AES-256-GCM."},
       {id:"cld", name:"Cloudinary", status:"new", techs:["authenticated","URL ký 1 giờ"], desc:"Ảnh / clip sự cố và tệp hồ sơ y tế; chỉ backend giữ khóa (thay kho tệp mã hóa trên volume)."}
     ]},
     { id:"L5", name:"Tích hợp ngoài", note:"bên ngoài hệ thống", blocks:[

@@ -1,7 +1,9 @@
 # BRD — ElderCare: Theo dõi sức khỏe, cảnh báo & xử lý sự cố cho người cao tuổi
 
-| Phiên bản | v2.4 | Ngày | 2026-12-17 | Người viết | BA | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
+| Phiên bản | v2.4.1 | Ngày | 2026-12-25 | Người viết | BA | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
 |-----------|------|------|------------|------------|----|-----------|------------------------|
+
+> **v2.4.1 (2026-12-25 — D-67):** bỏ mã hóa từng trường ở lịch thuốc, CCCD, tiền sử bệnh, kết quả khám; chỉ còn địa chỉ RTSP camera.
 
 > **v2.4 (2026-12-17 — rà code, sửa phạm vi theo những gì nhóm đã làm):** bỏ **TOTP** Admin (D-61); NCT tự hủy sự cố bằng nút
 > **"Tôi ổn"** (D-62); hồ sơ NCT / hồ sơ y tế theo **Giấy khám sức khỏe Mẫu số 03** (D-63); **camera Wi-Fi Imou** qua cloud + **Admin
@@ -229,7 +231,7 @@ flowchart LR
 
 - **Dữ liệu cá nhân nhạy cảm:** hồ sơ y tế, nhịp tim, hình ảnh trong nhà (Luật Bảo vệ dữ liệu cá nhân 2025, NĐ 13/2023)
   → người thân **đồng ý điều khoản** khi đăng ký tài khoản và **đồng ý cho trung tâm xem camera** khi mua gói; mã hóa
-  trường nhạy cảm; phân quyền theo phân công.
+  địa chỉ camera; phân quyền theo phân công (D-67).
 - **Thanh toán:** theo tài liệu chính thức VNPay / MoMo; xác minh chữ ký; không lưu thông tin thẻ/ví; bản demo **sandbox**.
 - **Lập trình an toàn:** Web/backend theo `ST.TIM.ITC.16`.
 - **Nền tảng:** chỉ **Android** (D-04). **Camera:** IP hỗ trợ **RTSP** (D-01). **Vòng tay:** BLE qua điện thoại NCT.
@@ -267,7 +269,7 @@ flowchart LR
 | R-02: Nhân viên theo dõi được giao vắng mặt → cảnh báo không ai xử lý | Rất cao | Admin đổi người phụ trách (sự cố đang mở chuyển theo); **không có leo thang tự động** — chấp nhận ở bản demo (D-51) |
 | R-03: Không có nhân viên hiện trường rảnh | Cao | Nhánh gọi xe bên ngoài (115) có sẵn trên màn xử lý |
 | R-04: Hãng điện thoại dừng app chạy nền → mất dữ liệu vòng tay | Cao | Foreground service + màn kiểm tra quyền; CMS hiện vòng tay mất kết nối |
-| R-05: Lộ hình ảnh, hồ sơ y tế | Rất cao | Mã hóa, phân quyền theo phân công, URL ảnh có chữ ký hết hạn, kiểm thử bảo mật B5 |
+| R-05: Lộ hình ảnh, hồ sơ y tế | Rất cao | Phân quyền theo phân công, mã hóa địa chỉ camera, URL ảnh có chữ ký hết hạn, kiểm thử bảo mật B5 |
 | R-06: Gian lận thanh toán (IPN giả, lặp, lệch tiền) | Cao | Xác minh chữ ký, đối chiếu số tiền, xử lý idempotent, chỉ kích hoạt từ IPN |
 | R-07: Không OTP → đăng ký mạo danh SĐT | TB | Chấp nhận ở bản demo; giới hạn tần suất đăng ký |
 | R-08: Người dùng hiểu nhầm trung tâm thay cấp cứu | Cao | Tuyên bố miễn trừ; nhánh gọi 115 |
@@ -308,6 +310,7 @@ D-25 thanh toán VNPay/MoMo sandbox, chỉ kích hoạt khi IPN hợp lệ, cộ
 | D-64 | 2026-12-14 / 2026-12-15 | Camera Imou + duyệt camera | Theo góp ý GV "người nhà chỉ cần quét QR và cho phép": thêm camera Wi-Fi **Imou** qua cloud của hãng (quét tem, không cần RTSP); camera người thân thêm phải được **Admin duyệt** |
 | D-65 | 2026-12-14 | Kiểm tra vòng tay | Vòng đang dùng quá 24 giờ không tín hiệu → "Chờ kiểm tra"; Admin báo NV theo dõi phụ trách → tiếp nhận → điều NV hiện trường (không đổi Rảnh / Bận) → cập nhật đã khắc phục / hỏng / mất; không dùng bảng sự cố |
 | D-66 | 2026-12-13 | Ảnh bằng chứng cứu hộ | NV hiện trường phải chụp 1 ảnh khi bấm "Hoàn tất" nhiệm vụ. *Ghi nhận từ code (`90628ac`)* |
+| D-67 | 2026-12-25 | Bỏ mã hóa trường sức khỏe | Lịch thuốc, CCCD, tiền sử bệnh, kết quả khám **lưu chữ thường** để code đơn giản, cả nhóm tự giải thích được. Chỉ còn **địa chỉ RTSP camera** mã hóa (có mật khẩu camera). Bảo vệ bằng phân quyền theo từng NCT; ổ đĩa MongoDB Atlas đã mã hóa sẵn. *Chủ dự án quyết định* |
 
 ---
 

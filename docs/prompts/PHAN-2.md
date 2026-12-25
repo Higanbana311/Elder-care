@@ -28,7 +28,7 @@ NGHIỆP VỤ:
 - Job việc 2, quá giờ: liều PENDING quá 30 phút → MISSED bằng updateOne có điều kiện status PENDING, rồi gửi người thân 1 thông báo MEDICATION_MISSED cho mỗi người già, medicine = tên các thuốc nối bằng dấu phẩy.
 - E05: danh sách thuốc hôm nay theo giờ, liều đang chờ có nút lớn "Đã uống", đọc câu nhắc bằng flutter_tts như E04. Có biến static isOpen như HelpScreen để không mở chồng.
 - E03: có nút "Thuốc hôm nay". Mỗi lần load() (60 giây hoặc có push) thì hỏi #99; có liều PENDING chưa nhắc lần nào thì tự mở E05. Vì vậy nhắc được cả khi máy không nhận được push. Đang có sự cố mở hoặc E04 đang mở thì KHÔNG tự mở E05: SOS luôn ưu tiên. Hỏi #99 lỗi thì bỏ qua, không ảnh hưởng nút SOS.
-- Tên thuốc, liều, ghi chú mã hóa bằng encrypt() trong utils/crypto.js. Câu push không có tên thuốc.
+- Tên thuốc, liều, ghi chú lưu chữ thường, không mã hóa. Câu push không có tên thuốc.
 - Ô "Đang điều trị" ở F05 giữ nguyên: đó là chữ tự do cho nhân viên cứu hộ đọc, còn medications có giờ để máy nhắc.
 
 LÀM LẦN LƯỢT TỪNG BƯỚC. Xong mỗi bước thì chạy kiểm tra của bước đó, commit, giải thích ngắn cho tôi đã thêm gì ở file nào, rồi DỪNG chờ tôi nói "tiếp":
