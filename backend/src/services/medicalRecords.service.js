@@ -1,12 +1,11 @@
 // Nghiệp vụ hồ sơ y tế: FR-11 (người thân thêm / sửa / xóa; NV theo dõi được giao chỉ xem — FR-42).
 // Mỗi bản ghi = một lần khám sức khỏe theo Giấy khám sức khỏe Mẫu số 03 (mục I–IV).
-// api-spec #18–#21. Kết quả khám mã hóa AES khi lưu (NFR-13); tệp trên Cloudinary, trả URL có chữ ký (QT-16).
+// api-spec #18–#21. Tệp trên Cloudinary, trả URL có chữ ký (QT-16).
 const mongoose = require('mongoose');
 const MedicalRecord = require('../models/MedicalRecord.model');
 const { AppError } = require('../utils/errors');
 const { HEALTH_CLASSES } = require('../utils/enums');
 const { canAccessElder } = require('../utils/access');
-const { encrypt, decrypt } = require('../utils/crypto');
 const media = require('../utils/media');
 const check = require('../utils/validators');
 
@@ -60,16 +59,9 @@ function bmiOf({ height, weight }) {
   return height && weight ? Math.round((weight / (height / 100) ** 2) * 10) / 10 : null;
 }
 
-function readExam(r) {
-  if (r.exam) return JSON.parse(decrypt(r.exam));
-  // shortcut: bản ghi tạo trước khi đổi sang Mẫu số 03 chỉ có 1 đoạn chữ → hiện ở Kết luận; bỏ khi DB hết bản cũ
-  const legacy = r.get('medicalHistory');
-  return legacy ? { conclusion: decrypt(legacy) } : {};
-}
-
 // MedicalRecord (api-spec §1.5): mọi trường kết quả đều có mặt, ô bỏ trống = null; bmi tính sẵn
 function toRecord(r) {
-  const exam = readExam(r);
+  const exam = r.exam || {};
   const out = { id: r.id, elderId: r.elderId.toString(), recordDate: r.recordDate.toISOString().slice(0, 10) };
   for (const key of [...Object.keys(EXAM_NUMBERS), ...EXAM_TEXTS, 'healthClass']) out[key] = exam[key] ?? null;
   out.bmi = bmiOf(exam);
@@ -105,7 +97,7 @@ function readInput(body = {}, file, hasFile) {
   if (!hasResult && !hasFile) errors.exam = 'Nhập ít nhất một kết quả khám hoặc đính kèm ảnh giấy khám';
   check.throwIfInvalid(errors);
   return {
-    exam: encrypt(JSON.stringify(exam)),
+    exam,
     recordDate: body.recordDate || new Date().toISOString().slice(0, 10),
   };
 }

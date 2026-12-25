@@ -7,9 +7,9 @@ const medicationLogSchema = new mongoose.Schema(
   {
     medicationId: { type: mongoose.Schema.Types.ObjectId, ref: 'Medication', required: true },
     elderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Elder', required: true },
-    // Chép từ thuốc lúc tạo (đã mã hóa): sửa thuốc sau đó không làm đổi lịch sử
-    nameEnc: { type: String, required: true },
-    doseEnc: { type: String, required: true },
+    // Chép từ thuốc lúc tạo: sửa thuốc sau đó không làm đổi lịch sử
+    name: { type: String, required: true },
+    dose: { type: String, required: true },
     scheduledAt: { type: Date, required: true }, // thời điểm phải uống
     status: { type: String, enum: MEDICATION_LOG_STATUS, default: 'PENDING' },
     takenAt: { type: Date }, // có khi TAKEN

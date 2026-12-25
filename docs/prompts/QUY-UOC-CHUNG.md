@@ -95,8 +95,8 @@ Index: `{ userId: 1 }` unique khi `status = 'PENDING'` (mỗi người tối đa
 | Trường | Kiểu | Ghi chú |
 |---|---|---|
 | elderId* | ObjectId → Elder | |
-| nameEnc*, doseEnc* | String | tên thuốc, liều; mã hóa bằng `encrypt()` như hồ sơ y tế (NFR-13) |
-| noteEnc | String | ghi chú, mã hóa |
+| name*, dose* | String | tên thuốc, liều |
+| note | String | ghi chú |
 | times* | [String] | giờ uống `"HH:mm"` giờ Việt Nam, 1–6 giờ, không trùng, xếp tăng |
 | startDate* | String | `"YYYY-MM-DD"` |
 | endDate | String \| null | null = uống lâu dài |
@@ -110,7 +110,7 @@ Index `{ elderId: 1, active: 1 }`.
 | Trường | Kiểu | Ghi chú |
 |---|---|---|
 | medicationId*, elderId* | ObjectId | |
-| nameEnc*, doseEnc* | String | chép từ thuốc lúc tạo, sửa thuốc sau đó không đổi lịch sử |
+| name*, dose* | String | chép từ thuốc lúc tạo, sửa thuốc sau đó không đổi lịch sử |
 | scheduledAt* | Date | thời điểm phải uống |
 | status* | `MEDICATION_LOG_STATUS` | mặc định `PENDING` |
 | takenAt | Date | có khi `TAKEN` |

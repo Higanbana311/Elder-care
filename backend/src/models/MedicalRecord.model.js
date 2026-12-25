@@ -6,8 +6,8 @@ const medicalRecordSchema = new mongoose.Schema(
   {
     elderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Elder', required: true },
     recordDate: { type: Date, required: true }, // ngày khám
-    // Kết quả khám: JSON các trường ở medicalRecords.service (EXAM_NUMBERS, EXAM_TEXTS), đã mã hóa AES (NFR-13)
-    exam: { type: String, required: true },
+    // Kết quả khám: các trường ở medicalRecords.service (EXAM_NUMBERS, EXAM_TEXTS). Chỉ có ảnh thì trống.
+    exam: { type: Object, default: {} },
     // Ảnh / PDF giấy khám trên Cloudinary (authenticated); null = không có tệp
     file: {
       type: { publicId: String, resourceType: String, format: String, bytes: Number, originalName: String },

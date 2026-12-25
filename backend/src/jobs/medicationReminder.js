@@ -5,7 +5,6 @@
 const C = require('../config/constants');
 const Elder = require('../models/Elder.model');
 const MedicationLog = require('../models/MedicationLog.model');
-const { decrypt } = require('../utils/crypto');
 const { findMedicationsOn, isDue, vnDate, vnMoment } = require('../services/medications.service');
 const notifications = require('../services/notifications.service');
 
@@ -42,8 +41,8 @@ async function createDose(medication, scheduledAt) {
     await MedicationLog.create({
       medicationId: medication._id,
       elderId: medication.elderId,
-      nameEnc: medication.nameEnc, // chép tên và liều sang đây: sau này sửa thuốc cũng không đổi lịch sử
-      doseEnc: medication.doseEnc,
+      name: medication.name, // chép tên và liều sang đây: sau này sửa thuốc cũng không đổi lịch sử
+      dose: medication.dose,
       scheduledAt,
     });
     return true;
@@ -70,7 +69,7 @@ async function markMissedDoses(now) {
 
     const elderId = dose.elderId.toString();
     if (!missedNames[elderId]) missedNames[elderId] = [];
-    missedNames[elderId].push(decrypt(dose.nameEnc));
+    missedNames[elderId].push(dose.name);
   }
 
   // Mỗi người già bỏ liều → 1 thông báo cho người thân, ghi đủ tên các thuốc

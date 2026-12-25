@@ -85,13 +85,12 @@ describe('Lịch thuốc của người thân (#94–#97)', () => {
   let elderId;
   beforeAll(async () => ({ elderId } = await elderWithDevice(fam, 'Lịch Thuốc')));
 
-  test('#95 thêm → xếp giờ tăng, trả tên đọc được, DB lưu mã hóa', async () => {
+  test('#95 thêm → xếp giờ tăng, lưu đúng các trường trong DB', async () => {
     const r = await api('POST', `/elders/${elderId}/medications`, { token: fam, body: input() });
     expect(r.status).toBe(201);
     expect(r.body.data).toMatchObject({ elderId, name: 'Amlodipin 5 mg', dose: '1 viên', note: 'Uống sau ăn', times: ['08:00', '20:00'], startDate: '2026-01-10', endDate: null, active: true });
     const raw = await Medication.collection.findOne({});
-    expect(JSON.stringify(raw)).not.toContain('Amlodipin');
-    expect(raw.nameEnc).toMatch(/^v1:/);
+    expect(raw).toMatchObject({ name: 'Amlodipin 5 mg', dose: '1 viên', note: 'Uống sau ăn', times: ['08:00', '20:00'], active: true });
   });
 
   test('#95 dữ liệu sai → câu lỗi đúng từng ô', async () => {
@@ -128,7 +127,7 @@ describe('Lịch thuốc của người thân (#94–#97)', () => {
     const id = await addMedication(elderId);
     const r = await api('PUT', `/medications/${id}`, { token: fam, body: input({ name: 'Metformin', times: ['19:00'], note: '' }) });
     expect(r.body.data).toMatchObject({ id, name: 'Metformin', times: ['19:00'], note: null });
-    const base = { medicationId: id, elderId, nameEnc: 'x', doseEnc: 'x' };
+    const base = { medicationId: id, elderId, name: 'x', dose: 'x' };
     await MedicationLog.create([{ ...base, scheduledAt: vn('2026-01-10', '19:00'), status: 'TAKEN' }, { ...base, scheduledAt: vn('2026-01-11', '19:00') }]);
 
     expect((await api('POST', `/medications/${id}/stop`, { token: fam })).body.data.active).toBe(false);

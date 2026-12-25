@@ -20,7 +20,6 @@ const Profile = require('../models/Profile.model');
 const { AppError } = require('../utils/errors');
 const { MEDICATION_LOG_STATUS } = require('../utils/enums');
 const { canAccessElder } = require('../utils/access');
-const { encrypt, decrypt } = require('../utils/crypto');
 const check = require('../utils/validators');
 
 // ---------- Ngày giờ Việt Nam ----------
@@ -47,15 +46,14 @@ function vnMoment(date, time) {
 }
 
 // ---------- Đổi dữ liệu trong database thành dữ liệu trả cho app ----------
-// Tên thuốc và liều được mã hóa trong database nên phải giải mã bằng decrypt().
 
 function toMedication(medication) {
   return {
     id: medication.id,
     elderId: medication.elderId.toString(),
-    name: decrypt(medication.nameEnc),
-    dose: decrypt(medication.doseEnc),
-    note: readNote(medication),
+    name: medication.name,
+    dose: medication.dose,
+    note: medication.note || null,
     times: medication.times,
     startDate: medication.startDate,
     endDate: medication.endDate || null,
@@ -69,18 +67,12 @@ function toLog(log) {
     id: log.id,
     medicationId: log.medicationId.toString(),
     elderId: log.elderId.toString(),
-    name: decrypt(log.nameEnc),
-    dose: decrypt(log.doseEnc),
+    name: log.name,
+    dose: log.dose,
     scheduledAt: log.scheduledAt,
     status: log.status,
     takenAt: log.takenAt || null,
   };
-}
-
-// Ghi chú không bắt buộc: không có thì trả null
-function readNote(medication) {
-  if (!medication.noteEnc) return null;
-  return decrypt(medication.noteEnc);
 }
 
 // ---------- Kiểm dữ liệu người dùng nhập ----------
@@ -136,13 +128,10 @@ function checkForm(form = {}) {
 
 // Form F25 đã kiểm xong → các trường để lưu vào bảng medications
 function formToFields(form) {
-  let noteEnc = null;
-  if (form.note && form.note.trim() !== '') noteEnc = encrypt(form.note.trim());
-
   return {
-    nameEnc: encrypt(form.name.trim()),
-    doseEnc: encrypt(form.dose.trim()),
-    noteEnc,
+    name: form.name.trim(),
+    dose: form.dose.trim(),
+    note: form.note ? form.note.trim() : '',
     times: [...form.times].sort(), // giờ sớm đứng trước
     startDate: form.startDate,
     endDate: form.endDate || null,
@@ -265,9 +254,9 @@ async function today(elder, now = new Date()) {
     items.push({
       logId: dose.id,
       medicationId: dose.medicationId.toString(),
-      name: decrypt(dose.nameEnc),
-      dose: decrypt(dose.doseEnc),
-      note: medication ? readNote(medication) : null,
+      name: dose.name,
+      dose: dose.dose,
+      note: medication ? medication.note || null : null,
       status: dose.status, // PENDING, TAKEN hoặc MISSED
       at: dose.scheduledAt,
     });
@@ -285,9 +274,9 @@ async function today(elder, now = new Date()) {
         items.push({
           logId: null,
           medicationId: medication.id,
-          name: decrypt(medication.nameEnc),
-          dose: decrypt(medication.doseEnc),
-          note: readNote(medication),
+          name: medication.name,
+          dose: medication.dose,
+          note: medication.note || null,
           status: 'UPCOMING',
           at,
         });
