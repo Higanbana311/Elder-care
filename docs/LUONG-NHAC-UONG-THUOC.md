@@ -115,6 +115,7 @@ File app nằm trong `apps/mobile/lib/`, CMS trong `cms/src/`, còn lại trong 
 
 ## 8. Đã kiểm
 
-- Test tự động: `backend/tests/medications.test.js` (17 test), `apps/mobile/test/medications_test.dart` (7 test).
+- Test tự động: `backend/tests/medications.test.js` (17 test), `apps/mobile/test/medications_test.dart` (8 test).
 - Chạy thử trên máy ảo Android + CMS với database tạm, ngày 23/12/2026: thêm thuốc → tới giờ E05 tự mở → bấm "Đã uống" → F26 đúng; đang có sự cố thì không tự mở, bấm "Tôi ổn" xong mới nhắc; bỏ liều → thông báo ở F20 mở đúng F26 → C21 lọc ra đúng.
-- **Chưa kiểm:** push FCM thật cho hai loại thông báo mới, tiếng đọc trên máy thật.
+- Chạy thử lại ngày 25/12/2026 sau khi viết lại code cho dễ đọc: push FCM thật tới máy ảo cho cả hai loại (`MEDICATION_DUE` khi app chạy nền và khi app đã tắt, `MEDICATION_MISSED` khi app chạy nền), chạm vào mở đúng E05 / F26; đang có sự cố SOS thì E05 không tự mở.
+- **Chưa kiểm:** tiếng đọc trên điện thoại thật.
