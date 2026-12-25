@@ -116,6 +116,13 @@ test('FR-10: mã bệnh bản cũ (gộp 2 mục) đọc ra mã mới', async ()
   expect(res.body.data.conditions).toEqual(['EYE', 'EAR', 'NEURO', 'MENTAL']);
 });
 
+test('Hồ sơ cũ lưu trước khi có mã hóa: vẫn mở được, hiện nguyên văn', async () => {
+  await Elder.updateOne({ _id: elderId }, { otherCondition: 'Thoái hóa khớp', treatment: 'Aspirin 81 mg: 1 viên sáng' });
+  const res = await api('GET', '/elders/' + elderId, { token: familyA });
+  expect(res.status).toBe(200);
+  expect(res.body.data).toMatchObject({ otherCondition: 'Thoái hóa khớp', treatment: 'Aspirin 81 mg: 1 viên sáng' });
+});
+
 test('FR-12: tạo mã → máy NCT quét → có khóa thiết bị, F07 thấy đã gắn, mã không dùng lại được', async () => {
   const codeRes = await api('POST', `/elders/${elderId}/pair-code`, { token: familyA });
   expect(codeRes.status).toBe(201);
