@@ -15,7 +15,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import WearablesInUse from './WearablesInUse.jsx'
 import WearableImport from './WearableImport.jsx'
-import { callApi } from '../../api.js'
+import { PAGE_SIZE, callApi } from '../../api.js'
 import { formatTime } from '../../labels.js'
 import { useSocketEvent } from '../../socket.js'
 import WearableDetail, { BAND_STATE, REPORT_STATUS, WEARABLE_STATUS, actionsOf, useWearableAction } from './WearableDetail.jsx'
@@ -32,7 +32,7 @@ function useList(path, filterKey) {
   const { message } = App.useApp()
 
   const load = useCallback(() => {
-    const p = new URLSearchParams({ page: query.page })
+    const p = new URLSearchParams({ page: query.page, size: PAGE_SIZE })
     if (query.q) p.set('q', query.q)
     if (query.filter) p.set(filterKey, query.filter)
     for (const [k, v] of Object.entries(query)) if (!['q', 'filter', 'page'].includes(k) && v) p.set(k, v) // bộ lọc thêm, vd approval
@@ -50,7 +50,7 @@ function useList(path, filterKey) {
     rowKey: 'id',
     loading: data === null,
     dataSource: data?.items ?? [],
-    pagination: { current: query.page, pageSize: 20, total: data?.total ?? 0, onChange: (page) => setQuery((q) => ({ ...q, page })), showSizeChanger: false },
+    pagination: { current: query.page, pageSize: PAGE_SIZE, total: data?.total ?? 0, onChange: (page) => setQuery((q) => ({ ...q, page })), showSizeChanger: false },
   }
   return { load, set, tableProps, query, data }
 }

@@ -3,7 +3,7 @@
 // Cột thêm: số NCT được giao (NV theo dõi), Rảnh / Đang làm nhiệm vụ / Chưa sẵn sàng (NV hiện trường). Tạo xong → hộp mật khẩu tạm (QT-13).
 import { App, Button, Form, Input, Modal, Select, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
-import { callApi } from '../../api.js'
+import { PAGE_SIZE, callApi } from '../../api.js'
 import UserActions, { showTempPassword, statusTag } from './UserActions.jsx'
 
 // NV hiện trường: Rảnh (bật trong app, điều được) · Đang làm nhiệm vụ · Chưa sẵn sàng (mới tạo / chưa bật Rảnh / đã đăng xuất).
@@ -30,7 +30,7 @@ export default function C10StaffPage() {
   const { message, modal } = App.useApp()
 
   const load = useCallback(() => {
-    callApi('GET', `/admin/users?role=${role ?? 'MONITOR,RESPONDER,ADMIN'}&page=${page}`)
+    callApi('GET', `/admin/users?role=${role ?? 'MONITOR,RESPONDER,ADMIN'}&page=${page}&size=${PAGE_SIZE}`)
       .then(setData)
       .catch((e) => message.error(e.message))
   }, [role, page, message])
@@ -118,7 +118,7 @@ export default function C10StaffPage() {
         columns={columns}
         dataSource={data?.items ?? []}
         scroll={{ x: 'max-content' }}
-        pagination={{ current: page, pageSize: 20, total: data?.total ?? 0, onChange: setPage, showSizeChanger: false }}
+        pagination={{ current: page, pageSize: PAGE_SIZE, total: data?.total ?? 0, onChange: setPage, showSizeChanger: false }}
       />
 
       <Modal
