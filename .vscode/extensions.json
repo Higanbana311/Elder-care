@@ -1,0 +1,4 @@
+{
+  // VS Code gợi ý cài khi mở repo: C/C++ (firmware vòng tay), Dart + Flutter (app)
+  "recommendations": ["ms-vscode.cpptools", "dart-code.dart-code", "dart-code.flutter"]
+}

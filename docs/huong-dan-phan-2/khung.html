@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng dẫn phần 2</title>
+<meta name="claude:search" content="Trang tự học phần 2 của ElderCare: hồ sơ người già, hồ sơ y tế, gắn máy bằng QR, vòng tay, nhịp tim và nhắc uống thuốc. Mỗi nút có đường đi từng bước kèm đoạn code thật, bấm số dòng để mở đúng chỗ trong VS Code. Có mô phỏng nhắc thuốc theo giờ, bảng tra nút, database và câu hỏi bảo vệ.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#fff,#0d1717);--ink:light-dark(#10201f,#e4eeec);--mut:light-dark(#546664,#9db1ae);--line:light-dark(#d7e2e0,#26393a);
+ --soft:light-dark(#e9f4f3,#14282a);--top:light-dark(#07575c,#083f43);--link:light-dark(#07676d,#6fd0d2);--hot:light-dark(#c8371b,#ff8d70);--hl:light-dark(#fff0c2,#4a3c10);
+ --code:light-dark(#f6f8f8,#101d1e);--ok:light-dark(#18733a,#6fd392);--wait:light-dark(#9a5b00,#f2bd62)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;font-variant-ligatures:none}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.62 "Be Vietnam Pro","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+code,.ma{font-family:"Cascadia Code",Consolas,ui-monospace,Menlo,monospace}
+code{font-size:.87em;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+a{color:var(--link)}
+h1,h2,h3{line-height:1.15;margin:0;font-weight:800;text-wrap:balance}
+h1{font-size:clamp(32px,4.6vw,52px)}h2{font-size:clamp(25px,3vw,34px)}h3{font-size:19px;font-weight:700}
+p{margin:8px 0;max-width:70ch}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:is(a,button,input,summary):focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.w{max-width:1360px;margin:auto;padding-inline:max(16px,3vw)}
+
+/* đầu trang + mô phỏng */
+header{background:var(--top);color:#fff;padding-block:clamp(24px,4vw,48px)}
+header p{color:#d5eceb;font-size:18px}
+.sim{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:22px;align-items:stretch}
+.dt{background:#0a1414;border-radius:26px;padding:10px}
+.man{background:#f7fbfb;color:#10201f;border-radius:18px;height:100%;min-height:292px;padding:16px 14px;display:flex;flex-direction:column;gap:8px;text-align:center}
+.man b{font-size:19px;line-height:1.25}.man .gio{font-size:30px;font-weight:800;line-height:1}
+.man .nut{margin-top:auto;background:#1b7f3b;color:#fff;border:0;border-radius:14px;min-height:60px;font-size:21px;font-weight:700;width:100%}
+.man .nho{color:#546664;font-size:14px}
+.o{background:#ffffff14;border-radius:14px;padding:16px 18px;color:#fff}
+.o h3{margin-bottom:8px}.o p{font-size:15.5px;margin:6px 0;color:#e2f3f2}
+.o .ma{white-space:pre-wrap;font-size:14px;line-height:1.7;display:block}
+.o a{color:#a9f0ee}
+.tt{display:inline-block;padding:0 8px;border-radius:6px;font-weight:700}
+.PENDING{background:#ffe1a6;color:#5c3600}.TAKEN{background:#b8f0c9;color:#0a4a20}.MISSED{background:#ffc9bd;color:#7c1a06}
+.tg{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:18px}
+.tg input[type=range]{flex:1 1 280px;height:44px;accent-color:#ffb79f}
+.tg output{font-size:26px;font-weight:800;min-width:3.2em}
+.tg button{background:#fff;color:#07474b;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:700}
+
+/* bố cục */
+.khung{display:grid;grid-template-columns:250px minmax(0,1fr);gap:36px;padding-block:28px 60px}
+nav{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;font-size:15px}
+nav b{display:block;margin:14px 0 4px;font-size:14px;color:var(--mut)}
+nav a{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;text-decoration:none;color:var(--ink)}
+nav a:hover,nav a.on{background:var(--soft)}nav a.on{font-weight:700}
+nav a small{color:var(--mut);font-weight:400;flex:none;font-size:13px}nav a.xong::before{content:"✓";color:var(--ok);font-weight:800}
+nav a.xong span{flex:1}
+section{padding-block:26px 34px;border-top:1px solid var(--line)}section:first-child{border:0;padding-top:0}
+.tom{font-size:18px}
+.man-nao{color:var(--mut);font-size:15px;margin:0 0 4px}
+.tab{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-size:14px;color:var(--mut);font-weight:500;text-align:left}
+th,td{padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.vs{font-family:"Cascadia Code",Consolas,monospace;font-size:13.5px;text-decoration:none;border-bottom:1px solid;overflow-wrap:anywhere}
+.vs:hover{color:var(--hot)}.sd{white-space:nowrap}td .vs{overflow-wrap:normal}
+
+/* chạy thử từng dòng */
+.ct{border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0 22px}
+.ct-chon,.ct-dk{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ct button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:700}
+.ct-chon button[aria-pressed=true]{background:#07676d;border-color:#07676d;color:#fff}
+.ct-dk{margin:14px 0}.ct #ct-toi{background:#c8371b;border-color:#c8371b;color:#fff}.ct button:disabled{opacity:.45;cursor:default}
+.ct-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.ct h4{margin:16px 0 6px;font-size:15px}#ct-code div{white-space:pre-wrap;width:auto;overflow-wrap:anywhere}
+#ct-say{min-height:7.6em;margin:0}#ct-tay{min-height:12.8em;margin:0}
+.ct .noi{font-size:14.5px}.chua{background:#5d6d6b}
+.ct table{font-size:14.5px}.ct tr.dau td{background:var(--hl);font-weight:700}.ct tr.xoa td:not(:last-child){text-decoration:line-through}
+.ct td,.ct th{padding-left:8px}.ct table{min-width:620px}
+.luyen{padding-left:22px}.luyen li{margin:0 0 18px;padding-left:4px}
+
+/* đường đi */
+details.duong{border:1px solid var(--line);border-radius:12px;margin:12px 0}
+details.duong>summary{padding:13px 16px;font-weight:700;cursor:pointer;font-size:17px}
+details.duong>summary small{color:var(--mut);font-weight:400}
+details.duong[open]>summary{background:var(--soft);border-radius:12px 12px 0 0}
+.buoc{list-style:none;margin:0;padding:0 16px 10px}
+.buoc>li{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:20px;padding-block:18px;border-bottom:1px solid var(--line)}
+.buoc>li:last-child{border:0}
+.so{display:flex;gap:10px;align-items:baseline;margin-bottom:4px}
+.so i{font-style:normal;font-weight:800;font-size:20px;color:var(--link)}
+.noi{font-size:13.5px;border-radius:6px;padding:1px 8px;font-weight:500;color:#fff}
+.app{background:#2456a6}.api{background:#6a3fa0}.svc{background:#07676d}.db{background:#8a4b08}.band{background:#a0305f}
+.loi h3{color:var(--hot)}
+.buoc p{margin:6px 0;font-size:16px}
+.ghi{font-family:"Cascadia Code",Consolas,monospace;font-size:13px;line-height:1.55;white-space:pre-wrap;background:var(--hl);border-radius:8px;padding:9px 12px;margin-top:8px}
+figure{margin:0}
+figcaption{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between;align-items:center;margin-bottom:6px}
+.chep{border:1px solid var(--line);background:none;border-radius:6px;font-size:13px;padding:2px 9px;min-height:28px;color:var(--mut)}
+.cd{background:var(--code);border:1px solid var(--line);border-radius:8px;overflow-x:auto;padding:8px 0;font:13.5px/1.6 "Cascadia Code",Consolas,monospace}
+.cd div{display:flex;white-space:pre;width:max-content;min-width:100%;padding-right:14px}
+.cd a{flex:none;width:52px;text-align:right;padding-right:14px;color:var(--mut);text-decoration:none;user-select:none}
+.cd a:hover{color:var(--hot);text-decoration:underline}
+.cd .hl{background:var(--hl)}.cd .hl a{color:var(--ink);font-weight:700}.cd em{font-style:normal;color:var(--ok)}
+.anhs{display:flex;flex-wrap:wrap;gap:18px;padding:6px 2px 10px;margin-top:14px;align-items:flex-start}
+.anh{flex:none}.anh.may{width:206px}.anh.cms{width:min(640px,100%)}
+.anh.nho{margin-top:12px}.anh.nho.may{width:150px}.anh.nho.cms{width:100%}
+.phong{display:block;position:relative;width:100%;padding:0;border:1px solid var(--line);background:#fff;border-radius:16px;cursor:zoom-in}
+.may .phong{border:5px solid #16211f;border-radius:20px}.phong img{display:block;width:100%;border-radius:14px}.cms .phong,.cms img{border-radius:8px}
+.anh figcaption{display:block;font-size:14.5px;line-height:1.45;margin:8px 2px 0}
+.cham{font-style:normal;display:inline-grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#c8371b;color:#fff;font:700 13.5px/1 "Be Vietnam Pro","Segoe UI",sans-serif;box-shadow:0 0 0 2px #fff}
+.phong .cham{position:absolute;width:21px;height:21px;font-size:12px;transform:translate(-50%,-118%)}dialog .cham{width:30px!important;height:30px!important;font-size:16px!important}.stt{width:40px}
+dialog{border:0;padding:0;background:none;max-width:96vw;max-height:96vh;overflow:auto}dialog::backdrop{background:#000c}
+dialog .phong{cursor:zoom-out;border:0;width:auto}dialog img{width:auto;max-width:96vw;max-height:94vh}
+.vao{margin-top:7px;padding-left:10px;border-left:2px solid var(--line);line-height:1.75}
+.hoi details{border-bottom:1px solid var(--line);padding:4px 0}
+.hoi summary{cursor:pointer;font-weight:500;padding:8px 0}
+.hoi details p{margin:0 0 12px 18px}
+.hieu{display:inline-flex;gap:10px;align-items:center;min-height:44px;margin-top:14px;font-weight:700;cursor:pointer}
+.hieu input{width:22px;height:22px;accent-color:#07676d}
+.lo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:0 28px;margin:12px 0;padding:0;list-style:none;counter-reset:b}
+.lo li{padding:12px 0;border-top:3px solid var(--link)}.lo b{display:block}
+.luuy{background:var(--soft);border-radius:12px;padding:14px 18px;margin:16px 0}.luuy p{margin:4px 0}
+#goc input{width:min(100%,420px);min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+footer{color:var(--mut);font-size:14.5px;border-top:1px solid var(--line);padding-block:20px 40px}
+@media(max-width:1020px){.khung{grid-template-columns:minmax(0,1fr);gap:10px}nav{position:static;display:flex;gap:4px;overflow-x:auto;max-height:none;padding-bottom:8px}nav b{display:none}nav a{flex:none;background:var(--soft)}nav small{display:none}.sim{grid-template-columns:minmax(0,220px) minmax(0,1fr)}.sim .o:last-child{grid-column:1/-1}}
+@media(max-width:820px){.ct-2{grid-template-columns:minmax(0,1fr)}#ct-tay{min-height:0}.buoc>li{grid-template-columns:minmax(0,1fr);gap:10px}}
+@media(max-width:620px){.sim{grid-template-columns:minmax(0,1fr)}.man{min-height:250px}.nutb thead{display:none}.nutb tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}.nutb td{display:block;border:0;padding:2px 0}.nutb td::before{content:attr(data-l) ": ";color:var(--mut)}.nutb td:first-child{font-weight:700}.nutb td:not([data-l])::before{content:""}.nutb .stt{width:auto}.anhs{flex-wrap:nowrap;overflow-x:auto}.anh.cms{width:86vw}.anh.nho.cms{width:100%}}
+@media print{nav,.chep,.hieu,.tg{display:none}.khung{display:block}}
+</style>
+</head>
+<body>
+<header><div class="w">
+  <h1>Phần 2 của bạn, từ nút bấm tới database</h1>
+  <p>Hồ sơ người già, hồ sơ y tế, gắn máy, vòng tay, nhịp tim, cảnh báo và nhắc uống thuốc. Kéo thanh giờ bên dưới để xem chức năng khó nhất, nhắc uống thuốc, chạy thế nào.</p>
+  <div class="sim">
+    <div class="dt"><div class="man" id="s-man"></div></div>
+    <div class="o"><h3>Database: medication_logs</h3><div id="s-db" class="ma"></div></div>
+    <div class="o"><h3>Code nào đang chạy</h3><div id="s-code"></div></div>
+  </div>
+  <div class="tg"><label for="s-t">Giờ</label><input id="s-t" type="range" min="475" max="520" value="482"><output id="s-gio" for="s-t"></output><button id="s-lai" type="button">Làm lại từ 7:55</button></div>
+</div></header>
+<div class="w khung">
+<nav aria-label="Các bài">%%NAV%%</nav>
+<main>
+<section id="bat-dau">
+  <h2>Bắt đầu từ đây</h2>
+  <p class="tom">Bạn phụ trách <b>15 màn</b> và <b>2 việc chạy ngầm</b>. Không cần thuộc lòng code. Chỉ cần kể được, với mỗi nút: bấm vào thì chạy hàm nào, gọi API nào, lưu vào bảng nào.</p>
+  <div class="luuy"><p><b>Bấm để mở code:</b> tên file như %%VIDU%% hoặc <b>số dòng</b> trong khung code đều mở đúng dòng đó trong VS Code. Lần đầu trình duyệt hỏi có mở Visual Studio Code không thì bấm đồng ý.</p>
+  <p>Bấm mà không mở được? Bấm <b>Chép</b>, sang VS Code nhấn <code>Ctrl + P</code>, dán vào rồi Enter.</p>
+  <p><b>Ảnh trong bài</b> chụp từ app và web CMS thật, dùng dữ liệu mẫu (bà Nguyễn Thị Hoa). Số tròn đỏ trên ảnh trùng với số của nút trong bảng.</p>
+  <p id="goc" hidden><label for="goc-i">Thư mục dự án trên máy bạn (sai thì sửa lại, link VS Code dựa vào đây):</label><br><input id="goc-i" placeholder="D:/duAnCaNhan/ElderCare"></p></div>
+  <h3>Học theo thứ tự này</h3>
+  <ol class="lo">
+    <li><b>Buổi 1</b><a href="#duong-chung">Đường đi chung</a> của mọi nút, <a href="#service-database">từ service đến database</a>, rồi <a href="#tu-dien">từ điển</a>. Hiểu chỗ này thì các bài sau chỉ là lặp lại.</li>
+    <li><b>Buổi 2</b><a href="#danh-sach-thuoc">Danh sách thuốc</a> và <a href="#form-thuoc">Thêm và sửa thuốc</a>. Tập kể nút “Lưu” mà không nhìn code.</li>
+    <li><b>Buổi 3</b><a href="#job">Job nhắc thuốc</a> và <a href="#thuoc-hom-nay">Thuốc hôm nay</a>. Phần dễ bị hỏi sâu nhất.</li>
+    <li><b>Buổi 4</b><a href="#lich-su-uong">Lịch sử uống thuốc</a>, <a href="#cms-thuoc">bảng của nhân viên</a>, rồi <a href="#mo-app">mở app</a> và <a href="#ho-so">hồ sơ</a>.</li>
+    <li><b>Buổi 5</b><a href="#y-te">Hồ sơ y tế</a> và <a href="#gan-may">gắn máy bằng QR</a>.</li>
+    <li><b>Buổi 6</b><a href="#vong-tay">Vòng tay</a>, <a href="#nhip-tim">nhịp tim</a>, <a href="#mat-ket-noi">mất kết nối</a>, <a href="#nga">ngã</a>, rồi tự trả lời lại mọi câu hỏi.</li>
+  </ol>
+  <h3 style="margin-top:22px">15 màn của bạn và file code</h3>
+  <div class="tab"><table class="nutb"><thead><tr><th>Tên màn</th><th>Ai dùng</th><th>File code</th></tr></thead><tbody>%%MAN%%</tbody></table></div>
+  <p class="man-nao">Tên file bắt đầu bằng mã màn. Gặp mã trong chú thích code thì nhìn bảng này để biết là màn nào.</p>
+</section>
+<section id="duong-chung">
+  <h2>Đường đi chung của mọi nút</h2>
+  <p class="tom">Gửi một yêu cầu lên máy chủ giống gửi thư tới một cơ quan: có người đưa thư, quầy lễ tân, bảng chỉ đường, bảo vệ, người xử lý và tủ hồ sơ. Nút nào cũng đi đúng đường này.</p>
+  <ol class="buoc" style="padding-inline:0">%%NEN%%</ol>
+  <div class="luuy"><p><b>Câu trả lời mẫu cho mọi nút:</b> “Nút này ở file … gọi hàm …. Hàm gọi API … qua <code>callApi</code>. Máy chủ vào route …, controller kiểm đăng nhập, service … kiểm quyền và dữ liệu rồi lưu vào bảng …. Xong trả về, màn hình vẽ lại.”</p></div>
+</section>
+<section id="service-database">
+  <h2>Từ service đến database</h2>
+  <p class="tom">Đoạn này khó vì trong code <b>không có chữ “database” nào</b>. Thấy <code>Medication.create(…)</code> mà không ai nói đó chính là lúc ghi vào database.</p>
+  <h3 style="margin-top:20px">Coi database như một file Excel</h3>
+  <ul>
+    <li><b>Database</b> là cả file Excel.</li>
+    <li><b>medications</b> là một trang tính. Mỗi thuốc là một dòng. <code>name</code>, <code>dose</code>, <code>times</code> là các cột.</li>
+    <li><b>Medication</b> (chữ M hoa) là người giữ trang tính đó. Service muốn đọc hay ghi đều phải nhờ người này.</li>
+  </ul>
+  <div class="luuy"><p><b>Cách nhận ra ngay:</b> thấy <code>await</code> + <b>tên viết hoa</b> + dấu chấm, như <code>await Medication.create(…)</code>, là đang chạm vào database. Ngoài ra còn <code>.save()</code> và <code>.deleteOne()</code> trên một dòng đang cầm.</p></div>
+  <h3>Tên viết hoa nào giữ bảng nào</h3>
+  <div class="tab"><table class="nutb"><thead><tr><th>Trong service</th><th>Bảng</th><th>Chứa gì</th><th>File khai các cột</th></tr></thead><tbody>%%BANGNAO%%</tbody></table></div>
+  <h3 style="margin-top:26px">Chạy thử từng dòng</h3>
+  <p>Code dưới đây là hàm thật trong <code>medications.service.js</code>. Bấm <b>Dòng tiếp</b> và để ý hai chỗ: service đang cầm gì, và bảng bên dưới có đổi không. Id được viết ngắn lại cho dễ đọc.</p>
+  <div class="ct">
+    <div class="ct-chon" id="ct-chon" role="group" aria-label="Chọn chức năng"></div>
+    <div class="ct-dk"><button type="button" id="ct-lui">Dòng trước</button><button type="button" id="ct-toi">Dòng tiếp</button><span id="ct-so"></span><span class="noi" id="ct-cham"></span></div>
+    <div class="cd" id="ct-code" tabindex="0" aria-label="Code đang chạy"></div>
+    <div class="ct-2"><div><h4>Dòng này làm gì</h4><p id="ct-say" aria-live="polite"></p></div>
+    <div><h4>Service đang cầm trên tay</h4><div class="ghi" id="ct-tay"></div></div></div>
+    <div id="ct-bang"></div>
+  </div>
+  <h3>Chỉ có mấy kiểu lệnh này</h3>
+  <div class="tab"><table class="nutb"><thead><tr><th>Việc</th><th>Lệnh</th><th>Giống Excel</th><th>Ví dụ thật</th></tr></thead><tbody>%%LENH%%</tbody></table></div>
+  <p>Ngoài ra có <code>findOneAndUpdate</code>: tìm và sửa trong cùng một lệnh, dùng cho nút “Đã uống”. Xem ở <a href="#tu-dien">từ điển</a>.</p>
+  <h3 style="margin-top:26px">Ký hiệu hay làm rối mắt</h3>
+  <div class="tab"><table class="nutb"><thead><tr><th>Trong code</th><th>Nghĩa đời thường</th><th>Ví dụ thật</th></tr></thead><tbody>%%KYHIEU%%</tbody></table></div>
+  <h3 style="margin-top:26px">Cách đọc một hàm service bất kỳ</h3>
+  <ol>
+    <li>Tìm dòng chạm vào database trước (dùng cách nhận ra ở trên).</li>
+    <li>Các dòng phía trên nó: kiểm quyền, kiểm ô nhập, chuẩn bị dữ liệu.</li>
+    <li>Các dòng phía dưới: thường là trả kết quả về.</li>
+  </ol>
+  <h3 style="margin-top:26px">Tự luyện: dòng này làm gì với database?</h3>
+  <p>Đoán trước rồi mới mở đáp án: đọc, thêm, sửa, xóa hay chưa chạm? Bảng nào?</p>
+  <ol class="luyen">%%LUYEN%%</ol>
+  <label class="hieu"><input type="checkbox" id="hieu-service-database" data-b="service-database"> Tôi nhìn một dòng là biết nó có chạm database không</label>
+</section>
+%%BAI%%
+<section id="database">
+  <h2>Database phần 2 dùng</h2>
+  <p>Database là MongoDB. Mỗi “bảng” gọi là một <b>collection</b>, mỗi dòng gọi là một <b>document</b>.</p>
+  %%BANG%%
+</section>
+<section id="tu-dien">
+  <h2>Từ điển: những chữ gặp nhiều nhất</h2>
+  <div class="tab"><table class="nutb"><thead><tr><th>Chữ trong code</th><th>Nghĩa đời thường</th><th>Xem ví dụ thật</th></tr></thead><tbody>%%TU%%</tbody></table></div>
+</section>
+<footer>Số dòng lấy từ code thật ở commit <code>%%COMMIT%%</code>. Code đổi thì chạy <code>node docs/huong-dan-phan-2/build.js</code> để cập nhật lại số dòng.</footer>
+</main></div>
+<dialog id="to"></dialog>
+<script>
+{
+const $=(i)=>document.getElementById(i);
+let kho={};try{kho=JSON.parse(localStorage.getItem('hdp2')||'{}')}catch{}
+const luu=()=>{try{localStorage.setItem('hdp2',JSON.stringify(kho))}catch{}};
+// Thư mục dự án: lấy từ chính địa chỉ của trang khi mở bằng file://, nên máy nào mở cũng đúng
+let goc='';
+const noi=()=>document.querySelectorAll('[data-p]').forEach(a=>{a.href=goc?'vscode://file/'+goc+'/'+a.dataset.p:'#bat-dau'});
+const m=location.pathname.match(/^\/(.*)\/docs\/huong-dan-phan-2\//);
+if(location.protocol==='file:'&&m)goc=m[1];
+else{goc=kho.goc||'%%GOC%%';$('goc').hidden=false;$('goc-i').value=goc;$('goc-i').addEventListener('input',e=>{goc=kho.goc=e.target.value.trim().replace(/\\/g,'/').replace(/\/$/,'');luu();noi()})}
+// Chép đường dẫn để dán vào Ctrl+P
+document.addEventListener('click',async e=>{const n=e.target.closest('.chep');if(!n)return;
+  try{await navigator.clipboard.writeText(n.dataset.c);n.textContent='Đã chép'}catch{n.textContent=n.dataset.c}
+  setTimeout(()=>n.textContent='Chép',1600)});
+// Phóng to ảnh; bấm lần nữa hoặc Esc để đóng
+document.addEventListener('click',e=>{const p=e.target.closest('.phong');const to=$('to');if(!p){if(e.target===to)to.close();return}
+  if(to.open){to.close();return}to.replaceChildren(p.cloneNode(true));to.showModal()});
+// Đánh dấu đã hiểu
+document.querySelectorAll('.hieu input').forEach(i=>{const ve=()=>document.querySelector(`nav a[href="#${i.dataset.b}"]`).classList.toggle('xong',i.checked);
+  i.checked=!!kho['b-'+i.dataset.b];ve();i.addEventListener('change',()=>{kho['b-'+i.dataset.b]=i.checked;luu();ve()})});
+// Bài đang đọc
+const xem=new IntersectionObserver(ds=>ds.forEach(d=>{if(d.isIntersecting)document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+d.target.id))}),{rootMargin:'-15% 0px -75% 0px'});
+document.querySelectorAll('main>section').forEach(s=>xem.observe(s));
+
+// Chạy thử từng dòng trong service
+{const H=%%CHAY%%;let h=H[0],i=0;
+const an=(s)=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const bangHtml=(ten,cot,ds)=>`<h4>Bảng ${ten} trong database</h4><div class="tab" style="margin-top:0"><table><thead><tr>${cot.map(c=>`<th>${c}</th>`).join('')}<th></th></tr></thead><tbody>${ds.map(r=>`<tr class="${r.moi?'dau':''}${r.xoa?' xoa':''}">${cot.map(c=>`<td>${an(r[c])}</td>`).join('')}<td>${r.moi||''}</td></tr>`).join('')}</tbody></table></div>`;
+const luc=(o)=>{for(let k=i;k>=0;k--)if(h.buoc[k][o])return k===i?h.buoc[k][o]:h.buoc[k][o].filter(r=>!r.xoa).map(r=>({...r,moi:''}));return h[o]};
+const veCt=()=>{const x=h.buoc[i];
+  document.querySelectorAll('#ct-chon button').forEach(n=>n.setAttribute('aria-pressed',n.dataset.h===h.id));
+  $('ct-code').querySelectorAll('div').forEach(n=>n.classList.toggle('hl',+n.dataset.i===x.d));
+  $('ct-say').innerHTML=x.say;$('ct-tay').textContent=x.tay;$('ct-so').textContent=`Bước ${i+1} / ${h.buoc.length}`;
+  $('ct-cham').textContent=x.cham||'Chưa chạm database';$('ct-cham').className='noi '+(x.cham?'db':'chua');
+  $('ct-lui').disabled=i===0;$('ct-toi').disabled=i===h.buoc.length-1;
+  $('ct-bang').innerHTML=bangHtml('medications',['id','name','dose','times','active','elderId'],luc('thuoc'))+(h.lieu?bangHtml('medication_logs',['id','medicationId','scheduledAt','status'],luc('lieu')):'')};
+const chon=(id)=>{h=H.find(x=>x.id===id);i=0;$('ct-code').innerHTML=h.html;noi();veCt()};
+$('ct-chon').innerHTML=H.map(x=>`<button type="button" data-h="${x.id}">${x.ten}</button>`).join('');
+$('ct-chon').addEventListener('click',e=>{const n=e.target.closest('button');if(n)chon(n.dataset.h)});
+$('ct-lui').addEventListener('click',()=>{i--;veCt()});$('ct-toi').addEventListener('click',()=>{i++;veCt()});
+chon('them')}
+
+// Mô phỏng: thuốc 8:00, quá 30 phút là bỏ liều
+const J=%%SIMLINK%%;let bam=null;
+const chu=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+const lk=(k)=>`<a class="vs" data-p="${J[k].p}">${J[k].t}</a>`;
+function ve(){
+  const t=+$('s-t').value;if(bam!==null&&t<bam)bam=null;
+  const tt=t<480?'':bam!==null?'TAKEN':t>=510?'MISSED':'PENDING';
+  $('s-gio').textContent=chu(t);
+  $('s-man').innerHTML=`<span class="nho">Máy của bà Hoa</span>`+(tt===''?`<span class="gio">${chu(t)}</span><b>Nguyễn Thị Hoa</b><span class="nho">Chưa tới giờ uống. Máy đang ở màn chính.</span>`
+   :tt==='PENDING'?`<b>Thuốc hôm nay</b><span class="gio">8:00</span><b>Amlodipin 5 mg</b><span>1 viên</span><button class="nut" id="s-bam" type="button">Đã uống</button>`
+   :`<b>Thuốc hôm nay</b><span class="gio">8:00</span><b>Amlodipin 5 mg</b><b style="color:${tt==='TAKEN'?'#1b7f3b':'#c8371b'}">${tt==='TAKEN'?'Đã uống':'Đã quá giờ'}</b>`);
+  $('s-db').innerHTML=tt===''?'(chưa có dòng nào)\n\nLịch thuốc nằm ở bảng medications. Tới giờ job mới tạo dòng ở đây.'
+   :`name:        Amlodipin 5 mg\nscheduledAt: 8:00\nstatus:      <span class="tt ${tt}">${tt}</span>\ntakenAt:     ${tt==='TAKEN'?chu(bam):'(trống)'}`;
+  $('s-code').innerHTML=tt===''?`<p>Mỗi 60 giây job xét từng giờ uống. ${lk('due')} trả <b>false</b> vì chưa tới giờ.</p>`
+   :tt==='PENDING'?`<p>Job tới giờ: ${lk('tao')} thêm dòng PENDING, rồi gửi thông báo.</p><p>Máy bà Hoa: ${lk('mo')} tự mở màn Thuốc hôm nay.</p><p>Bấm nút <b>Đã uống</b> trên điện thoại, hoặc kéo tới 8:30 xem chuyện gì xảy ra.</p>`
+   :tt==='TAKEN'?`<p>Bà bấm lúc ${chu(bam)}: ${lk('uong')} gọi API #100.</p><p>Máy chủ: ${lk('doi')} đổi PENDING thành TAKEN. Từ giờ job không đụng tới dòng này nữa.</p>`
+   :`<p>Quá 30 phút: ${lk('bo')} đổi PENDING thành MISSED.</p><p>Người thân nhận: “Nguyễn Thị Hoa chưa uống: Amlodipin 5 mg.”</p>`;
+  const n=$('s-bam');if(n)n.onclick=()=>{bam=+$('s-t').value;ve()};
+  noi();
+}
+$('s-t').addEventListener('input',ve);$('s-lai').addEventListener('click',()=>{bam=null;$('s-t').value=475;ve()});ve();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luồng dữ liệu Phần 2</title>
+<meta name="claude:search" content="Trang giải thích có tương tác cho Phần 2 của ElderCare: hồ sơ người già, hồ sơ y tế, gắn máy bằng QR, camera, ghép vòng tay, nhịp tim và trạng thái thiết bị. Chọn một chức năng rồi bấm Tiếp để xem gói dữ liệu đi từ nút bấm trên app qua backend tới MongoDB, mỗi bước kèm file, số dòng và đoạn code thật. Có bảng tra nút → API → collection và câu hỏi bảo vệ đồ án.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap&subset=vietnamese" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e6e8ee);--mut:light-dark(#596073,#9ba2b3);
+  --line:light-dark(#e2e5eb,#262c38);--pane:light-dark(#f4f6f9,#161a23);--pane2:light-dark(#eaeef4,#1d2230);
+  --pr:light-dark(#0b4f8a,#72aef0);--ve:light-dark(#0e7466,#4fd1b5);--cm:light-dark(#c1121f,#ff6f6f);
+  --top:light-dark(#0b4f8a,#0b2440);--topink:#fff;--hl:light-dark(#fff3c4,#3a3212)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Literata,"Noto Serif","Times New Roman",serif;overflow-x:clip}
+code,pre,.mono,.code{font-family:"Cascadia Code",Consolas,ui-monospace,Menlo,monospace}
+code{font-size:.88em;background:var(--pane2);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre{overflow-x:auto;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--cm);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+h1,h2,h3{font-weight:700;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px);letter-spacing:-.01em}
+h2{font-size:clamp(24px,3vw,34px);margin-bottom:6px}
+.lede{color:var(--mut);max-width:70ch;margin:6px 0 0}
+
+/* đầu trang */
+header{background:var(--top);color:var(--topink);padding:28px 0 0}
+header .lede{color:#d5e3f3}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-top:22px;padding-bottom:0;scrollbar-width:thin}
+.tab{flex:none;border:0;background:transparent;color:#d5e3f3;padding:12px 14px 13px;border-radius:12px 12px 0 0;min-height:44px;text-align:left;line-height:1.2}
+.tab small{display:block;font-size:13px;opacity:.75}
+.tab:hover{background:rgba(255,255,255,.08);color:#fff}
+.tab.on{background:var(--bg);color:var(--ink)}
+.tab.on small{color:var(--mut);opacity:1}
+
+/* chọn luồng */
+.flowbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 6px}
+.fchip{border:1.5px solid var(--line);background:var(--bg);padding:8px 14px;border-radius:99px;min-height:44px}
+.fchip:hover{border-color:var(--ink)}
+.fchip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fchip.bad{border-color:color-mix(in srgb,var(--cm) 50%,transparent);color:var(--cm)}
+.fchip.bad.on{background:var(--cm);color:#fff;border-color:var(--cm)}
+.intro{margin:4px 0 0;max-width:80ch}
+.sum{margin:12px 0 0;padding:12px 16px;border-radius:12px;background:var(--pane);font-size:15.5px}
+.sum b{color:var(--pr)}
+
+/* sân khấu */
+.stage{display:grid;grid-template-columns:270px minmax(0,1fr);gap:22px;margin-top:18px;align-items:start}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}}
+
+/* điện thoại */
+.phone{position:sticky;top:12px;background:var(--ink);border-radius:34px;padding:12px;box-shadow:0 18px 40px rgba(10,20,40,.18)}
+@media(max-width:860px){.phone{position:static;max-width:360px;margin:0 auto;width:100%}}
+.phone.band{border-radius:60px;background:#22262e}
+.phone.cms{border-radius:14px}
+.scr{background:var(--bg);border-radius:24px;min-height:430px;overflow:hidden;display:flex;flex-direction:column}
+.phone.band .scr{border-radius:50px;min-height:300px;text-align:center}
+.phone.cms .scr{border-radius:6px;min-height:300px}
+@media(max-width:860px){.scr{min-height:0}}
+.sbar{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);padding:10px 16px 0}
+.sbar b{color:var(--pr);font-weight:600}
+.stitle{font-weight:700;font-size:19px;padding:8px 16px 10px;border-bottom:1px solid var(--line);line-height:1.2}
+.sbody{padding:12px 16px 16px;display:grid;gap:7px;font-size:14.5px;align-content:start;flex:1}
+.sline{padding:7px 10px;background:var(--pane);border-radius:9px;line-height:1.35}
+.sbtns{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+.phone.band .sbtns{justify-content:center}
+.sbtn{font-size:14px;padding:8px 13px;border-radius:99px;background:var(--pane2);border:0;font-weight:600;position:relative}
+.sbtn.tap{background:var(--cm);color:#fff}
+.sbtn.tap::after{content:"";position:absolute;inset:-6px;border-radius:99px;border:2.5px solid var(--cm);animation:ring 1.3s ease-out infinite}
+@keyframes ring{from{opacity:.9;transform:scale(.9)}to{opacity:0;transform:scale(1.25)}}
+.phone .who{color:#c9cfdb;font-size:13px;text-align:center;padding:8px 0 2px}
+.scr.dim{opacity:.55}
+
+/* đường đi */
+.track{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:34px 6px 12px;background:var(--pane);border-radius:16px}
+.track::before{content:"";position:absolute;left:10%;right:10%;top:64px;border-top:3px dotted var(--line)}
+.st{position:relative;text-align:center;z-index:1}
+.st .ic{width:60px;height:60px;margin:0 auto;border-radius:50%;background:var(--bg);border:3px solid var(--line);display:grid;place-items:center;transition:.25s}
+.st svg{width:30px;height:30px;stroke:var(--mut);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.st b{display:block;font-size:14.5px;margin-top:6px;line-height:1.2}
+.st small{display:block;font-size:13px;color:var(--mut);line-height:1.3}
+.st.on .ic{border-color:var(--c);transform:scale(1.1);box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 20%,transparent)}
+.st.on svg{stroke:var(--c)}
+.st.on b{color:var(--c)}
+@media(max-width:560px){.st .ic{width:46px;height:46px}.st svg{width:24px;height:24px}.track::before{top:57px}.st small{display:none}.st b{font-size:13px}}
+.pkt{position:absolute;top:8px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--c);z-index:2;transition:left .55s cubic-bezier(.6,0,.3,1),background .3s;box-shadow:0 0 0 4px var(--bg)}
+@media(max-width:560px){.pkt{top:9px;width:15px;height:15px;margin-left:-7px}}
+.dirtag{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;color:#fff;background:var(--c)}
+
+/* thẻ bước */
+.card{margin-top:14px;border:1.5px solid var(--line);border-radius:16px;padding:16px 18px 18px;background:var(--bg)}
+.card .meta{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:14px;color:var(--mut)}
+.card h3{font-size:clamp(20px,2.4vw,26px);margin:8px 0 6px}
+.card p{margin:0 0 10px;max-width:75ch}
+.loc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 8px}
+.path{font-size:14px;padding:6px 10px;background:var(--pane);border-radius:8px;overflow-wrap:anywhere}
+.path b{color:var(--pr)}
+.mini{border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 12px;font-size:14px;min-height:40px;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+.mini:hover{border-color:var(--ink)}
+.card p.hint{font-size:14px;color:var(--mut);margin:-2px 0 10px}
+.code{overflow-x:auto;background:var(--pane);border-radius:12px;padding:8px 0;font-size:13.5px;line-height:1.55}
+.code div{display:grid;grid-template-columns:4.2em minmax(0,1fr);white-space:pre}
+.code i{font-style:normal;color:var(--mut);text-align:right;padding-right:12px;user-select:none}
+.code div.hit{background:var(--hl)}
+.code div.hit i{color:var(--ink);font-weight:700}
+.code span{padding-right:14px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px}
+.box h4{margin:0 0 6px;font-size:14px;color:var(--mut);font-weight:600}
+.box pre{background:var(--pane);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.5;border-left:4px solid var(--pr)}
+.box.db pre{border-left-color:var(--ve)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.btn{border:0;border-radius:12px;padding:10px 18px;min-height:46px;font-weight:600;background:var(--pane2)}
+.btn.main{background:var(--pr);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.count{color:var(--mut);font-size:14px;margin-left:auto}
+.done{margin-top:12px;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--ve) 13%,var(--bg));border:1.5px solid color-mix(in srgb,var(--ve) 40%,transparent);display:none}
+.done.show{display:block}
+
+/* danh sách bước */
+.steps{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:4px;counter-reset:s}
+.steps button{width:100%;display:grid;grid-template-columns:2.2em 5.8em minmax(0,1fr);gap:8px;align-items:center;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:10px;min-height:44px;font-size:15px;line-height:1.3}
+.steps button:hover{background:var(--pane)}
+.steps button.on{background:var(--pane2)}
+.steps .n{color:var(--mut);font-size:13px;text-align:right}
+.steps .chip{font-size:12.5px;font-weight:600;color:var(--c);border:1.5px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:99px;padding:1px 0;text-align:center}
+@media(max-width:560px){.steps button{grid-template-columns:2em minmax(0,1fr)}.steps .chip{display:none}}
+
+/* phần dưới */
+section{padding:44px 0 8px}
+.band2{background:var(--pane);margin-top:44px;padding-bottom:44px}
+.search{width:100%;max-width:420px;font:inherit;font-size:16px;padding:11px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);margin:12px 0}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:600}
+td:first-child{font-weight:600;min-width:10em}
+td.c{font-family:"Cascadia Code",Consolas,ui-monospace,monospace;font-size:13.5px}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px;margin-top:16px}
+.col{background:var(--bg);border-radius:16px;padding:16px 18px;border:1.5px solid var(--line)}
+.col h3{font-size:21px;font-family:"Cascadia Code",Consolas,ui-monospace,monospace;color:var(--ve)}
+.col .w{font-size:13.5px;color:var(--mut);margin:2px 0 6px}
+.col dl{margin:8px 0 0;display:grid;gap:6px}
+.col dt{font-family:"Cascadia Code",Consolas,ui-monospace,monospace;font-size:13.5px;color:var(--pr);overflow-wrap:anywhere}
+.col dd{margin:0 0 4px;font-size:15px}
+.col .by{margin-top:8px;font-size:14px;color:var(--mut)}
+details{border-bottom:1px solid var(--line);padding:4px 0}
+summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px;font-size:17px}
+details p{margin:0 0 14px;max-width:80ch}
+footer{color:var(--mut);font-size:14px;padding:30px 0 40px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mut);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:50%;display:inline-block;background:var(--c)}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mut);font-weight:400;font-family:Literata,"Noto Serif","Times New Roman",serif}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Luồng dữ liệu Phần 2</h1>
+    <p class="lede">Chọn một chức năng, bấm <b>Tiếp</b> để theo gói dữ liệu đi từ nút bấm trên màn hình, qua backend, tới database. Mỗi bước có file, số dòng và đoạn code thật trong repo.</p>
+    <nav class="tabs" id="tabs" aria-label="Chức năng"></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="intro" id="intro"></p>
+  <div class="flowbar" id="flows"></div>
+  <div class="sum" id="sum"></div>
+
+  <div class="stage">
+    <div>
+      <div class="phone" id="phone"></div>
+    </div>
+    <div>
+      <div class="track" id="track"></div>
+      <div class="legend">
+        <span style="--c:var(--pr)"><i></i>Đang đi tới kho</span>
+        <span style="--c:var(--ve)"><i></i>Kết quả trả về</span>
+        <span style="--c:var(--cm)"><i></i>Đường lỗi</span>
+        <span>Dữ liệu trong khung là ví dụ</span>
+      </div>
+      <article class="card" id="card" aria-live="polite"></article>
+      <div class="ctrl">
+        <button class="btn" id="prev">← Trước</button>
+        <button class="btn main" id="next">Tiếp →</button>
+        <button class="btn" id="auto">Tự chạy</button>
+        <span class="count" id="count"></span>
+      </div>
+      <div class="done" id="done"></div>
+      <ol class="steps" id="steps"></ol>
+    </div>
+  </div>
+</main>
+
+<div class="band2">
+  <section class="wrap" id="tra-nhanh">
+    <h2>Tra nhanh: nút bấm → file → API → database</h2>
+    <p class="lede">Hội đồng chỉ vào một nút trên màn hình, tra dòng tương ứng ở đây.</p>
+    <input class="search" id="q" type="search" placeholder="Gõ tên nút, màn hình hoặc collection…" aria-label="Tìm trong bảng tra">
+    <div class="tbl"><table class="stack" id="lk"><thead><tr><th>Nút / chữ trên màn</th><th>Màn &amp; file</th><th>API</th><th>Backend</th><th>Database</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</div>
+
+<section class="wrap" id="kho">
+  <h2>Dữ liệu nằm ở đâu</h2>
+  <p class="lede">Các collection MongoDB mà Phần 2 đọc và ghi, cùng những chỗ lưu ngoài database.</p>
+  <div class="cols" id="cols"></div>
+</section>
+
+<section class="wrap" id="hoi-dap">
+  <h2>Hội đồng hay hỏi</h2>
+  <div id="faq"></div>
+</section>
+
+<footer class="wrap" id="foot"></footer>
+
+<script>
+/*__DATA__*/
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const ST = {
+  band: { b: 'Vòng tay', s: 'firmware/band', svg: '<rect x="8" y="6" width="8" height="12" rx="2.5"/><path d="M9.5 6 10 2h4l.5 4M9.5 18l.5 4h4l.5-4"/><path d="M12 10v2.2l1.4 1"/>' },
+  app: { b: 'App / CMS', s: 'apps/mobile · cms', svg: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>' },
+  api: { b: 'Cửa vào', s: 'app.js · routes/', svg: '<path d="M4 21V5l8-2 8 2v16"/><path d="M9 21v-6h6v6"/><path d="M2 21h20"/>' },
+  svc: { b: 'Xử lý', s: 'controllers · services', svg: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>' },
+  db: { b: 'Kho', s: 'MongoDB · Cloudinary · FCM', svg: '<ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>' },
+};
+const ORDER = ['band', 'app', 'api', 'svc', 'db'];
+const DIR = { di: { c: 'var(--pr)', t: 'Đang đi tới kho' }, ve: { c: 'var(--ve)', t: 'Kết quả trả về' }, loi: { c: 'var(--cm)', t: 'Đường lỗi' } };
+
+const F = DATA.features;
+let fi = 0, li = 0, si = 0, timer = null;
+
+function fromHash() {
+  const k = F.findIndex((f) => f.id === location.hash.slice(1));
+  if (k >= 0 && k !== fi) { fi = k; li = 0; si = 0; }
+}
+
+function drawTabs() {
+  $('tabs').innerHTML = F.map((f, k) => `<button class="tab${k === fi ? ' on' : ''}" data-k="${k}"><small>${f.fr}</small>${f.name}</button>`).join('');
+}
+
+function drawTrack() {
+  $('track').innerHTML = ORDER.map((k) => `<div class="st" data-st="${k}"><div class="ic"><svg viewBox="0 0 24 24">${ST[k].svg}</svg></div><b>${ST[k].b}</b><small>${ST[k].s}</small></div>`).join('') + '<div class="pkt" id="pkt"></div>';
+}
+
+function screenFor(flow, i) {
+  for (let k = i; k >= 0; k--) if (flow.steps[k].scr) return { id: flow.steps[k].scr, live: k === i, tap: k === i ? flow.steps[k].tap : null };
+  const first = flow.steps.find((s) => s.scr);
+  return first ? { id: first.scr, live: false, tap: null } : null;
+}
+
+function drawPhone(f, flow, step) {
+  const s = screenFor(flow, si);
+  const ph = $('phone');
+  if (!s) { ph.innerHTML = ''; return; }
+  const sc = f.screens[s.id];
+  const kind = s.id === 'BAND' ? 'band' : s.id.startsWith('C') ? 'cms' : '';
+  ph.className = 'phone ' + kind;
+  const live = s.live || step.st === 'app' || step.st === 'band';
+  ph.innerHTML = `<div class="who">${esc(sc.who)}</div><div class="scr${live ? '' : ' dim'}">
+    <div class="sbar"><b>${s.id === 'BAND' ? 'BLE' : s.id}</b><span>${s.id === 'BAND' ? '' : '9:41'}</span></div>
+    <div class="stitle">${esc(sc.title)}</div>
+    <div class="sbody">${sc.lines.map((l) => `<div class="sline">${esc(l)}</div>`).join('')}
+      ${sc.btns.length ? `<div class="sbtns">${sc.btns.map((b) => `<span class="sbtn${b === s.tap ? ' tap' : ''}">${esc(b)}</span>`).join('')}</div>` : ''}
+    </div></div>`;
+}
+
+function codeBlock(step) {
+  const c = DATA.code[`${step.file}:${step.line}`];
+  return `<div class="code" role="region" aria-label="Đoạn code">${c.lines.map((l, k) => {
+    const n = c.start + k;
+    return `<div${n === step.line ? ' class="hit"' : ''}><i>${n}</i><span>${esc(l) || ' '}</span></div>`;
+  }).join('')}</div>`;
+}
+
+function draw() {
+  const f = F[fi], flow = f.flows[li], step = flow.steps[si], d = DIR[step.dir];
+  $('intro').innerHTML = f.intro;
+  $('flows').innerHTML = f.flows.map((fl, k) => `<button class="fchip${fl.bad ? ' bad' : ''}${k === li ? ' on' : ''}" data-k="${k}">${esc(fl.name)}</button>`).join('');
+  $('sum').innerHTML = `<b>Cả luồng:</b> ${flow.end}`;
+
+  document.querySelectorAll('.st').forEach((el) => {
+    el.classList.toggle('on', el.dataset.st === step.st);
+    el.style.setProperty('--c', d.c);
+  });
+  const pkt = $('pkt');
+  pkt.style.setProperty('--c', d.c);
+  pkt.style.left = (ORDER.indexOf(step.st) * 20 + 10) + '%';
+
+  drawPhone(f, flow, step);
+
+  const vs = `vscode://file/${DATA.root}/${step.file}:${step.line}`;
+  $('card').innerHTML = `
+    <div class="meta"><span class="dirtag" style="--c:${d.c}">${d.t}</span><span>Bước ${si + 1} / ${flow.steps.length}</span><span>Trạm: ${ST[step.st].b}</span></div>
+    <h3>${step.title}</h3>
+    <p>${step.say}</p>
+    <div class="loc"><span class="path mono" id="pth">${esc(step.file)}:<b>${step.line}</b></span>
+      <button class="mini" id="cp">Chép để mở trong VS Code</button>
+      ${location.protocol === 'file:' ? `<a class="mini" href="${esc(vs)}">Mở thẳng VS Code</a>` : ''}</div>
+    <p class="hint">Trong VS Code: <b>Ctrl+P</b> → <b>Ctrl+V</b> → <b>Enter</b>, VS Code mở đúng file và nhảy tới dòng ${step.line}.</p>
+    ${codeBlock(step)}
+    ${step.data || step.db ? `<div class="two">
+      ${step.data ? `<div class="box"><h4>Dữ liệu đang mang đi</h4><pre>${esc(step.data)}</pre></div>` : ''}
+      ${step.db ? `<div class="box db"><h4>Thay đổi trong kho</h4><pre>${esc(step.db)}</pre></div>` : ''}
+    </div>` : ''}`;
+
+  $('prev').disabled = si === 0;
+  $('next').disabled = si === flow.steps.length - 1;
+  $('count').textContent = `${si + 1} / ${flow.steps.length}`;
+  $('done').className = 'done' + (si === flow.steps.length - 1 ? ' show' : '');
+  $('done').innerHTML = `<b>Hết luồng.</b> ${flow.end}`;
+
+  $('steps').innerHTML = flow.steps.map((s, k) => `<li><button class="${k === si ? 'on' : ''}" data-k="${k}" style="--c:${DIR[s.dir].c}"><span class="n">${k + 1}</span><span class="chip">${ST[s.st].b}</span><span>${s.title}</span></button></li>`).join('');
+}
+
+function go(k) {
+  const n = F[fi].flows[li].steps.length;
+  si = Math.max(0, Math.min(n - 1, k));
+  draw();
+}
+function stopAuto() { clearInterval(timer); timer = null; $('auto').textContent = 'Tự chạy'; }
+function pick(f, l) { stopAuto(); fi = f; li = l; si = 0; drawTabs(); draw(); }
+
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  const k = +b.dataset.k;
+  try { history.replaceState(null, '', '#' + F[k].id); } catch { location.hash = F[k].id; }
+  pick(k, 0);
+});
+$('flows').addEventListener('click', (e) => { const b = e.target.closest('.fchip'); if (b) pick(fi, +b.dataset.k); });
+$('steps').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { stopAuto(); go(+b.dataset.k); } });
+$('prev').addEventListener('click', () => { stopAuto(); go(si - 1); });
+$('next').addEventListener('click', () => { stopAuto(); go(si + 1); });
+$('auto').addEventListener('click', () => {
+  if (timer) return stopAuto();
+  $('auto').textContent = 'Dừng';
+  if (si === F[fi].flows[li].steps.length - 1) go(0);
+  timer = setInterval(() => {
+    if (si >= F[fi].flows[li].steps.length - 1) return stopAuto();
+    go(si + 1);
+  }, 3200);
+});
+$('card').addEventListener('click', async (e) => {
+  if (e.target.id !== 'cp') return;
+  const s = F[fi].flows[li].steps[si];
+  const text = `${s.file}:${s.line}`;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+  if (!ok) {
+    // Khung xem chặn clipboard API → cách cũ: chép từ ô chữ ẩn
+    const t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    try { ok = document.execCommand('copy'); } catch {}
+    t.remove();
+  }
+  if (ok) { e.target.textContent = 'Đã chép — giờ Ctrl+P trong VS Code'; return; }
+  // Vẫn không chép được → bôi đen đường dẫn để người dùng tự bấm Ctrl+C
+  const r = document.createRange(); r.selectNodeContents($('pth'));
+  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  e.target.textContent = 'Đã bôi đen — bấm Ctrl+C';
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input,textarea')) return;
+  if (e.key === 'ArrowRight') { stopAuto(); go(si + 1); }
+  if (e.key === 'ArrowLeft') { stopAuto(); go(si - 1); }
+});
+addEventListener('hashchange', () => { fromHash(); stopAuto(); drawTabs(); draw(); });
+
+/* bảng tra */
+function drawLookup() {
+  const q = $('q').value.trim().toLowerCase();
+  const rows = DATA.lookup.filter((r) => !q || r.join(' ').toLowerCase().includes(q));
+  $('lk').tBodies[0].innerHTML = rows.map((r) => `<tr><td data-l="Nút / chữ">${esc(r[0])}</td><td data-l="Màn & file">${esc(r[1])}</td><td class="c" data-l="API">${esc(r[2])}</td><td class="c" data-l="Backend">${esc(r[3])}</td><td data-l="Database">${esc(r[4])}</td></tr>`).join('') || '<tr><td colspan="5">Không có dòng nào khớp.</td></tr>';
+}
+$('q').addEventListener('input', drawLookup);
+addEventListener('claude:export', (e) => e.detail.setRows('#lk', DATA.lookup.map((r) => ({ 'Nút / chữ trên màn': r[0], 'Màn & file': r[1], API: r[2], Backend: r[3], Database: r[4] }))));
+
+$('cols').innerHTML = DATA.collections.map((c) => `<div class="col"><h3>${esc(c.name)}</h3>${c.where ? `<div class="w">${esc(c.where)}</div>` : ''}<div>${esc(c.what)}</div>
+  <dl>${c.fields.map((f) => `<dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd>`).join('')}</dl>${c.by ? `<div class="by">${esc(c.by)}</div>` : ''}</div>`).join('');
+$('faq').innerHTML = DATA.faq.map((q) => `<details><summary>${q[0]}</summary><p>${q[1]}</p></details>`).join('');
+$('foot').innerHTML = `Dựng ngày ${esc(DATA.built)}${DATA.commit ? ` từ commit <code>${esc(DATA.commit)}</code>` : ''}. Số dòng code được dò tự động: code đổi thì chạy <code>node docs/phan-2-luong-du-lieu/build.js</code> để cập nhật.`;
+
+fromHash();
+drawTabs();
+drawTrack();
+draw();
+drawLookup();
+}
+</script>
+</body>
+</html>

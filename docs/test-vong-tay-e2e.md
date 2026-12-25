@@ -7,7 +7,7 @@ Ngày test: ______ · Người test: ______ · Bản app: ______ · Commit firmw
 
 ## 0. Chuẩn bị
 
-- [ ] Vòng đã nạp firmware với `BAND_CODE` = mã in trên hộp (mặc định `EC-0001`, [band.ino](../firmware/band/band.ino) dòng 15).
+- [ ] Vòng đã nạp firmware với `BAND_CODE` = mã in trên hộp (mặc định `EC-0001`, [band.ino](../firmware/band/band.ino) dòng 14).
       Serial Monitor 115200 lúc bật thấy `fall self-test: PASS`.
 - [ ] Pin vòng đầy. Rút cáp USB khi test (chạy bằng pin, để thấy đúng mức pin).
 - [ ] Backend + CMS đang chạy trên PC ntduy, 2 máy vào được `https://eldercare.tail123264.ts.net`.
