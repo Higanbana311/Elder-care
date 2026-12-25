@@ -1,6 +1,7 @@
 // SCR-F19 — Chi tiết sự cố & phản hồi (FR-45, FR-46). API #39 GET /incidents/:id · #81 POST /incidents/:id/family-response
 // Tải lại khi vào, khi có push, và mỗi 10 giây khi sự cố còn mở. Người thân không nhận ghi chú / lịch sử nội bộ từ server,
 // nên dòng thời gian dựng từ các mốc giờ của sự cố và nhiệm vụ cứu hộ.
+// Phần 5 — khối đánh giá: sự cố "Đã cứu hộ" → #122 GET /incidents/:id/review. Chưa đánh giá: nút mở F33; rồi: số sao, nhận xét.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import '../shared/error_view.dart';
 import '../shared/secure_screen.dart';
 import '../shared/push.dart';
 import '../shared/theme.dart';
+import 'f33_review_screen.dart';
 
 const _unitLabels = {'AMBULANCE_115': 'Cấp cứu 115', 'HOSPITAL': 'Bệnh viện', 'OTHER': 'Đơn vị khác'};
 
@@ -27,6 +29,8 @@ class _IncidentScreenState extends State<IncidentScreen> with SecureScreen {
   Map<String, dynamic>? inc;
   ApiError? error;
   bool sending = false;
+  bool showReview = false; // hiện khối đánh giá: chỉ khi hỏi #122 thành công
+  Map<String, dynamic>? review; // đánh giá đã gửi · null = chưa đánh giá
   Timer? timer;
   StreamSubscription? sub;
 
@@ -55,10 +59,32 @@ class _IncidentScreenState extends State<IncidentScreen> with SecureScreen {
           inc = data;
           error = null;
         });
+        if (data['status'] == 'CLOSED' && data['result'] == 'RESCUED') loadReview();
       }
     } on ApiError catch (e) {
       if (mounted) setState(() => error = e);
     }
+  }
+
+  // Phần 5: hỏi sự cố này đã được đánh giá chưa (#122). Lỗi thì ẩn khối đánh giá, phần còn lại của màn vẫn dùng được.
+  Future<void> loadReview() async {
+    try {
+      final data = await callApi('GET', '/incidents/${widget.incidentId}/review');
+      if (mounted) {
+        setState(() {
+          review = data;
+          showReview = true;
+        });
+      }
+    } on ApiError {
+      if (mounted) setState(() => showReview = false);
+    }
+  }
+
+  // Phần 5: mở F33, quay về thì hỏi lại để đổi nút thành số sao
+  Future<void> openReview() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => ReviewScreen(incidentId: widget.incidentId)));
+    loadReview();
   }
 
   Future<void> respond(String response) async {
@@ -167,6 +193,31 @@ class _IncidentScreenState extends State<IncidentScreen> with SecureScreen {
           );
   }
 
+  // Phần 5: khối đánh giá. Chưa đánh giá → nút "Đánh giá"; đã đánh giá → số sao + nhận xét
+  Widget reviewCard() {
+    final sent = review;
+    if (sent == null) {
+      return FilledButton.icon(onPressed: openReview, icon: const Icon(Icons.star_outline), label: const Text('Đánh giá'));
+    }
+    final int rating = sent['rating'];
+    return Card(
+      child: ListTile(
+        title: const Text('Đánh giá của bạn'),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '★' * rating + '☆' * (5 - rating), // 4 sao → "★★★★☆"
+              semanticsLabel: '$rating trên 5 sao',
+              style: TextStyle(fontSize: 20, color: Colors.amber.shade800),
+            ),
+            if (sent['comment'] != null) Text(sent['comment']),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final i = inc;
@@ -192,6 +243,7 @@ class _IncidentScreenState extends State<IncidentScreen> with SecureScreen {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (showReview) reviewCard(),
                   const SizedBox(height: 8),
 
                   Text(

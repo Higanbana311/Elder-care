@@ -7,6 +7,7 @@ const wearablesService = require('../services/wearables.service');
 const camerasService = require('../services/cameras.service');
 const notWornService = require('../services/notWorn.service');
 const passwordRequestsService = require('../services/passwordRequests.service');
+const reviewsService = require('../services/reviews.service');
 
 // Mọi API Admin cùng một khuôn: kiểm đăng nhập → gọi fn(user, req) → { data }
 function handle(fn, status = 200) {
@@ -70,6 +71,7 @@ module.exports = {
   updateWearableModel: handle((u, req) => wearablesService.adminUpdateModel(u, req.params.id, req.body)),
   listCameras: handle((u, req) => camerasService.adminList(u, req.query)),
   reviewCamera: handle((u, req) => camerasService.adminReview(u, req.params.id, req.body)),
+  listReviews: handle((u, req) => reviewsService.adminList(u, req.query)),
   stats: handle((u, req) => adminService.stats(u, req.query)),
   exportStats,
   // Phần 1: cấp lại mật khẩu (#109–#111)

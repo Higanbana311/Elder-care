@@ -47,6 +47,7 @@ const BODIES = {
   MEDICATION_MISSED: 'Có liều thuốc chưa được uống.',
   SUPPORT_REPLIED: 'Trung tâm vừa trả lời yêu cầu của bạn.',
   SUPPORT_CLOSED: 'Yêu cầu hỗ trợ đã được đóng.',
+  REVIEW_RECEIVED: 'Bạn vừa nhận được một đánh giá mới.',
 };
 
 // Kết quả kiểm tra vòng tay (WEARABLE_CHECK_DONE) — câu cho người thân

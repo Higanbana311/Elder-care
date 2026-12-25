@@ -157,4 +157,7 @@ router.post(
   controller.rejectPasswordRequest,
 );
 
+// #124 Đánh giá của người thân + điểm trung bình từng nhân viên (?responderId=&rating=&from=&to=&page=&size=)
+router.get('/reviews', /* #swagger.tags = ['Admin'] */ controller.listReviews);
+
 module.exports = router;

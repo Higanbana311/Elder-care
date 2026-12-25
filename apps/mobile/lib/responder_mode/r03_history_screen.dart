@@ -1,11 +1,13 @@
 // SCR-R03 — Lịch sử cứu hộ (FR-53). API #48 GET /responder/missions?status=history (mới trước)
 // Mỗi dòng: NCT, địa chỉ, ngày, kết quả (Hoàn tất / Bị hủy), thời gian giao → hoàn tất.
+// Nút "Đánh giá" trên thanh tiêu đề → R05 (phần 5).
 // shortcut: chỉ tải trang đầu (20 nhiệm vụ gần nhất) — thêm cuộn tải tiếp khi lịch sử dài.
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
 import '../shared/theme.dart';
 import 'r03b_history_detail_screen.dart';
+import 'r05_my_reviews_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -54,7 +56,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget build(BuildContext context) {
     final list = items;
     return Scaffold(
-      appBar: AppBar(title: const Text('Lịch sử cứu hộ')),
+      appBar: AppBar(
+        title: const Text('Lịch sử cứu hộ'),
+        actions: [
+          TextButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyReviewsScreen())),
+            icon: const Icon(Icons.star_outline),
+            label: const Text('Đánh giá'),
+          ),
+        ],
+      ),
       body: list == null
           ? Center(
               child: error == null

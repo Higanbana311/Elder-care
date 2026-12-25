@@ -2,6 +2,7 @@
 const express = require('express');
 const controller = require('../controllers/incidents.controller');
 const missions = require('../controllers/missions.controller');
+const reviews = require('../controllers/reviews.controller');
 
 const router = express.Router();
 
@@ -53,5 +54,16 @@ router.post(
   /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { response: 'NEED_HELP' } } } } */
   controller.familyResponse,
 );
+
+// #121 Người thân đánh giá sự cố đã cứu hộ xong (mỗi sự cố 1 lần)
+router.post(
+  '/:id/review',
+  // #swagger.tags = ['Reviews']
+  /* #swagger.requestBody = { required: true, content: { 'application/json': { example: { rating: 5, comment: 'Đến nhanh, tận tình' } } } } */
+  reviews.create,
+);
+
+// #122 Đánh giá của một sự cố (null = chưa đánh giá)
+router.get('/:id/review', /* #swagger.tags = ['Reviews'] */ reviews.getOfIncident);
 
 module.exports = router;

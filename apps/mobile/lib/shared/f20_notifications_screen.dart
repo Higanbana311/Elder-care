@@ -199,6 +199,7 @@ const _typeStyle = {
   'MEDICATION_MISSED': (Icons.medication_outlined, danger),
   'SUPPORT_REPLIED': (Icons.support_agent, Color(0xFF1F5AE0)),
   'SUPPORT_CLOSED': (Icons.support_agent, textMuted),
+  'REVIEW_RECEIVED': (Icons.star_outline, Color(0xFFB26A00)),
 };
 
 // Nút chuông có số chưa đọc — góc trên R01 (người thân dùng tab Thông báo ở F04)

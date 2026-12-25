@@ -14,6 +14,7 @@ import C13AssignPage from './pages/admin/C13AssignPage.jsx'
 import C16PasswordRequestsPage from './pages/admin/C16PasswordRequestsPage.jsx'
 import C17PaymentsPage from './pages/admin/C17PaymentsPage.jsx'
 import C18VouchersPage from './pages/admin/C18VouchersPage.jsx'
+import C19ReviewsPage from './pages/admin/C19ReviewsPage.jsx'
 import C01LoginPage from './pages/auth/C01LoginPage.jsx'
 import C03AccountPage from './pages/auth/C03AccountPage.jsx'
 import C04MonitorPage from './pages/monitor/C04MonitorPage.jsx'
@@ -54,6 +55,7 @@ export default function App() {
           <Route path="/admin/password-requests" element={<C16PasswordRequestsPage />} />
           <Route path="/admin/payments" element={<C17PaymentsPage />} />
           <Route path="/admin/vouchers" element={<C18VouchersPage />} />
+          <Route path="/admin/reviews" element={<C19ReviewsPage />} />
           <Route path="/account" element={<C03AccountPage />} />
         </Route>
       </Routes>
@@ -88,6 +90,7 @@ const MENU = {
     { key: '/admin/password-requests', label: 'Cấp lại mật khẩu' }, // Phần 1 — C16
     { key: '/admin/payments', label: 'Giao dịch' },
     { key: '/admin/vouchers', label: 'Mã giảm giá' },
+    { key: '/admin/reviews', label: 'Đánh giá' },
     { key: '/account', label: 'Tài khoản' },
   ],
 }

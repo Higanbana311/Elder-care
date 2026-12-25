@@ -92,6 +92,7 @@ const NOTIFICATION_TYPES = [
   'MEDICATION_MISSED', // người thân: NCT bỏ liều thuốc
   'SUPPORT_REPLIED', // người thân: trung tâm vừa trả lời yêu cầu hỗ trợ
   'SUPPORT_CLOSED', // người thân: trung tâm đã đóng yêu cầu hỗ trợ
+  'REVIEW_RECEIVED', // NV hiện trường: người thân vừa đánh giá
 ];
 // Nhiệm vụ cứu hộ (FR-51, FR-52, QT-08): Receive → Handle → Complete assignment
 const MISSION_STATUS = ['ASSIGNED', 'HANDLING', 'COMPLETED', 'CANCELLED'];

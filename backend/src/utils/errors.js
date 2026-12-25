@@ -37,6 +37,8 @@ const ERRORS = {
   MEDIA_UPLOAD_FAILED: { status: 502, message: 'Chưa tải được ảnh lên. Vui lòng thử lại.' },
   // Phần 1: Admin bấm duyệt / từ chối yêu cầu cấp lại mật khẩu mà người khác đã xử lý trước (#110, #111)
   REQUEST_ALREADY_HANDLED: { status: 409, message: 'Yêu cầu này đã được xử lý' },
+  REVIEW_NOT_ALLOWED: { status: 409, message: 'Chỉ đánh giá được sự cố đã cứu hộ xong' },
+  REVIEW_EXISTS: { status: 409, message: 'Bạn đã đánh giá sự cố này' },
   INTERNAL_ERROR: { status: 500, message: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.' },
 };
 
