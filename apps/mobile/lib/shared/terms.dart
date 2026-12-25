@@ -38,7 +38,7 @@ Chỉ để phát hiện và xử lý sự cố cho NCT: báo người thân, đ
 Quản trị viên không xem dữ liệu sức khỏe. Chúng tôi không bán hay chia sẻ dữ liệu cho bên thứ ba, trừ khi pháp luật yêu cầu.
 
 5. Lưu giữ và bảo vệ
-- Hồ sơ y tế được mã hóa khi lưu; ảnh và video chỉ mở được qua đường dẫn có hạn 1 giờ.
+- Ảnh và video chỉ mở được qua đường dẫn có hạn 1 giờ.
 - Nhịp tim tự xóa sau 30 ngày.
 - Thông tin thẻ / ví không lưu ở ElderCare (thanh toán qua VNPay / MoMo).
 

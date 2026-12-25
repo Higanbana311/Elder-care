@@ -7,7 +7,7 @@ const Profile = require('../models/Profile.model');
 const { AppError } = require('../utils/errors');
 const { GENDERS, BLOOD_TYPES, CONDITIONS } = require('../utils/enums');
 const { canAccessElder } = require('../utils/access');
-const { sha256, randomToken, encrypt } = require('../utils/crypto');
+const { sha256, randomToken } = require('../utils/crypto');
 const check = require('../utils/validators');
 const medicalRecordsService = require('./medicalRecords.service');
 const billingService = require('./billing.service');
@@ -52,7 +52,7 @@ function toElder(elder, plan, cameras = [], openIncident = null, wearable = null
     address: elder.address,
     phone: elder.phone || null,
     note: elder.note || null,
-    idNumber: elder.idNumber(),
+    idNumber: elder.idNumber || null,
     bloodType: elder.bloodType || null,
     ...elder.history(),
     device: d ? { pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt, state: deviceState(d.lastSeenAt) } : null,
@@ -61,9 +61,9 @@ function toElder(elder, plan, cameras = [], openIncident = null, wearable = null
   };
 }
 
-// Chữ không bắt buộc: bỏ khoảng trắng 2 đầu, rỗng → null, có chữ → mã hóa AES (NFR-13)
-function encryptText(v) {
-  return typeof v === 'string' && v.trim() ? encrypt(v.trim()) : null;
+// Chữ không bắt buộc: bỏ khoảng trắng 2 đầu, rỗng → null
+function optionalText(v) {
+  return typeof v === 'string' && v.trim() ? v.trim() : null;
 }
 
 // Kiểm và làm sạch dữ liệu form F05 (dùng cho cả thêm và sửa). Ô không bắt buộc gửi "" coi như bỏ trống.
@@ -90,15 +90,15 @@ function readElderInput(body = {}) {
     fullName: fullName.trim(),
     dob,
     gender: gender || null,
-    idNumberEnc: idNumber ? encrypt(idNumber) : null,
+    idNumber: idNumber || null,
     address: address.trim(),
     phone,
-    note: note && note.trim() ? note.trim() : null,
+    note: optionalText(note),
     bloodType: bloodType || null,
-    conditions: conditions && conditions.length ? encrypt(conditions.join(',')) : null,
-    otherCondition: encryptText(otherCondition),
-    familyHistory: encryptText(familyHistory),
-    treatment: encryptText(treatment),
+    conditions: conditions || [],
+    otherCondition: optionalText(otherCondition),
+    familyHistory: optionalText(familyHistory),
+    treatment: optionalText(treatment),
   };
 }
 

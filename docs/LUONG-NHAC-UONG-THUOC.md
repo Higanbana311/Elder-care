@@ -43,7 +43,7 @@ File app nằm trong `apps/mobile/lib/`, CMS trong `cms/src/`, còn lại trong 
 | 3 | `elders.routes.js` #95 → `medications.controller.js` → `create()` | `checkLogin()` xem ai đang gọi |
 | 4 | `medications.service.js` → `create()` | Phải là người thân (`requireFamily`), phải là người già của mình (`canAccessElder`) |
 | 5 | → `checkForm()` | Kiểm từng ô: tên, liều bắt buộc; 1–6 giờ dạng `HH:mm`, không trùng; ngày kết thúc không trước ngày bắt đầu |
-| 6 | → `formToFields()` rồi `Medication.create()` | Mã hóa tên, liều, ghi chú rồi ghi 1 dòng vào **`medications`**: `nameEnc`, `doseEnc`, `noteEnc` (đã mã hóa AES), `times`, `startDate`, `endDate`, `active: true`, `createdBy` |
+| 6 | → `formToFields()` rồi `Medication.create()` | Bỏ khoảng trắng thừa, xếp giờ uống rồi ghi 1 dòng vào **`medications`**: `name`, `dose`, `note`, `times`, `startDate`, `endDate`, `active: true`, `createdBy` |
 | 7 | F25 | Hiện "Đã lưu", quay về F24, F24 tải lại danh sách |
 
 **Lỗi:** sai ô nào → `VALIDATION_ERROR` kèm tên ô → chữ đỏ ngay dưới ô đó. Sửa thuốc đã ngừng → `MEDICATION_STOPPED`.
@@ -109,7 +109,7 @@ File app nằm trong `apps/mobile/lib/`, CMS trong `cms/src/`, còn lại trong 
 
 **Sửa tên thuốc có làm đổi lịch sử không?** Không. Tên và liều được chép vào `medication_logs` lúc tạo liều.
 
-**Vì sao mã hóa tên thuốc?** Tên thuốc cho biết bệnh, là dữ liệu sức khỏe như hồ sơ y tế. Câu push hiện trên màn khóa cũng không có tên thuốc.
+**Tên thuốc có được mã hóa không?** Không, lưu chữ thường cho code dễ đọc (đã bỏ mã hóa ngày 25/12/2026). Bảo vệ bằng kiểm quyền `canAccessElder()`. Câu push hiện trên màn khóa không có tên thuốc.
 
 **Máy không nhận được push thì sao?** E03 tự hỏi server mỗi 60 giây nên vẫn nhắc, trễ tối đa khoảng 2 phút. Điều kiện là app đang mở ở màn E03. App đã tắt thì phải có push.
 

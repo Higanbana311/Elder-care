@@ -5,10 +5,9 @@ const mongoose = require('mongoose');
 const medicationSchema = new mongoose.Schema(
   {
     elderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Elder', required: true },
-    // Dữ liệu sức khỏe → mã hóa như hồ sơ y tế (NFR-13): đuôi Enc = đã mã hóa, đọc bằng decrypt()
-    nameEnc: { type: String, required: true }, // tên thuốc
-    doseEnc: { type: String, required: true }, // liều mỗi lần, vd "1 viên"
-    noteEnc: { type: String }, // ghi chú, vd "uống sau ăn"; trống = không có
+    name: { type: String, required: true }, // tên thuốc
+    dose: { type: String, required: true }, // liều mỗi lần, vd "1 viên"
+    note: { type: String }, // ghi chú, vd "uống sau ăn"; trống = không có
     times: { type: [String], required: true }, // giờ uống "HH:mm" theo giờ Việt Nam, xếp tăng
     startDate: { type: String, required: true }, // "YYYY-MM-DD"
     endDate: { type: String, default: null }, // null = uống lâu dài

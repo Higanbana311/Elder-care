@@ -15,7 +15,6 @@ const User = require('../src/models/User.model');
 const Profile = require('../src/models/Profile.model');
 const Elder = require('../src/models/Elder.model');
 const MedicalRecord = require('../src/models/MedicalRecord.model');
-const { encrypt } = require('../src/utils/crypto');
 
 let server;
 let baseUrl;
@@ -91,7 +90,7 @@ test('FR-11: tệp quá 5 MB → VALIDATION_ERROR ô file', async () => {
   expect(res.body.error.details[0].field).toBe('file');
 });
 
-test('FR-11: thêm lần khám kèm ảnh giấy khám → 201, BMI tính sẵn, kết quả mã hóa trong DB', async () => {
+test('FR-11: thêm lần khám kèm ảnh giấy khám → 201, BMI tính sẵn, DB chỉ lưu ô có nhập', async () => {
   const res = await api('POST', `/elders/${elderId}/medical-records`, {
     token: familyA,
     form: { recordDate: '2026-11-20', place: ' BV 115 ', height: '160', weight: '64,0', bpSys: '150', bpDia: '90', glucose: '8,2 mmol/L', healthClass: 'III', file: jpg() },
@@ -113,7 +112,7 @@ test('FR-11: thêm lần khám kèm ảnh giấy khám → 201, BMI tính sẵn,
   });
   recordId = res.body.data.id;
   const raw = await MedicalRecord.findById(recordId).lean();
-  expect(raw.exam).toMatch(/^v1:/); // NFR-13
+  expect(raw.exam).toEqual({ place: 'BV 115', height: 160, weight: 64, bpSys: 150, bpDia: 90, glucose: '8,2 mmol/L', healthClass: 'III' });
 });
 
 test('FR-11: bỏ trống ngày khám = hôm nay; chỉ có ảnh giấy khám cũng được; danh sách mới trước', async () => {
@@ -122,16 +121,10 @@ test('FR-11: bỏ trống ngày khám = hôm nay; chỉ có ảnh giấy khám c
   expect(res.body.data.file).toBeNull();
   const photoOnly = await api('POST', `/elders/${elderId}/medical-records`, { token: familyA, form: { recordDate: '2020-01-01', file: jpg() } });
   expect(photoOnly.status).toBe(201);
+  expect(photoOnly.body.data).toMatchObject({ conclusion: null, bmi: null });
   const all = await api('GET', `/elders/${elderId}/medical-records`, { token: familyA });
   expect(all.body.data.map((r) => r.recordDate)).toEqual([res.body.data.recordDate, '2026-11-20', '2020-01-01']);
   await api('DELETE', `/medical-records/${photoOnly.body.data.id}`, { token: familyA });
-});
-
-test('FR-11: bản ghi kiểu cũ (1 đoạn chữ) hiện ở Kết luận', async () => {
-  const old = await MedicalRecord.collection.insertOne({ elderId: new mongoose.Types.ObjectId(elderId), medicalHistory: encrypt('Dị ứng penicillin'), recordDate: new Date('2019-01-01') });
-  const all = await api('GET', `/elders/${elderId}/medical-records`, { token: familyA });
-  expect(all.body.data.at(-1)).toMatchObject({ recordDate: '2019-01-01', conclusion: 'Dị ứng penicillin', bmi: null });
-  await MedicalRecord.deleteOne({ _id: old.insertedId });
 });
 
 test('QT-02: NV theo dõi xem được (NCT chưa giao) nhưng không sửa; người thân khác bị chặn', async () => {

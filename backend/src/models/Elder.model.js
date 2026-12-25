@@ -1,7 +1,6 @@
 // Collection elders — hồ sơ NCT + máy NCT đã gắn (LLD §1.4)
 const mongoose = require('mongoose');
 const { GENDERS, ELDER_STATUS, BLOOD_TYPES, LEGACY_CONDITIONS } = require('../utils/enums');
-const { decrypt } = require('../utils/crypto');
 
 const elderSchema = new mongoose.Schema(
   {
@@ -12,10 +11,9 @@ const elderSchema = new mongoose.Schema(
     phone: { type: String },
     note: { type: String }, // ghi chú người thân để lại cho trung tâm
     bloodType: { type: String, enum: BLOOD_TYPES }, // trống = chưa rõ
-    // Các trường dưới đây đã mã hóa AES (NFR-13) — đọc bằng idNumber() / history()
-    idNumberEnc: { type: String }, // số CCCD / hộ chiếu / mã định danh
+    idNumber: { type: String }, // số CCCD / hộ chiếu / mã định danh
     // Tiền sử bệnh theo Giấy khám sức khỏe Mẫu số 03
-    conditions: { type: String }, // tiền sử bản thân: mã bệnh (CONDITIONS) nối bằng dấu phẩy
+    conditions: { type: [String], default: [] }, // tiền sử bản thân: danh sách mã bệnh (CONDITIONS)
     otherCondition: { type: String }, // mục 22 "Bệnh khác (ghi rõ)"
     familyHistory: { type: String }, // tiền sử gia đình; trống = không có
     treatment: { type: String }, // đang điều trị bệnh gì, thuốc đang dùng, liều lượng; trống = không
@@ -45,20 +43,13 @@ const elderSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-const plain = (v) => (v ? decrypt(v) : null);
-
-elderSchema.methods.idNumber = function () {
-  return plain(this.idNumberEnc);
-};
-
-// Tiền sử bệnh đã giải mã: { conditions: ['HYPERTENSION', …], otherCondition, familyHistory, treatment }
+// Tiền sử bệnh: { conditions: ['HYPERTENSION', …], otherCondition, familyHistory, treatment }
 elderSchema.methods.history = function () {
-  const codes = this.conditions ? decrypt(this.conditions).split(',') : [];
   return {
-    conditions: [...new Set(codes.flatMap((c) => LEGACY_CONDITIONS[c] || [c]))],
-    otherCondition: plain(this.otherCondition),
-    familyHistory: plain(this.familyHistory),
-    treatment: plain(this.treatment),
+    conditions: [...new Set(this.conditions.flatMap((c) => LEGACY_CONDITIONS[c] || [c]))],
+    otherCondition: this.otherCondition || null,
+    familyHistory: this.familyHistory || null,
+    treatment: this.treatment || null,
   };
 };
 
