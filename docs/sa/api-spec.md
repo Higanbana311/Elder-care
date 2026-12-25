@@ -1,7 +1,9 @@
 # API Specification — ElderCare backend
 
-| Phiên bản | v2.4 | Ngày | 2026-12-17 | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
+| Phiên bản | v2.4.1 | Ngày | 2026-12-25 | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
 |-----------|------|------|------------|-----------|------------------------|
+
+> **v2.4.1 (2026-12-25 — D-67):** #11, #18–#21 không còn mã hóa khi lưu; request / response **không đổi**.
 
 > **v2.4 (2026-12-17 — rà code, sửa tài liệu theo code `dev` 52a1970):** **97 endpoint** dưới `/api/v1` (+ `/health`, `/live/*`).
 > **Bỏ TOTP** (#3, #4 — code bỏ 2026-12-09, Admin đăng nhập chỉ bằng mật khẩu); `mustChangePassword` chỉ để nhắc, API **không**
@@ -271,7 +273,7 @@ không dùng lại.
 ### 3.2 Hồ sơ NCT
 - **#10 `GET /elders`** → *ElderSummary[]* (có sự cố mở trước, rồi theo tên).
 - **#11 `POST /elders`** `{ fullName, dob, gender?, address (≤ 300), phone?, note?, idNumber? (CCCD / hộ chiếu, 6–20 chữ hoặc số, bỏ khoảng trắng), bloodType? ("A"|"B"|"AB"|"O"), conditions? (mảng mã, không trùng — 21 mã LLD §1.4), otherCondition?, familyHistory?, treatment? (V-TEXT) }` → `201 Elder`.
-  Ô không bắt buộc gửi `""` = bỏ trống. `idNumber`, `conditions`, `otherCondition`, `familyHistory`, `treatment` mã hóa AES khi lưu.
+  Ô không bắt buộc gửi `""` = bỏ trống.
 - **#12 `GET /elders/:id`** → *Elder* (`MON` thấy cả `note` — ghi chú người thân để lại cho trung tâm).
 - **#13 `PUT /elders/:id`** — các trường của #11 → *Elder*.
 - **#14 `DELETE /elders/:id`** → 204 (QT-12). Lỗi: `ELDER_HAS_ACTIVE_SUBSCRIPTION`.
@@ -284,7 +286,7 @@ không dùng lại.
 - **#19 `POST /elders/:id/medical-records`** `multipart/form-data`: `recordDate?` (bỏ trống = hôm nay, không ở tương lai), `place?`,
   các ô số `height` 50–250 · `weight` 20–250 · `pulse` 20–250 · `bpSys` 50–300 · `bpDia` 30–200 (nhận `52,5`), các ô chữ của
   *MedicalRecord* (V-TEXT, không bắt buộc), `healthClass?` (`I`…`V`), `file?` (V-FILE, trường `file`) → `201 MedicalRecord`.
-  Phải có **ít nhất một kết quả** hoặc tệp (lỗi ô `exam`). Kết quả lưu một chuỗi JSON mã hóa AES (`exam`).
+  Phải có **ít nhất một kết quả** hoặc tệp (lỗi ô `exam`). Kết quả lưu trong object `exam`.
 - **#20 `PUT /medical-records/:id`** multipart như #19; `removeFile=true` để bỏ tệp → *MedicalRecord*. **#21 `DELETE`** → 204 (xóa cả tệp Cloudinary).
 
 ### 3.4 Camera

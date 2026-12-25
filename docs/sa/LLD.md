@@ -1,7 +1,10 @@
 # LLD — ElderCare
 
-| Phiên bản | v2.4 | Ngày | 2026-12-17 | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
+| Phiên bản | v2.4.1 | Ngày | 2026-12-25 | Trạng thái | DONE — đồng bộ theo code, chờ duyệt |
 |-----------|------|------|------------|-----------|------------------------|
+
+> **v2.4.1 (2026-12-25 — D-67):** bỏ mã hóa ở `elders` (`idNumberEnc` → `idNumber`, `conditions` thành mảng), `medical_records.exam` (thành object),
+> `medications`, `medication_logs`. Chỉ còn `cameras.rtspUrl` 🔒.
 
 > **v2.4 (2026-12-17 — rà code `dev`, sửa theo code):** **17 collection** (thêm `package_histories`, `wearable_events`,
 > `wearable_reports`). `users` bỏ `totpSecret` / `totpEnabled` (TOTP bỏ 2026-12-09); `mustChangePassword` không chặn API.
@@ -120,11 +123,11 @@ Chỉ mục: `{phone:1}` unique · `{role:1, status:1, availability:1}` (danh s�
 | phone | string | N | V-PHONE |
 | note | string | N | V-TEXT |
 | bloodType | enum | N | `A` · `B` · `AB` · `O` (chưa có Rh) |
-| idNumberEnc 🔒 | string | N | Số CCCD / hộ chiếu (V-IDNUMBER); API trả `idNumber` |
-| conditions 🔒 | string | N | Tiền sử bản thân — **21 mã** theo bảng "Tiền sử bệnh" của Giấy khám sức khỏe Mẫu số 03, đúng thứ tự: `INJURY_5Y` · `NEURO` · `EYE` · `EAR` · `HEART` · `PACEMAKER` · `HYPERTENSION` · `DYSPNEA` · `LUNG` · `KIDNEY` · `ALCOHOL_ADDICTION` · `DIABETES` · `MENTAL` · `UNCONSCIOUS` · `FAINTING` · `DIGESTIVE` · `SLEEP` · `STROKE` · `SPINE` · `ALCOHOL` · `DRUGS`; nối dấu phẩy rồi mã hóa; API trả mảng. Mã cũ `NEURO_MENTAL` → `NEURO`+`MENTAL`, `SENSORY` → `EYE`+`EAR` (đổi khi đọc — `Elder.history()`) |
-| otherCondition 🔒 | string | N | Mục 22 "Bệnh khác (ghi rõ)" |
-| familyHistory 🔒 | string | N | Tiền sử gia đình; trống = không có |
-| treatment 🔒 | string | N | Đang điều trị bệnh gì, thuốc, liều; trống = không |
+| idNumber | string | N | Số CCCD / hộ chiếu (V-IDNUMBER) |
+| conditions | string[] | N | Tiền sử bản thân — **21 mã** theo bảng "Tiền sử bệnh" của Giấy khám sức khỏe Mẫu số 03, đúng thứ tự: `INJURY_5Y` · `NEURO` · `EYE` · `EAR` · `HEART` · `PACEMAKER` · `HYPERTENSION` · `DYSPNEA` · `LUNG` · `KIDNEY` · `ALCOHOL_ADDICTION` · `DIABETES` · `MENTAL` · `UNCONSCIOUS` · `FAINTING` · `DIGESTIVE` · `SLEEP` · `STROKE` · `SPINE` · `ALCOHOL` · `DRUGS`. Mã cũ `NEURO_MENTAL` → `NEURO`+`MENTAL`, `SENSORY` → `EYE`+`EAR` (đổi khi đọc — `Elder.history()`) |
+| otherCondition | string | N | Mục 22 "Bệnh khác (ghi rõ)" |
+| familyHistory | string | N | Tiền sử gia đình; trống = không có |
+| treatment | string | N | Đang điều trị bệnh gì, thuốc, liều; trống = không |
 | familyId | ObjectId | Y | → `users` (`FAMILY`) — "Manages" |
 | assignedTo | ObjectId | N | → `users` (`MONITOR`) — "Assign_to" (FR-64) |
 | pairCodeHash | string | N | SHA-256 mã QR (FR-12) |
@@ -141,7 +144,7 @@ Chỉ mục: `{familyId:1, status:1}` · `{assignedTo:1, status:1}` · `{pairCod
 |--------|------|:---:|---------|
 | elderId | ObjectId | Y | → `elders` |
 | recordDate | Date | Y | Ngày khám; không ở tương lai; bỏ trống = hôm nay |
-| exam 🔒 | string | Y | Một lần khám theo Mẫu số 03 — **JSON** `{place, height, weight, pulse, bpSys, bpDia, circulatory, respiratory, digestive, urogenital, endocrine, musculoskeletal, neuro, mental, surgery, skin, eye, ent, dental, bloodCount, glucose, urea, creatinine, got, gpt, urine, xray, otherTests, conclusion, healthClass}` (chỉ ô có giá trị) rồi mã hóa. `healthClass` ∈ `HEALTH_CLASSES` `I`…`V`. BMI tính khi đọc. Bản ghi cũ có `medicalHistory` 🔒 (một đoạn chữ) → trả ở `conclusion` |
+| exam | object | Y | Một lần khám theo Mẫu số 03 — `{place, height, weight, pulse, bpSys, bpDia, circulatory, respiratory, digestive, urogenital, endocrine, musculoskeletal, neuro, mental, surgery, skin, eye, ent, dental, bloodCount, glucose, urea, creatinine, got, gpt, urine, xray, otherTests, conclusion, healthClass}` (chỉ ô có giá trị). `healthClass` ∈ `HEALTH_CLASSES` `I`…`V`. BMI tính khi đọc. Bản ghi cũ có `medicalHistory` (một đoạn chữ) đã chuyển vào `exam.conclusion` bằng `scripts/migrate-remove-encryption.js` |
 | file | object | N | `{ publicId, resourceType: "image"\|"raw", format, bytes, originalName }` — Cloudinary `authenticated` |
 | createdBy | ObjectId | Y | → `users` |
 
@@ -408,9 +411,9 @@ async function canAccessMission(user, missionId) { ... }    // RESPONDER: respon
 | Service | Hàm | Ghi chú |
 |---------|-----|---------|
 | `auth` | `checkLogin`, `checkServiceToken`, `register`, `login`, `logout`, `getMe`, `updateProfile`, `changePassword`, `setPushToken` | JWT ký `jsonwebtoken`; app `expiresIn: '30d'`, CMS `'12h'` (không còn TOTP) |
-| `elders` | `list`, `create`, `get`, `update`, `remove`, `createPairCode`, `pairStatus`, `unpairDevice`, `listForMonitor` | `remove` theo QT-12 trong transaction; tiền sử bệnh mã hóa / giải mã qua `Elder.idNumber()`, `Elder.history()` |
+| `elders` | `list`, `create`, `get`, `update`, `remove`, `createPairCode`, `pairStatus`, `unpairDevice`, `listForMonitor` | `remove` theo QT-12 trong transaction; tiền sử bệnh đọc qua `Elder.history()` (đổi mã cũ sang mã mới) |
 | `device` | `checkDevice`, `pair`, `me`, `setPushToken`, `sos`, `ok` | `sos({location, cause})`: `cause='FALL'` → `plan.tier != ADVANCED` → `PLAN_REQUIRED`, khác → `incidents.raise(elderId, 'WEARABLE_FALL', {location})`; `cause='SOS'` (mặc định) như cũ. `ok` → `incidents.elderOk` (#93). `me` trả `{elder:{id, fullName}, plan\|null, wearableCode\|null, wearable\|null, openIncident:{id, status, mission:{status}\|null}\|null}`. Nhịp tim (#46) do `heartRate.ingest` |
-| `medicalRecords` | `list`, `create`, `update`, `remove`, `removeAllOfElder` | Kết quả khám = JSON mã hóa (`exam`); tải tệp lên Cloudinary **trước** khi ghi DB (lỗi ghi DB → xóa tệp); xóa bản ghi → `media.destroy` sau khi xóa DB |
+| `medicalRecords` | `list`, `create`, `update`, `remove`, `removeAllOfElder` | Kết quả khám = object `exam`; tải tệp lên Cloudinary **trước** khi ghi DB (lỗi ghi DB → xóa tệp); xóa bản ghi → `media.destroy` sau khi xóa DB |
 | `cameras` | `list`, `create`, `update`, `remove`, `briefOfElder`, `removeAllOfElder`, `syncLivePaths`, `startLive`, `liveAuth`, `listForAi`, `setStatus`, `refreshImouStatus`, `adminList`, `adminReview` | RTSP đã duyệt + bật → khai đường MediaMTX (`syncPath`); IMOU → `imou.bind / unbind / isOnline / liveUrl`, xem qua `imouLive` |
 | `imou` / `imouLive` | `configured`, `bind`, `unbind`, `isOnline`, `liveUrl`, `warmUp` / `playlistUrl`, `playlist`, `pipeSegment`, `forget` | Gọi Imou Open Platform (`IMOU_APP_ID`, `IMOU_APP_SECRET`, `IMOU_DATACENTER`); link HLS nhớ trong bộ nhớ, hết hạn tự lấy lại |
 | `wearables` | `toWearable`, `assignedOf`, `release`, `pair`, `unpair`, `autoPendingCheck`, `adminList`, `adminCreate`, `adminImport`, `adminUpdate`, `adminUpdateModel`, `adminDetail`, `adminReport`, `adminReports`, `staffList`, `staffHistory`, `staffResponders`, `staffAccept`, `staffDispatch`, `staffCancelDispatch`, `staffUpdate` | `pair`: `findOneAndUpdate({code, status:'IN_STOCK'}, {status:'ASSIGNED', elderId})` + push `WEARABLE_CHANGED`; mỗi lần đổi trạng thái `logEvent` → `wearable_events`; `staff*` = FR-66 |
@@ -673,7 +676,8 @@ Lỗi không lường trước → `INTERNAL_ERROR` 500, log stack (không PII).
 | Đoán mật khẩu | argon2id; khóa tạm CFG-10; đăng nhập 10 / phút / IP (Admin **không** còn TOTP — bỏ 2026-12-09) |
 | Đánh cắp token | Hạn 30 ngày / 12 giờ; `tokenVersion` thu hồi; HTTPS qua Funnel |
 | Xem dữ liệu NCT người khác | `utils/access.js` ở mọi service có `:id`; test phân quyền cho từng vai trò |
-| Lộ RTSP / hồ sơ y tế / CCCD | 🔒 AES-256-GCM; không trả `rtspUrl` ra API; Safety Code camera Imou không lưu |
+| Lộ RTSP | 🔒 AES-256-GCM; không trả `rtspUrl` ra API; Safety Code camera Imou không lưu |
+| Lộ hồ sơ y tế / CCCD / lịch thuốc | Lưu chữ thường (D-67); kiểm quyền theo từng NCT ở mọi API (`utils/access.js`); ổ đĩa Atlas mã hóa sẵn |
 | Lộ media | Cloudinary `authenticated`; URL tải có hạn CFG-15 |
 | Mạo danh máy NCT | Khóa thiết bị 256 bit, lưu băm; mã QR 128 bit, 5 phút, dùng 1 lần |
 | IPN giả / lặp | Kiểm chữ ký, số tiền, cập nhật có điều kiện trong transaction |
