@@ -38,17 +38,19 @@ File app nằm trong `apps/mobile/lib/`, CMS trong `cms/src/`, còn lại trong 
 
 | Bước | Ở đâu | Làm gì |
 |---|---|---|
-| 1 | `f25_…` → `save()` | Gom các ô thành `{ name, dose, times, startDate, endDate, note }` |
+| 1 | `f25_…` → `save()` | Khóa nút "Lưu", gom các ô thành `{ name, dose, times, startDate, endDate, note }` |
 | 2 | `api_client.dart` → `callApi('POST', '/elders/:id/medications')` | Gắn token rồi gửi. Sửa thì `PUT /medications/:id` |
 | 3 | `elders.routes.js` #95 → `medications.controller.js` → `create()` | `checkLogin()` xem ai đang gọi |
 | 4 | `medications.service.js` → `create()` | Phải là người thân (`requireFamily`), phải là người già của mình (`canAccessElder`) |
-| 5 | → `readInput()` | Kiểm từng ô: tên, liều bắt buộc; 1–6 giờ dạng `HH:mm`, không trùng; ngày kết thúc không trước ngày bắt đầu |
-| 6 | → `Medication.create()` | Ghi 1 dòng vào **`medications`**: `nameEnc`, `doseEnc`, `noteEnc` (đã mã hóa AES), `times`, `startDate`, `endDate`, `active: true`, `createdBy` |
+| 5 | → `checkForm()` | Kiểm từng ô: tên, liều bắt buộc; 1–6 giờ dạng `HH:mm`, không trùng; ngày kết thúc không trước ngày bắt đầu |
+| 6 | → `formToFields()` rồi `Medication.create()` | Mã hóa tên, liều, ghi chú rồi ghi 1 dòng vào **`medications`**: `nameEnc`, `doseEnc`, `noteEnc` (đã mã hóa AES), `times`, `startDate`, `endDate`, `active: true`, `createdBy` |
 | 7 | F25 | Hiện "Đã lưu", quay về F24, F24 tải lại danh sách |
 
 **Lỗi:** sai ô nào → `VALIDATION_ERROR` kèm tên ô → chữ đỏ ngay dưới ô đó. Sửa thuốc đã ngừng → `MEDICATION_STOPPED`.
 
 **Nút "Ngừng thuốc" (F24):** hỏi lại → `POST /medications/:id/stop` → `stop()` đặt `active = false` và xóa các dòng `PENDING` của thuốc đó trong `medication_logs`, để không báo "bỏ liều" nhầm. Các dòng đã uống / bỏ liều vẫn giữ.
+
+**Chữ "Đã hết ngày uống" (F24):** thuốc chưa bấm ngừng nhưng đã qua ngày kết thúc. Máy không nhắc nữa. F24 tự so ngày trong `isFinished()`, không lưu gì vào database. Muốn uống tiếp thì chạm vào thuốc và đổi ngày kết thúc.
 
 ## 4. Đến giờ uống (chạy ngầm, không có nút)
 
@@ -58,10 +60,10 @@ File app nằm trong `apps/mobile/lib/`, CMS trong `cms/src/`, còn lại trong 
 
 | Bước | Làm gì |
 |---|---|
-| 1 | `activeOn()` tìm trong `medications` các thuốc `active = true` và còn trong khoảng ngày uống |
-| 2 | Bỏ thuốc của người già đã xóa |
-| 3 | `isDue()` xét từng giờ uống: nằm trong 30 phút vừa qua, và thuốc được lưu trước giờ đó |
-| 4 | `MedicationLog.create()` thêm 1 dòng `PENDING` vào **`medication_logs`** |
+| 1 | `findMedicationsOn()` tìm trong `medications` các thuốc `active = true` và còn trong khoảng ngày uống |
+| 2 | `isDue()` xét từng giờ uống: nằm trong 30 phút vừa qua, và thuốc được lưu trước giờ đó |
+| 3 | `createDose()` bỏ qua người già đã xóa |
+| 4 | `createDose()` → `MedicationLog.create()` thêm 1 dòng `PENDING` vào **`medication_logs`** |
 | 5 | `notifyDevice(…, 'MEDICATION_DUE')` gửi 1 push tới máy người già, dù có nhiều thuốc cùng giờ |
 
 **Việc 2 — `markMissedDoses()`**
@@ -79,7 +81,7 @@ File app nằm trong `apps/mobile/lib/`, CMS trong `cms/src/`, còn lại trong 
 | 1 | `e03_…` → `load()` → `checkMedications()` | Mỗi 60 giây, hoặc ngay khi có push, gọi `GET /device/medications/today` (#99) |
 | 2 | `medications.service.js` → `today()` | Ghép các liều đã tới giờ (từ `medication_logs`) với giờ chưa tới (tính từ `medications`, trạng thái `UPCOMING`, không lưu database) |
 | 3 | `checkMedications()` | Có liều `PENDING` chưa nhắc → mở E05. **Không mở** khi đang có sự cố, đang giữ nút SOS, hoặc đang ở màn khác |
-| 4 | `e05_…` → `load()` | Hiện liều đang chờ với nút lớn, `tts.speak()` đọc tên thuốc và liều |
+| 4 | `e05_…` → `load()` → `speakNewDoses()` | Hiện liều đang chờ với nút lớn, `voice.speak()` đọc tên thuốc và liều |
 | 5 | Bấm "Đã uống" → `markTaken()` | `POST /device/medication-logs/:id/taken` (#100), kèm khóa thiết bị `X-Device-Key` |
 | 6 | `medications.service.js` → `markTaken()` | `findOneAndUpdate({ _id, elderId, status: 'PENDING' })` → **`medication_logs`**: `status: 'TAKEN'`, `takenAt: giờ hiện tại` |
 | 7 | E05 | Đọc "Đã ghi nhận", tải lại, liều chuyển xuống dưới với chữ "Đã uống" |
@@ -113,6 +115,7 @@ File app nằm trong `apps/mobile/lib/`, CMS trong `cms/src/`, còn lại trong 
 
 ## 8. Đã kiểm
 
-- Test tự động: `backend/tests/medications.test.js` (17 test), `apps/mobile/test/medications_test.dart` (7 test).
+- Test tự động: `backend/tests/medications.test.js` (17 test), `apps/mobile/test/medications_test.dart` (8 test).
 - Chạy thử trên máy ảo Android + CMS với database tạm, ngày 23/12/2026: thêm thuốc → tới giờ E05 tự mở → bấm "Đã uống" → F26 đúng; đang có sự cố thì không tự mở, bấm "Tôi ổn" xong mới nhắc; bỏ liều → thông báo ở F20 mở đúng F26 → C21 lọc ra đúng.
-- **Chưa kiểm:** push FCM thật cho hai loại thông báo mới, tiếng đọc trên máy thật.
+- Chạy thử lại ngày 25/12/2026 sau khi viết lại code cho dễ đọc: push FCM thật tới máy ảo cho cả hai loại (`MEDICATION_DUE` khi app chạy nền và khi app đã tắt, `MEDICATION_MISSED` khi app chạy nền), chạm vào mở đúng E05 / F26; đang có sự cố SOS thì E05 không tự mở.
+- **Chưa kiểm:** tiếng đọc trên điện thoại thật.

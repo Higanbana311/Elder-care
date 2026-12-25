@@ -1,46 +1,62 @@
 // SCR-F25 — Thêm / sửa thuốc (nhắc uống thuốc).
-// API #95 POST /elders/:id/medications · #96 PUT /medications/:id
 //
-// Mở từ: F24 → "Thêm thuốc" (thêm mới) hoặc chạm một thuốc đang uống (sửa).
+// Mở từ: F24 → "Thêm thuốc" (form trống) hoặc chạm một thuốc (form điền sẵn).
 //
-// Luồng chính:
-//   Bước 1: Nhập tên thuốc, liều mỗi lần. Bấm "Thêm giờ" để chọn giờ uống (1–6 giờ mỗi ngày).
-//   Bước 2: Chọn ngày bắt đầu (mặc định hôm nay), ngày kết thúc (bỏ trống = uống lâu dài), ghi chú.
-//   Bước 3: Bấm "Lưu" → gửi lên máy chủ → báo "Đã lưu" và quay về F24.
-//   Bước 4: Máy chủ báo sai ô nào → chữ đỏ dưới ô đó.
+// Mỗi nút làm gì:
+//   Nút "Thêm giờ"     → addTime()        → mở đồng hồ, thêm giờ vào danh sách times
+//   Dấu x cạnh giờ     → removeTime()     → bỏ giờ đó
+//   Ô ngày bắt đầu     → pickStartDate()  → mở lịch
+//   Ô ngày kết thúc    → pickEndDate()    → mở lịch; dấu x = bỏ ngày kết thúc (uống lâu dài)
+//   Nút "Lưu"          → save()           → thêm mới: API #95 POST /elders/:id/medications
+//                                           sửa:      API #96 PUT /medications/:id
+//
+// Máy chủ kiểm dữ liệu. Sai ô nào thì chữ đỏ hiện dưới ô đó (biến errors).
 import 'package:flutter/material.dart';
 
 import '../shared/api_client.dart';
 import '../shared/secure_screen.dart';
 import '../shared/theme.dart';
 
-const maxTimes = 6; // trùng MEDICATION_MAX_TIMES ở backend
+const maxTimes = 6; // mỗi thuốc tối đa 6 giờ uống một ngày (giống MEDICATION_MAX_TIMES ở backend)
 
 class MedicationFormScreen extends StatefulWidget {
   const MedicationFormScreen({super.key, required this.elderId, this.medication});
 
   final String elderId;
-  final Map<String, dynamic>? medication; // null = thêm mới
+  final Map<String, dynamic>? medication; // null = thêm mới, có giá trị = sửa thuốc này
 
   @override
   State<MedicationFormScreen> createState() => _MedicationFormScreenState();
 }
 
 class _MedicationFormScreenState extends State<MedicationFormScreen> with SecureScreen {
-  // ---------- Trạng thái của màn hình ----------
-  late final nameController = TextEditingController(text: widget.medication?['name']);
-  late final doseController = TextEditingController(text: widget.medication?['dose']);
-  late final noteController = TextEditingController(text: widget.medication?['note']);
-  late List<String> times = [...?widget.medication?['times']]; // "HH:mm", xếp tăng
-  late String startDate = widget.medication?['startDate'] ?? isoDate(DateTime.now()); // "YYYY-MM-DD"
-  late String? endDate = widget.medication?['endDate']; // null = uống lâu dài
-  bool saving = false;
-  Map<String, String?> fieldErrors = {}; // câu lỗi dưới từng ô, vd {'name': 'Tên thuốc bắt buộc…'}
+  // ---------- Dữ liệu của form ----------
+  final nameController = TextEditingController(); // chữ trong ô "Tên thuốc"
+  final doseController = TextEditingController(); // chữ trong ô "Liều mỗi lần"
+  final noteController = TextEditingController(); // chữ trong ô "Ghi chú"
+  List<String> times = []; // giờ uống, ví dụ ["08:00", "20:00"]
+  DateTime startDate = DateTime.now();
+  DateTime? endDate; // null = uống lâu dài
 
-  bool get isEdit => widget.medication != null;
+  bool saving = false; // đang gửi lên máy chủ → khóa nút "Lưu"
+  Map<String, String?> errors = {}; // câu lỗi của từng ô, ví dụ {'name': 'Tên thuốc bắt buộc'}
 
-  static String isoDate(DateTime d) => d.toIso8601String().substring(0, 10);
+  // Chạy một lần khi mở màn. Sửa thuốc → điền sẵn dữ liệu cũ vào form.
+  @override
+  void initState() {
+    super.initState();
+    final old = widget.medication;
+    if (old == null) return; // thêm mới → để trống
 
+    nameController.text = old['name'];
+    doseController.text = old['dose'];
+    noteController.text = old['note'] ?? ''; // ?? '' : không có ghi chú thì để trống
+    times = List<String>.from(old['times']);
+    startDate = DateTime.parse(old['startDate']);
+    if (old['endDate'] != null) endDate = DateTime.parse(old['endDate']);
+  }
+
+  // Chạy khi đóng màn: dọn các ô nhập chữ
   @override
   void dispose() {
     nameController.dispose();
@@ -49,90 +65,126 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> with Secure
     super.dispose();
   }
 
-  // ---------- Chọn giờ, chọn ngày ----------
+  // ---------- Giờ uống ----------
 
-  // Bấm "Thêm giờ": mở đồng hồ 24 giờ, chọn xong thì thêm vào danh sách (trùng thì bỏ qua)
   Future<void> addTime() async {
-    final picked = await showTimePicker(
+    final TimeOfDay? picked = await showTimePicker(
       context: context,
       initialTime: const TimeOfDay(hour: 8, minute: 0),
       helpText: 'Chọn giờ uống',
       cancelText: 'Hủy',
       confirmText: 'Chọn',
-      builder: (context, child) =>
-          MediaQuery(data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true), child: child!),
+      // Đồng hồ 24 giờ, không dùng AM / PM
+      builder: (context, clock) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: clock!,
+      ),
     );
-    if (picked == null) return;
-    String two(int n) => n.toString().padLeft(2, '0');
-    final time = '${two(picked.hour)}:${two(picked.minute)}';
+    if (picked == null) return; // bấm "Hủy"
+
+    // 8 giờ 5 phút → "08:05"
+    final hour = picked.hour.toString().padLeft(2, '0');
+    final minute = picked.minute.toString().padLeft(2, '0');
+    final time = '$hour:$minute';
+    if (times.contains(time)) return; // giờ này có rồi
+
     setState(() {
-      if (!times.contains(time)) times = [...times, time]..sort();
-      fieldErrors = {...fieldErrors, 'times': null};
+      times.add(time);
+      times.sort(); // giờ sớm đứng trước
+      errors['times'] = null; // đã có giờ → xóa câu lỗi cũ
     });
   }
 
+  void removeTime(String time) {
+    setState(() => times.remove(time));
+  }
+
+  // ---------- Ngày uống ----------
+
   Future<void> pickStartDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.parse(startDate),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-    );
-    if (picked != null) setState(() => startDate = isoDate(picked));
+    final picked = await openCalendar(startDate);
+    if (picked != null) setState(() => startDate = picked);
   }
 
   Future<void> pickEndDate() async {
-    final start = DateTime.parse(startDate);
-    final current = endDate == null ? start : DateTime.parse(endDate!);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current.isBefore(start) ? start : current,
-      firstDate: start,
-      lastDate: DateTime(2100),
-    );
-    if (picked != null) setState(() => endDate = isoDate(picked));
+    final picked = await openCalendar(endDate ?? startDate); // chưa có ngày kết thúc → mở lịch ở ngày bắt đầu
+    if (picked != null) setState(() => endDate = picked);
   }
 
-  // ---------- Gọi máy chủ ----------
+  void clearEndDate() {
+    setState(() => endDate = null);
+  }
 
-  // LUỒNG LƯU (F25):
-  // Bước 1: gom các ô → POST (thêm) hoặc PUT (sửa)
-  // Bước 2: về F24 (F24 tự tải lại)
-  // Lỗi:   VALIDATION_ERROR → câu lỗi dưới từng ô
+  // Mở lịch để chọn ngày. Bấm hủy → trả null.
+  Future<DateTime?> openCalendar(DateTime selectedDate) {
+    return showDatePicker(
+      context: context,
+      initialDate: selectedDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+  }
+
+  // Ngày → chữ gửi máy chủ, ví dụ "2026-12-24"
+  String toText(DateTime date) {
+    return date.toIso8601String().substring(0, 10);
+  }
+
+  // ---------- Lưu ----------
+
   Future<void> save() async {
+    // Bước 1: khóa nút "Lưu", xóa các câu lỗi cũ
     setState(() {
       saving = true;
-      fieldErrors = {};
+      errors = {};
     });
-    final body = {
+
+    // Bước 2: gom dữ liệu trong form
+    final data = {
       'name': nameController.text.trim(),
       'dose': doseController.text.trim(),
       'times': times,
-      'startDate': startDate,
-      'endDate': endDate,
+      'startDate': toText(startDate),
+      'endDate': endDate == null ? null : toText(endDate!),
       'note': noteController.text.trim(),
     };
+
     try {
-      if (isEdit) {
-        await callApi('PUT', '/medications/${widget.medication!['id']}', body);
+      // Bước 3: gửi lên máy chủ
+      if (widget.medication == null) {
+        await callApi('POST', '/elders/${widget.elderId}/medications', data); // thêm mới
       } else {
-        await callApi('POST', '/elders/${widget.elderId}/medications', body);
+        await callApi('PUT', '/medications/${widget.medication!['id']}', data); // sửa
       }
+
+      // Bước 4: thành công → báo "Đã lưu" và quay về F24
       if (!mounted) return;
       showToast(context, 'Đã lưu', success: true);
       Navigator.pop(context);
-    } on ApiError catch (apiError) {
+    } on ApiError catch (e) {
+      // Có lỗi → mở lại nút "Lưu", hiện câu lỗi
       if (!mounted) return;
-      setState(() {
-        saving = false;
-        if (apiError.code == 'VALIDATION_ERROR') {
-          for (final field in body.keys) {
-            fieldErrors[field] = apiError.fieldError(field);
-          }
-        }
-      });
-      if (apiError.code != 'VALIDATION_ERROR') showToast(context, apiError.message);
+      setState(() => saving = false);
+      if (e.code == 'VALIDATION_ERROR') {
+        showFieldErrors(e); // nhập sai → chữ đỏ dưới từng ô
+      } else {
+        showToast(context, e.message); // lỗi khác, ví dụ mất mạng
+      }
     }
+  }
+
+  // Lấy câu lỗi của từng ô từ máy chủ
+  void showFieldErrors(ApiError e) {
+    setState(() {
+      errors = {
+        'name': e.fieldError('name'),
+        'dose': e.fieldError('dose'),
+        'times': e.fieldError('times'),
+        'startDate': e.fieldError('startDate'),
+        'endDate': e.fieldError('endDate'),
+        'note': e.fieldError('note'),
+      };
+    });
   }
 
   // ---------- Giao diện ----------
@@ -140,78 +192,99 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> with Secure
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'Sửa thuốc' : 'Thêm thuốc')),
+      appBar: AppBar(title: Text(widget.medication == null ? 'Thêm thuốc' : 'Sửa thuốc')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           TextField(
             controller: nameController,
             maxLength: 100,
-            decoration: InputDecoration(labelText: 'Tên thuốc *', hintText: 'VD: Amlodipin 5 mg', errorText: fieldErrors['name']),
+            decoration: InputDecoration(
+              labelText: 'Tên thuốc *',
+              hintText: 'VD: Amlodipin 5 mg',
+              errorText: errors['name'],
+            ),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: doseController,
             maxLength: 100,
-            decoration: InputDecoration(labelText: 'Liều mỗi lần *', hintText: 'VD: 1 viên', errorText: fieldErrors['dose']),
+            decoration: InputDecoration(
+              labelText: 'Liều mỗi lần *',
+              hintText: 'VD: 1 viên',
+              errorText: errors['dose'],
+            ),
           ),
           const SizedBox(height: 8),
-          timesField(),
+          buildTimesBox(),
           const SizedBox(height: 16),
-          dateField('Ngày bắt đầu *', formatDate(startDate), pickStartDate, error: fieldErrors['startDate']),
+          buildStartDateBox(),
           const SizedBox(height: 16),
-          dateField(
-            'Ngày kết thúc',
-            endDate == null ? 'Uống lâu dài' : formatDate(endDate),
-            pickEndDate,
-            error: fieldErrors['endDate'],
-            onClear: endDate == null ? null : () => setState(() => endDate = null),
-          ),
+          buildEndDateBox(),
           const SizedBox(height: 16),
           TextField(
             controller: noteController,
             maxLines: 2,
             maxLength: 1000,
-            decoration: InputDecoration(labelText: 'Ghi chú', hintText: 'VD: Uống sau ăn', errorText: fieldErrors['note']),
+            decoration: InputDecoration(
+              labelText: 'Ghi chú',
+              hintText: 'VD: Uống sau ăn',
+              errorText: errors['note'],
+            ),
           ),
           const SizedBox(height: 16),
-          FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Đang lưu…' : 'Lưu')),
+          FilledButton(
+            onPressed: saving ? null : save, // null = nút bị khóa
+            child: Text(saving ? 'Đang lưu…' : 'Lưu'),
+          ),
         ],
       ),
     );
   }
 
-  // Ô giờ uống: các giờ đã chọn (bấm x để bỏ) + nút "Thêm giờ"
-  Widget timesField() => InputDecorator(
-    decoration: InputDecoration(labelText: 'Giờ uống mỗi ngày *', errorText: fieldErrors['times']),
-    child: Wrap(
-      spacing: 8,
-      runSpacing: 4,
-      children: [
-        for (final time in times)
-          InputChip(
-            label: Text(time),
-            deleteButtonTooltipMessage: 'Bỏ giờ $time',
-            onDeleted: () => setState(() => times = times.where((t) => t != time).toList()),
-          ),
-        if (times.length < maxTimes)
-          ActionChip(avatar: const Icon(Icons.add, size: 18), label: const Text('Thêm giờ'), onPressed: addTime),
-      ],
-    ),
-  );
-
-  // Ô chọn ngày; onClear có thì hiện nút x để bỏ chọn
-  Widget dateField(String label, String text, VoidCallback onTap, {String? error, VoidCallback? onClear}) => InkWell(
-    onTap: onTap,
-    child: InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        errorText: error,
-        suffixIcon: onClear == null
-            ? const Icon(Icons.calendar_today_outlined)
-            : IconButton(icon: const Icon(Icons.close), tooltip: 'Bỏ ngày kết thúc', onPressed: onClear),
+  // Ô giờ uống: các giờ đã chọn, rồi tới nút "Thêm giờ"
+  Widget buildTimesBox() {
+    return InputDecorator(
+      decoration: InputDecoration(labelText: 'Giờ uống mỗi ngày *', errorText: errors['times']),
+      child: Wrap(
+        spacing: 8,
+        children: [
+          for (final time in times)
+            InputChip(
+              label: Text(time),
+              deleteButtonTooltipMessage: 'Bỏ giờ $time',
+              onDeleted: () => removeTime(time),
+            ),
+          if (times.length < maxTimes) ActionChip(label: const Text('+ Thêm giờ'), onPressed: addTime),
+        ],
       ),
-      child: Text(text),
-    ),
-  );
+    );
+  }
+
+  Widget buildStartDateBox() {
+    return InkWell(
+      onTap: pickStartDate,
+      child: InputDecorator(
+        decoration: InputDecoration(labelText: 'Ngày bắt đầu *', errorText: errors['startDate']),
+        child: Text(formatDate(toText(startDate))),
+      ),
+    );
+  }
+
+  Widget buildEndDateBox() {
+    return InkWell(
+      onTap: pickEndDate,
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: 'Ngày kết thúc',
+          errorText: errors['endDate'],
+          // Đã chọn ngày thì hiện dấu x để bỏ
+          suffixIcon: endDate == null
+              ? null
+              : IconButton(icon: const Icon(Icons.close), tooltip: 'Bỏ ngày kết thúc', onPressed: clearEndDate),
+        ),
+        child: Text(endDate == null ? 'Uống lâu dài' : formatDate(toText(endDate!))),
+      ),
+    );
+  }
 }
